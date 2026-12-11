@@ -23,7 +23,6 @@ import { createRune, createWard, type HookWard } from "../src/hooks/index.ts"
 import { useFeatureRegistry } from "../src/provider.tsx"
 import "./browser-commands.ts"
 import { leftOf, opacityOf, until } from "./browser-helpers.ts"
-import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -109,9 +108,6 @@ describe("a `whileDrag` brings no drag (#1124's PR 4, Q55)", () => {
   })
 
   it("WQ2: a ward whose `drag` turns on later drags then, and shows its `whileDrag`", async () => {
-    // Core's ward reads what its runes ask for as it's made, in the component's body: a `drag` given as a signal is
-    // read there untracked, whatever its `whileDrag` (the base's too, Q55's run).
-    allowDiagnostic("STRICT_READ_UNTRACKED", "a `drag` signal read as core's ward is made, in the component's body")
     const [drags, setDrags] = createSignal<false | "x">(false)
     let ward!: HookWard
     const scene = mountPiece(() => {

@@ -1101,8 +1101,16 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   // else its tree's. A follower takes its place with its leader now, so its leader counts it from its first
   // Retarget, as it would a ward whose node was made now.
   state.joining = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: provided })
-  state.joined = reactivity.untrack(() => VariantNode.join(state.view, state.joining))
-  Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
+  // Read untracked with its place, what its runes ask for now: a key given as a signal (`drag`, a `while` key) is
+  // followed by its asks' watch below, not by the render it's made in.
+  // #1124's PR 4, Q58: read tracked in a Solid component's body, Solid 2's dev build reported it
+  // (STRICT_READ_UNTRACKED), and one still loading was an error there (PENDING_ASYNC_UNTRACKED_READ) where it now
+  // holds the render, as any read of one in a component's body does. One untrack for both: the apps at their
+  // budgets had no room for a second (11 to 14 B gzip).
+  state.joined = reactivity.untrack(() => {
+    Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
+    return VariantNode.join(state.view, state.joining)
+  })
   const own = Predicate.isNotUndefined(options.reactivity)
   // A word its runes ask for later, a slot filled or a callback given, is watched from then on: where one can be.
   if (asksLater(state)) {
