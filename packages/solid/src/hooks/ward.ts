@@ -1845,8 +1845,9 @@ const finishing = (holder: object | undefined, made: HookWard): HookWard => {
 }
 
 /**
- * What the hooks give every client ward to share (`shareMembers`, `ward.tsx`), once, as they load:
- * whether it's mounted, shown and leaving, its six reads, and their own `when`, `next` and `each`.
+ * What the hooks give every client ward to share (`shareMembers`, `ward.tsx`), once, as a maker of
+ * `wardWith`'s wards is made ({@link wardWithWards}): whether it's mounted, shown and leaving, its six
+ * reads, and their own `when`, `next` and `each`.
  * Each reads what the hooks keep of the ward it's read on (`kept.ts`), so a ward carries nothing
  * for them. A ward the hooks didn't make reads as one with no `show`: on the page, shown, not leaving.
  */
@@ -1950,11 +1951,6 @@ const holdOn =
       state.released()
     }
   }
-// Module state (#460, Q7): the one prototype every client ward shares has the hooks' members added
-// to it, once, as this module loads. Nothing a ward made before it reads differently: the members
-// here are the hooks' own, and the three that take a base member's place answer as it did for a
-// ward the hooks keep nothing of.
-shareMembers(SHARED)
 
 /**
  * A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. With `loads`, a
@@ -2179,17 +2175,9 @@ const followersLeaving = (leader: Ward, shown: Accessor<boolean>, took: WeakMap<
       into.push(before)
       return
     }
-    // One core's ward runs (#1124's PR 4, step 6), taken as one inside a leaving row is.
-    if (isCoreHookWard(follower.ward)) {
-      const taken = coreTakenInside(follower.ward, shown)
-      if (Predicate.isUndefined(taken)) return
-      took.set(follower.ward, taken)
-      into.push(taken)
-      return
-    }
-    const kept = keptFor(follower.ward)
-    if (Predicate.isUndefined(kept)) return
-    const taken = takenLate(follower.ward, kept, shown)
+    const engine = engineOf(follower.ward)
+    if (Predicate.isUndefined(engine)) return
+    const taken = engine.follows(follower.ward, shown)
     if (Predicate.isUndefined(taken)) return
     took.set(follower.ward, taken)
     into.push(taken)
@@ -2200,35 +2188,128 @@ const followersLeaving = (leader: Ward, shown: Accessor<boolean>, took: WeakMap<
  * What `self`, a leaving row or presence value, takes inside `el` (Q20), depth first, each one's
  * leaving state added to `into`. A ward with a leave of its own (a row, a `show` ward, a presence's)
  * keeps what's inside it, and so does a twin, its handback's; one it takes sweeps its own inside as it
- * leaves; past any other element it looks further in.
+ * leaves; past any other element it looks further in. Each ward is its engine's to take ({@link Engine.sweep}).
  */
 const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void =>
   Iter.forEach(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
-      // One core's ward runs (#1124's PR 4) is taken where a presence may take it; else it has a leave of its own,
-      // a `show` or a presence's, and keeps what's inside it.
-      // One that follows leaves with its leader, and is looked past, as `wardWith`'s is.
-      if (isCoreHookWard(found)) {
-        if (!FOLLOWING.has(found)) {
-          if (TWIN_WARDS.has(found)) return
-          const taken = coreTakenInside(found, shown)
-          if (Predicate.isNotUndefined(taken)) into.push(taken)
-          return
-        }
-      }
-      const kept = keptFor(found)
-      if (Predicate.isNotUndefined(kept)) {
-        if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return
-        const taken = takenInside(found, kept, shown)
-        if (Predicate.isNotUndefined(taken)) {
-          into.push(taken)
-          return
-        }
+      const engine = engineOf(found)
+      if (Predicate.isNotUndefined(engine)) {
+        if (engine.sweep(found, shown, into)) return
       }
     }
     sweepInside(child, self, shown, into)
   })
+
+/**
+ * What the hooks do with the wards one engine runs, core's ward or `wardWith` (#1124's Q10 (b)), where a ward of either
+ * leaves with a row, presence value or leader of either's: inside a leaving row or value, or following a leader that
+ * leaves. Each engine answers for its own wards.
+ */
+// #1124's PR 4, Q50: both halves were in every app that made a hooks ward, inline: `wardWith`'s, with the members its wards
+// share, 4.8 to 5.1 KB gzip of an app of `createWard`s alone, and core's 0.1 of one of `w.<tag>` elements alone. Each is
+// given now by the makers of its wards, as each is made ({@link coreWards}, {@link wardWithWards}), so an app that makes
+// wards of one alone ships nothing of the other's.
+interface Engine {
+  /**
+   * `found`, inside a leaving row or presence value, taken by it where it's to be taken, its leaving state added to
+   * `into`: whether the walk stops at it, what's inside it its own.
+   */
+  readonly sweep: (found: Ward, shown: Accessor<boolean>, into: Array<ShowState>) => boolean
+  /**
+   * Whether a leaving row or presence value would take `found` and wait for it ({@link leavesInside}): none where the walk
+   * looks inside it.
+   */
+  readonly leaves: (found: Ward) => boolean | undefined
+  /** `follower`, with an exit of its own, taken by its leader as it leaves (Q12): its leaving state, none where it can't be taken. */
+  readonly follows: (follower: Ward, shown: Accessor<boolean>) => ShowState | undefined
+}
+
+/** What the hooks do with a ward core's ward runs (#1124's PR 4): every ward `createWard` hands out, and every list's row. */
+const CORE_ENGINE: Engine = {
+  // Taken where a presence may take it; else it has a leave of its own, a `show` or a presence's, and keeps what's
+  // inside it. One that follows leaves with its leader, and is looked past, as `wardWith`'s is.
+  sweep: (found, shown, into) => {
+    if (FOLLOWING.has(found)) return false
+    if (TWIN_WARDS.has(found)) return true
+    const taken = coreTakenInside(found, shown)
+    if (Predicate.isNotUndefined(taken)) into.push(taken)
+    return true
+  },
+  // Taken where a presence may take it, it holds the leave where it has somewhere to leave by.
+  leaves: (found) => {
+    if (FOLLOWING.has(found)) return undefined
+    if (TWIN_WARDS.has(found)) return false
+    return coreLeaves(found)
+  },
+  // Taken as one inside a leaving row is (step 6).
+  follows: (follower, shown) => coreTakenInside(follower, shown),
+}
+
+/** What the hooks do with a ward `wardWith` runs (#1124's Q10 (b)): a `w.<tag>` element's, a Reorder item's. */
+const WARD_WITH_ENGINE: Engine = {
+  // One with a leave of its own, or a twin, keeps what's inside it; one a presence may take is taken late.
+  sweep: (found, shown, into) => {
+    const kept = keptFor(found)
+    if (Predicate.isUndefined(kept)) return false
+    if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return true
+    const taken = takenInside(found, kept, shown)
+    if (Predicate.isUndefined(taken)) return false
+    into.push(taken)
+    return true
+  },
+  leaves: (found) => {
+    const kept = keptFor(found)
+    if (Predicate.isUndefined(kept)) return undefined
+    if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
+    if (takesInside(found, kept)) return true
+    return undefined
+  },
+  follows: (follower, shown) => {
+    const kept = keptFor(follower)
+    if (Predicate.isUndefined(kept)) return undefined
+    return takenLate(follower, kept, shown)
+  },
+}
+
+// Module state (#460, Q7): core's half, given once a maker of its wards is made: the page's, for every provider.
+let coreEngine: Engine | undefined
+// Module state (#460, Q7): `wardWith`'s half, the same.
+let wardWithEngine: Engine | undefined
+// Module state (#460, Q7): what a list reads of its rows core's ward runs, given once a maker of rows is.
+let coreRows: ((ward: object) => ShowState) | undefined
+// Module state (#460, Q7): what a list would read of a row `wardWith` runs, given with `wardWith`'s half.
+let wardWithRows: ((ward: object) => ShowState | undefined) | undefined
+
+/** Gives the hooks what they do with wards core's ward runs ({@link CORE_ENGINE}): as a maker of them is made ({@link wardOf}). */
+const coreWards = (): void => {
+  coreEngine = CORE_ENGINE
+}
+
+/**
+ * Gives the hooks what they do with wards `wardWith` runs ({@link WARD_WITH_ENGINE}), once: as a maker of them is made
+ * ({@link wardOf}), before it makes any. With it, the members those wards share ({@link SHARED}), and their `show` state as a list
+ * would read a row's: a client's kept of it, a server's in `SHOWN`.
+ */
+const wardWithWards = (): void => {
+  if (Predicate.isNotUndefined(wardWithEngine)) return
+  wardWithEngine = WARD_WITH_ENGINE
+  wardWithRows = (ward) => keptElse(ward, (kept) => kept.show, () => SHOWN.get(ward))
+  // The one prototype every client ward shares has the hooks' members added to it, once. Nothing a ward made before it
+  // reads differently: the members here are the hooks' own, and the three that take a base member's place answer as it
+  // did for a ward the hooks keep nothing of.
+  shareMembers(SHARED)
+}
+
+/**
+ * The engine that runs `ward`, as it's given: core's for one core's ward runs, else `wardWith`'s, which answers none for a
+ * ward the hooks keep nothing of. None where it isn't given: no maker of that engine's wards is made.
+ */
+const engineOf = (ward: object): Engine | undefined => {
+  if (isCoreHookWard(ward)) return coreEngine
+  return wardWithEngine
+}
 
 /**
  * What a ward made under a presence hears of its child's leave ({@link watchedUnder}), kept past its
@@ -2321,19 +2402,10 @@ const leavesInside = (el: Element, self: Ward): boolean =>
   Iter.some(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
-      // One core's ward runs (#1124's PR 4) is taken where a presence may take it, and holds the leave where
-      // it has somewhere to leave by; else it keeps what's inside it.
-      // One that follows leaves with its leader, and is looked past, as `wardWith`'s is.
-      if (isCoreHookWard(found)) {
-        if (!FOLLOWING.has(found)) {
-          if (TWIN_WARDS.has(found)) return false
-          return coreLeaves(found)
-        }
-      }
-      const kept = keptFor(found)
-      if (Predicate.isNotUndefined(kept)) {
-        if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
-        if (takesInside(found, kept)) return true
+      const engine = engineOf(found)
+      if (Predicate.isNotUndefined(engine)) {
+        const said = engine.leaves(found)
+        if (Predicate.isNotUndefined(said)) return said
       }
     }
     return leavesInside(child, self)
@@ -2502,10 +2574,19 @@ const takenLater =
 // server's), held weakly by the ward, for the list that made it to read. A client's is kept of the ward (`kept.ts`).
 const SHOWN = new WeakMap<object, ShowState>()
 
-/** `ward`'s `show` state, where it has one: what the list that made it reads. A ward core's ward runs is given one as a list first asks. */
+/**
+ * `ward`'s `show` state, where it has one: what the list that made it reads, as its engine keeps it, given with a maker
+ * of rows ({@link rawWardOf}) or of `wardWith`'s wards ({@link wardWithWards}). A ward core's ward runs is given one as
+ * a list first asks.
+ */
 const showOf = (ward: object): ShowState | undefined => {
-  if (isCoreHookWard(ward)) return coreRowOf(ward)
-  return keptElse(ward, (kept) => kept.show, () => SHOWN.get(ward))
+  const rows = coreRows
+  if (Predicate.isNotUndefined(rows)) {
+    if (isCoreHookWard(ward)) return rows(ward)
+  }
+  const other = wardWithRows
+  if (Predicate.isUndefined(other)) return undefined
+  return other(ward)
 }
 
 /**
@@ -3112,9 +3193,14 @@ const ownFeaturesOf = (begin: () => Begun): Feature.FeatureSection | undefined =
 
 /**
  * `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take; `onCore` for
- * one core's ward may run, as it's made: not a `w.<tag>` element's (#1124's Q10 (b)).
+ * one core's ward may run, as it's made: not a `w.<tag>` element's (#1124's Q10 (b)). What the hooks do with
+ * its engine's wards is given as it's made ({@link Engine}).
  */
-const wardOf = (begin: () => Begun, open: boolean, onCore: boolean): WardMaker => ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open, onCore)))
+const wardOf = (begin: () => Begun, open: boolean, onCore: boolean): WardMaker => {
+  if (onCore) coreWards()
+  if (!onCore) wardWithWards()
+  return ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open, onCore)))
+}
 
 /**
  * `make`, refusing in development a ward made with no owner, outside a component or a root (step 2 of the
@@ -3410,7 +3496,11 @@ const wardMakerOf =
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
-export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false, true) as HookWardOf
+export const rawWardOf = (begin: () => Begun): HookWardOf => {
+  // What a list reads of its rows, given with the maker of them (#1124's PR 4, Q50).
+  coreRows = coreRowOf
+  return wardOf(begin, false, true) as HookWardOf
+}
 
 /** `createWard(...runes)` as the components' Reorder makes its items' and grips' wards: none a presence takes, which `wardWith` runs (#1124's Q10 (b)). */
 export const rawElementWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false, false) as HookWardOf
