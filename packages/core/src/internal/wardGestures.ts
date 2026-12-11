@@ -10,7 +10,7 @@ import * as Predicate from "effect/Predicate"
 import type * as Spine from "../unstable/Spine.ts"
 import type * as VariantTree from "../unstable/VariantTree.ts"
 import type { Word, Watcher, FocusEvent, FocusMoveEvent, OwnFocusEvent, DragHeldEvent, Any } from "../unstable/Ward.ts"
-import { type Attached, type FocusStates, NO_FOCUS, type State, type WordWatch, stateOf, tell, across } from "./wardState.ts"
+import { type Attached, type FocusStates, NO_FOCUS, type State, type WordWatch, stateOf, tell } from "./wardState.ts"
 
 /**
  * Each gesture event's word: what a listener of it asks for. A drag's events ask for none: a ward drags by its own
@@ -252,10 +252,15 @@ export const ask = (state: State, word: Word): void => {
   if (startWord(state, attached, word)) watchCodes(state, attached)
 }
 
-/** The gestures its runes ask for as it's made: core's `while` keys, and the Environment's own words. */
+/**
+ * The gestures its runes ask for: core's `while` keys, each by its runes giving it, its value unread, and the
+ * Environment's own words. A key given with no value asks all the same.
+ */
+// #1124's PR 4, Q59 and Q63: by its value, a key given as a signal was read in a Solid component's body as the ward was
+// made, and one still loading held the render, or made its own async source again at each render.
 export const askedOf = (state: State): ReadonlyArray<Word> => {
   const core = Arr.flatMap(CORE_ASKS, ([key, word]): ReadonlyArray<Word> => {
-    if (Predicate.isUndefined(across(state, key))) return []
+    if (!state.keys.has(key)) return []
     return [word]
   })
   const wants = state.environment.wants

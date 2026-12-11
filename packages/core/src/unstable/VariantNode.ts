@@ -100,6 +100,8 @@ const orchestrates = (config: VariantTree.VariantConfig): boolean => {
 export const join = (config: VariantTree.VariantConfig, parent: VariantTree.WardicVariantContextValue | undefined): Joined | undefined => {
   // With no leader, nothing to join: its config isn't read, a key of it still loading among them.
   if (Predicate.isUndefined(parent)) return undefined
+  // A Variant child alone joins, and it has variants: one with none reads none of its names (#1124's PR 4, Q63).
+  if (Predicate.isUndefined(config.variants)) return undefined
   if (!orchestrates(config)) return undefined
   return UndefinedOr.map(VariantTree.inheritedContext(config, parent), (context) => ({ context, registration: context.register() }))
 }

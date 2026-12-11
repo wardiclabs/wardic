@@ -984,7 +984,13 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // `wardWith` ward's function runes' don't.
   const leader = made.follow
   const follow = coreOf(leader)
-  const parent = UndefinedOr.match(shareOf(leader), { onUndefined: useVariantContext, onDefined: (share) => share.provided() })
+  // Its leader's context, its leader's first need, read as its `follow` is (Q63): one whose name is still loading
+  // holds its boundary, where a read in its body held its render.
+  const leading = shareOf(leader)
+  const parent = UndefinedOr.match(leading, {
+    onUndefined: useVariantContext,
+    onDefined: (share) => readAtMaking({ get follow() { return share.provided() } } as StartingConfig, "follow", pending, () => now) as VariantTree.WardicVariantContextValue | undefined,
+  })
 
   // Read once its function runes have filled their slots: its own settings, whether it enters, and what its
   // drag and its element's style are given. None is read before.
@@ -1017,6 +1023,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       presence: presence as Ward.MakeOptions["presence"],
       // Read at its first need, once its function runes have run (Q8, step 3).
       enter: () => enter,
+      // What its first need reads, read in the computation that attaches it (Q63).
+      readsTracked: true,
       reducedMotion: ownRead(ownsSettings, () => reducedMotion()),
       skipAnimations: ownRead(ownsSettings, () => skipAnimations()),
       id,
@@ -1301,12 +1309,14 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // The keys still loading as it was made, read where its element's style is, so the boundary it's under holds
   // it until they land, as `wardWith`'s style holds: its spread, and with it its ref and its attach, wait for
   // them. After that a refetch keeps the last value, and holds nothing.
+  // Its leader's context among them, where what its leader's first need reads was still loading (Q63).
   const holding: () => void = UndefinedOr.match(pending.keys, {
     onUndefined: () => constVoid,
     onDefined: (loading) => {
       const loaded = runWithOwner(owner, () =>
         createMemo((): true => {
           Iter.forEach(loading, (key) => void (config as Readonly<Record<string, unknown>>)[key])
+          UndefinedOr.map(leading, (share) => share.provided())
           return true
         }, CLIENT_ONLY),
       )
@@ -1379,12 +1389,16 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     return Predicate.isNotUndefined(held$)
   }
 
-  // Attached once its element is on the page, as `wardWith` mounts: a ref is called before.
+  // Attached once its element is on the page, as `wardWith` mounts: a ref is called before. What its first need reads
+  // of its runes is read here too, tracked, once it has its element, its place with its leader taken then: a value
+  // still loading holds this computation, not its component, and it's attached once that lands (Q63).
   runWithOwner(owner, () =>
     createEffect(
       () => {
         ticked()
-        return element()
+        const el = element()
+        if (Predicate.isNotUndefined(el)) Ward.readsAtAttach(core as Ward.Any)
+        return el
       },
       (el) => {
         if (Predicate.isUndefined(el)) return

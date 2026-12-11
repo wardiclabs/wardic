@@ -12,9 +12,9 @@
 //   changes.
 // - AU5: a `drag` given as a signal, on as the ward mounts, tells no diagnostic and drags; turned off, it doesn't.
 // - AU6: a `whileHover` reading a value still loading as the ward is made, from above its component, under a
-//   `<Loading>`: the component waits for it, as any read of one in a component's body does, and once it lands the
-//   ward is made and shows its look under the pointer. Read tracked, it was an error (PENDING_ASYNC_UNTRACKED_READ),
-//   and Solid halted.
+//   `<Loading>`: the component renders at once, its ward reading the key as none until it lands (Q59,
+//   `hooks-asks-loading`), and once it lands the ward shows its look under the pointer. Read tracked, it was an error
+//   (PENDING_ASYNC_UNTRACKED_READ), and Solid halted; read untracked (Q58), the component waited for it.
 //
 // The `drag` given as a signal that turns on later, with a `whileDrag`, is `hooks-while-drag`'s WQ2.
 import type { JSX } from "@solidjs/web"
@@ -146,7 +146,7 @@ describe("a hooks ward's asks read untracked as it's made (#1124's PR 4, Q58)", 
     await mouse.up(add(again, 60, 0))
   })
 
-  it("AU6: a `whileHover` reading a value still loading as the ward is made, from above its component, waits for it under a `<Loading>`, then shows", async () => {
+  it("AU6: a `whileHover` reading a value still loading as the ward is made, from above its component, under a `<Loading>`: rendered at once, it shows once it lands", async () => {
     let land!: (look: { readonly opacity: number }) => void
     const landing = new Promise<{ readonly opacity: number }>((resolve) => {
       land = resolve
@@ -170,10 +170,10 @@ describe("a hooks ward's asks read untracked as it's made (#1124's PR 4, Q58)", 
       </section>
     ))
     await settle()
-    expect(host.querySelector("[data-waiting]"), "waiting for it").not.toBeNull()
-    land({ opacity: 0.5 })
-    await until(() => host.querySelector("[data-piece]") !== null, 2000, "made once it landed")
+    expect(host.querySelector("[data-waiting]"), "not waiting for it").toBeNull()
     const piece = host.querySelector<HTMLElement>("[data-piece]")!
+    expect(piece, "rendered at once").not.toBeNull()
+    land({ opacity: 0.5 })
     await settle()
     await mouse.move(centreOf(piece))
     await until(() => opacityOf(piece) < 0.55, 2000, "its hover look on")

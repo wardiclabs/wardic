@@ -1362,7 +1362,7 @@ const wantsOf = (config: object): ReadonlyArray<Ward.Word> => {
     if (Predicate.isUndefined(c[key])) return []
     return [word]
   })
-  if (!isDragged(c.drag)) return asked
+  if (!("drag" in c)) return asked
   return Arr.append(asked, "drag")
 }
 
@@ -1378,8 +1378,10 @@ const NO_WORDS: ReadonlyArray<Ward.Word> = []
  */
 // #1124's PR 4, the fifth speed pass (Q34): Solid 2's hooks call no callback (PR 4's Q1), and each callback key
 // asked for its gesture all the same, its watch started and its code brought.
+// #1124's PR 4, Q63: by its key, its value unread as its ward is made, as core's asks are: `gesture` answers a drag only
+// where its `drag` drags (Q55).
 const dragWantsOf = (config: object): ReadonlyArray<Ward.Word> => {
-  if (!isDragged((config as Readonly<Record<string, unknown>>).drag)) return NO_WORDS
+  if (!("drag" in config)) return NO_WORDS
   return DRAGGED
 }
 

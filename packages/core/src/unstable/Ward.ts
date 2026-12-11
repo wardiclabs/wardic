@@ -53,7 +53,7 @@ import * as Rune from "./Rune.ts"
 import * as Spine from "./Spine.ts"
 import * as VariantNode from "./VariantNode.ts"
 import * as VariantTarget from "./VariantTarget.ts"
-import type * as VariantTree from "./VariantTree.ts"
+import * as VariantTree from "./VariantTree.ts"
 import type * as WardDiagnostics from "./WardDiagnostics.ts"
 import { dual } from "../internal/dual.ts"
 import { EVENT_WORD, CORE_ASKS, turned, activeOf, gestureStatesOf, activeRead, startWord, watchCodes, ask, askedOf } from "../internal/wardGestures.ts"
@@ -464,6 +464,13 @@ export interface MakeOptions {
   // #1124's PR 4, the speed pass: a function where a binding gave a getter, which gave each ward's options a
   // shape of its own, kept for the ward's life.
   readonly enter?: boolean | (() => boolean | undefined) | undefined
+  /**
+   * Whether its binding reads what its first need reads where it tracks it, with {@link readsAtAttach}, before any
+   * ward that follows its leader is attached: it takes its place with its leader there, not as it's made, so a value
+   * it reads still loading holds that computation, never the render it's made in.
+   */
+  // #1124's PR 4, Q63: Solid's hooks, whose wards are made in a component's body.
+  readonly readsTracked?: boolean | undefined
 }
 
 /** What an attach says. */
@@ -483,6 +490,49 @@ export const provided = (ward: Any): VariantTree.WardicVariantContextValue | und
   const state = stateOf(ward)
   settle(state)
   return state.node.provided
+}
+
+/**
+ * What its first need reads of its config that its maker doesn't read as it makes it, its `while` keys, which tell its
+ * node whether it names its own variants and the names it hands its followers, read now where its binding tracks it:
+ * in the computation that attaches it, a value still loading holds that computation until it lands, and it's attached
+ * with what landed. Its place with its leader is taken here, where it isn't yet: its leader's first need, which gives
+ * the context it joins, the binding's to have read as it's made. Read once it has a Subject to attach to; nothing
+ * once its first need is past.
+ */
+// #1124's PR 4, Q63: read untracked as it was attached, in an effect's apply, a key still loading halted Solid; read
+// in its component's body as it was made, it held the render, or made its own async source again at each render. Read
+// before its Subject was there, a value landing with its Subject ran the computation twice (EFFECT_RELAY_TEAR); its
+// `animate` read here too, given as a function, a first Retarget ran the computation again; read by its node's
+// `handDownOf`, they allocated 0.6 KB a ward. `whilePress` is read with them: core's keys that ask.
+export const readsAtAttach = (ward: Any): void => {
+  const state = stateOf(ward)
+  if (state.settled) return
+  Arr.forEach(CORE_ASKS, (ask) => void across(state, ask[0]))
+  // A follower takes its place with its leader before any of them is attached, so its leader counts it from its first
+  // Retarget, as it would a ward whose node was made then: a Variant child alone, which has variants.
+  if (Predicate.isUndefined(state.joined)) state.joined = VariantNode.join(state.view, joiningOf(state))
+  state.readAtAttach = true
+}
+
+/**
+ * What its node hands its followers, read before its first need makes anything, where it has variants or names of its
+ * own: its `while` keys' names, which its node works out where it tracks them and its attach then reads, so a name
+ * still loading stops its first need there, not once it's made a node that can't be read. Its node's own choices stop
+ * it before it's made anything themselves.
+ */
+const nodeReads = (state: State): void => {
+  const view = state.view
+  if (VariantTree.hasOwnVariants(view)) VariantTree.handDownOf(view, VariantTree.NO_GESTURE_STATES, VariantTree.NO_HAND_DOWN)
+}
+
+/** The context it joins: the ward it follows', which is that ward's first need, else its tree's. */
+// #1124's PR 4, Q63: worked out where it's needed, not as it's made, so a leader's first need isn't read in its
+// follower's component's body.
+const joiningOf = (state: State): VariantTree.WardicVariantContextValue | undefined => {
+  const follow = state.entry.follow
+  if (Predicate.isUndefined(follow)) return state.entry.parent
+  return provided(follow)
 }
 
 /** `ward` typed with the Environment it's of, `T`: what an Environment's own `make` hands out. */
@@ -974,7 +1024,6 @@ const runBehaviours = (ward: Any, state: State, context: Context.Context<never>)
 // and its start on the one they took.
 const settle = (state: State): void => {
   if (state.settled) return
-  state.settled = true
   state.reactivity.untrack(() => settleNow(state))
 }
 
@@ -989,6 +1038,12 @@ const settleNow = (state: State): void => {
   const reactivity = state.reactivity
   // Its Animation controls (#433), read once: each change they make is its `animate` entry.
   const controls = AnimationControls.controlsOf(across(state, "animate"))
+  // What it reads to work out its node, and its leader's first need, read before it makes anything: a value still
+  // loading stops it here, settled at its next need (#1124's PR 4, Q63). Where its binding read them where its attach
+  // is tracked, they're there, and its maker reads the rest as it makes it.
+  if (!state.readAtAttach) nodeReads(state)
+  const parent = joiningOf(state)
+  state.settled = true
   if (Predicate.isNotUndefined(controls)) {
     const [change, setChange] = Reactivity.signalOf(reactivity)<AnimationControls.ControlsChange | undefined>(undefined)
     state.controls = controls
@@ -1004,7 +1059,7 @@ const settleNow = (state: State): void => {
   state.node = VariantNode.make(reactivity, {
     config: () => state.view,
     at: state.view,
-    parent: state.joining,
+    parent,
     controls: UndefinedOr.map(controls, () => state.change),
     failures: state.failures,
     leaving: () => state.exiting,
@@ -1080,11 +1135,11 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
     behaviours: undefined,
     run: undefined,
     ended: false,
-    joining: undefined,
     joined: undefined,
     blocked: false,
     entry: options,
     settled: false,
+    readAtAttach: false,
   } as unknown as State
   // What reads the state itself, made once it's there. Its controls, its node and its start wait for their
   // first need (`settle`), since each reads the runes its behaviours and its binding fill.
@@ -1097,20 +1152,12 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<E
   // Under a presence holding its first render's Subjects at their `animate` (`initial={false}`), it starts
   // there: read now, in the render it's made in, for its start whenever that's worked out.
   state.blocked = blockedAtMake(options, reactivity)
-  // Its place among the wards it leads and follows: the ward it follows', which is that ward's first need,
-  // else its tree's. A follower takes its place with its leader now, so its leader counts it from its first
-  // Retarget, as it would a ward whose node was made now.
-  state.joining = UndefinedOr.match(options.follow, { onUndefined: () => options.parent, onDefined: provided })
-  // Read untracked with its place, what its runes ask for now: a key given as a signal (`drag`, a `while` key) is
-  // followed by its asks' watch below, not by the render it's made in.
-  // #1124's PR 4, Q58: read tracked in a Solid component's body, Solid 2's dev build reported it
-  // (STRICT_READ_UNTRACKED), and one still loading was an error there (PENDING_ASYNC_UNTRACKED_READ) where it now
-  // holds the render, as any read of one in a component's body does. One untrack for both: the apps at their
-  // budgets had no room for a second (11 to 14 B gzip).
-  state.joined = reactivity.untrack(() => {
-    Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
-    return VariantNode.join(state.view, state.joining)
-  })
+  // What its runes ask for now, by the keys they give: no value read in the render it's made in (#1124's PR 4, Q58,
+  // Q63).
+  Arr.forEach(askedOf(state), (word) => state.wanted.add(word))
+  // A follower takes its place with its leader now, so its leader counts it from its first Retarget, as it would a ward
+  // whose node was made now: where its binding reads what its first need reads where it tracks it, there instead.
+  if (options.readsTracked !== true) state.joined = reactivity.untrack(() => VariantNode.join(state.view, joiningOf(state)))
   const own = Predicate.isNotUndefined(options.reactivity)
   // A word its runes ask for later, a slot filled or a callback given, is watched from then on: where one can be.
   if (asksLater(state)) {

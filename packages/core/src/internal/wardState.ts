@@ -174,16 +174,24 @@ export interface State {
   /** What its behaviours run on: the context it was made with, so their services and reporters are its. */
   run: ((effect: Effect.Effect<unknown>) => Fiber.Fiber<unknown>) | undefined
   ended: boolean
-  /** The context it joins, as it was made: the ward it follows', else its tree's. */
-  joining: VariantTree.WardicVariantContextValue | undefined
   /** Its place with the leader it joins, taken as it was made, until its node takes it at its first need. */
   joined: VariantNode.Joined | undefined
   /** Whether its presence holds its first render at `animate`, read as it's made: where its start begins. */
   blocked: boolean
   /** What its maker gave it, whose `enter` is read at its first need: a binding may give it once its slots are filled. */
-  readonly entry: { readonly enter?: boolean | (() => boolean | undefined) | undefined }
+  readonly entry: {
+    readonly enter?: boolean | (() => boolean | undefined) | undefined
+    /** The ward it follows, whose first need gives the context it joins: read where its own is. */
+    readonly follow?: Any | undefined
+    /** Its tree's context, where it follows no ward. */
+    readonly parent?: VariantTree.WardicVariantContextValue | undefined
+    /** Whether its binding reads what its first need reads where it tracks it. */
+    readonly readsTracked?: boolean | undefined
+  }
   /** Whether its controls, its node and its start have been worked out: at their first need, once. */
   settled: boolean
+  /** Whether its binding has read what its first need reads where its attach is tracked (`Ward.readsAtAttach`). */
+  readAtAttach: boolean
 }
 
 export const stateOf = (ward: Any): State => (ward as unknown as { readonly [STATE]: State })[STATE]

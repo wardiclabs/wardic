@@ -426,10 +426,13 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
  * ships after PR 4's size work (Q50), to the next 0.1 KB above it (172.58, 172.79 and 172.88 to two places), in place
  * of the 1% gate against its base, as the `w.<tag>` apps are (Q15).
  */
+// #1124's PR 4, Q59, Q60 and Q63: a ward asking by the keys its runes give, and reading what its first need decides on
+// where its attach is tracked, 164 to 213 B gzip; raised by the owner's word (172.79, 172.99 and 173.06 to two places,
+// the budgets set for Q59's first cut, 157 to 207 B, kept).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 172.6,
-  "s2-instance": 172.8,
-  "s2-instance-ward": 172.9,
+  "h2-ward-elements": 172.8,
+  "s2-instance": 173.0,
+  "s2-instance-ward": 173.1,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
