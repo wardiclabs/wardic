@@ -26,7 +26,8 @@
  *   head's minified bytes split by package through its source map.
  * - **Gate:** an app fails when its gzip grows more than 1% over the base's, and the Slim element's
  *   base apps when they pass their budgets (`BUDGETS`). The apps on the main entry's `w.<tag>`, the hooks'
- *   utility, are held by budgets of their own alone (`W_TAG_BUDGETS`, probe: behaviour-runes). An app that names source files it must not ship
+ *   utility, are held by budgets of their own alone (`W_TAG_BUDGETS`, probe: behaviour-runes), and so are the apps
+ *   that make both engines' wards (`BOTH_ENGINES_BUDGETS`, #1124's PR 4, Q15 and Q54). An app that names source files it must not ship
  *   (`notBundled`, #972) fails when the head's holds a byte of one. Sizes are deterministic, so no reps and no
  *   quiet host: it runs in seconds. Exits 1 when an app fails.
  *
@@ -396,24 +397,46 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * and `signal`, which core's variant node takes. 3b's review fixes (the owner's word, Q43), each to the next 0.1 KB
  * above its size: 0.3 to 0.4 for all nine: Solid 2's variant node run on core's, and a leader's `followers` read by
  * core, Solid's copies gone (core +4.6, solid -3.8 KB minified).
+ * #1124's PR 4 (the owner's word at its size study, Q54), after its size work (Q50: each engine's half of the hooks'
+ * glue with the makers of its wards, `WARD_VIEW` pure, a drag site's work with a function rune or a grip, and
+ * `OwnerScope`'s close trimmed), each still over to the next 0.1 KB above its size as it ships: `s2-drag`,
+ * `s2-dom-animation`, `s2-dom-max`, `s2-reorder` and `s2-routes` by 0.3, 0.2, 0.7, 1.4 and 0.2 (157.16, 152.19,
+ * 187.05, 194.93 and 158.39 to two places): what PR 4 adds to every `w.<tag>` app over 3b's (`OwnerScope`'s close of
+ * many, Q46; a drag's quiet start and its feeds' watches, passes 5 and 6; the hooks' glue core's ward and `DomWard`
+ * need), less what Q50 took off. The other four hold, Q50 bringing them back under (`s2-colors` 149.19, `s2-layout`
+ * 167.87, `s2-hover` 150.11, `s2-scroll` 153.30), with `s2-slim` in {@link BUDGETS} (144.64).
  */
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 149.8,
   "s2-layout": 168.5,
   "s2-hover": 150.3,
-  "s2-drag": 156.9,
-  "s2-dom-animation": 152.0,
-  "s2-dom-max": 186.4,
+  "s2-drag": 157.2,
+  "s2-dom-animation": 152.2,
+  "s2-dom-max": 187.1,
   "s2-scroll": 153.9,
-  "s2-reorder": 193.6,
-  "s2-routes": 158.2,
+  "s2-reorder": 195.0,
+  "s2-routes": 158.4,
 }
 
-/** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
-const EVERY_BUDGET: Readonly<Record<string, number>> = { ...BUDGETS, ...W_TAG_BUDGETS }
+/**
+ * The apps that make both engines' wards by design (#1124's PR 4, Q15): a `makeWard` given `elements`
+ * (`h2-ward-elements`), its `w.<tag>` elements' wards `wardWith`'s and its `createWard`'s core's, and a Wardic
+ * instance's (`s2-instance`, `s2-instance-ward`), the same. Each carries both engines, 12.8% over its size on
+ * `origin/solid-next` (cacad0cb), which ran one, and the owner accepted that (Q54): each is held to its size as it
+ * ships after PR 4's size work (Q50), to the next 0.1 KB above it (172.58, 172.79 and 172.88 to two places), in place
+ * of the 1% gate against its base, as the `w.<tag>` apps are (Q15).
+ */
+const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
+  "h2-ward-elements": 172.6,
+  "s2-instance": 172.8,
+  "s2-instance-ward": 172.9,
+}
+
+/** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
+const EVERY_BUDGET: Readonly<Record<string, number>> = { ...BUDGETS, ...W_TAG_BUDGETS, ...BOTH_ENGINES_BUDGETS }
 
 /** The apps held by their budget alone, not by the 1% gate against their base (the size grill's Q15). */
-const BUDGET_GATED: ReadonlySet<string> = new Set(["s2-slim", ...Object.keys(W_TAG_BUDGETS)])
+const BUDGET_GATED: ReadonlySet<string> = new Set(["s2-slim", ...Object.keys(W_TAG_BUDGETS), ...Object.keys(BOTH_ENGINES_BUDGETS)])
 
 const OUT = join(REPO, ".tmp/size-gate")
 
