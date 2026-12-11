@@ -97,7 +97,8 @@ interface Site {
   grips: Grips | undefined
   /** Its ward's element and its input, once it's mounted: what a grip's keys are watched with. */
   at: InputAt | undefined
-  readonly api: WardDrag
+  /** Its `ward.drag`, made at its first read ({@link apiOf}): none for a site no function rune's ward reads. */
+  api: WardDrag | undefined
 }
 
 /**
@@ -150,20 +151,18 @@ const heard = <A>(site: Site, set: Set<A>, listener: A): void => {
 const tellEach = <A>(set: Set<A>, call: (listener: A) => void): void => Iter.forEach(set, call)
 
 /** A ward's drag site, empty: a function rune's ward's at its first `ward.drag`, or a dragging ward's for its grips. */
-export const makeSite = (): Site => {
-  const state: Omit<Site, "api"> = {
-    samples: new Set(),
-    keys: new Set(),
-    blurs: new Set(),
-    presses: new Set(),
-    keyOptions: undefined,
-    node: undefined,
-    listened: false,
-    grips: undefined,
-    at: undefined,
-  }
-  return Object.assign(state, { api: apiOf(state as Site) })
-}
+export const makeSite = (): Site => ({
+  samples: new Set(),
+  keys: new Set(),
+  blurs: new Set(),
+  presses: new Set(),
+  keyOptions: undefined,
+  node: undefined,
+  listened: false,
+  grips: undefined,
+  at: undefined,
+  api: undefined,
+})
 
 /** Whether `site`'s ward has a grip in use: its own presses and keys are then its grips' (Q15, Q27). */
 const gripsInUse = (site: Site): boolean => UndefinedOr.match(site.grips, { onUndefined: constFalse, onDefined: (grips) => untrack(grips.count) > 0 })
@@ -195,8 +194,11 @@ export const layoutBoxOf = (measured: Measured): (() => Option.Option<Box.Box>) 
   }
 }
 
-/** The `ward.drag` of `site`. */
+/** The `ward.drag` of `site`, made at its first read and kept. */
+// #1124's PR 4, Q50: made with the site, where every ward that drags has one and no function rune may read it.
 const apiOf = (site: Site): WardDrag => {
+  const made = site.api
+  if (Predicate.isNotUndefined(made)) return made
   const measured: Measured = {
     // Read for every item at every sample of a reorder's drag: plain guards, no match made at each read.
     box: () => {
@@ -216,7 +218,7 @@ const apiOf = (site: Site): WardDrag => {
     },
   }
   MEASURED.set(measured, site)
-  return {
+  const api: WardDrag = {
     onSample: (listener) => heard(site, site.samples, listener),
     onKey: (listener, options) => {
       heard(site, site.keys, listener)
@@ -228,6 +230,8 @@ const apiOf = (site: Site): WardDrag => {
     onPress: (listener) => heard(site, site.presses, listener),
     measured: () => measured,
   }
+  site.api = api
+  return api
 }
 
 /** `ward`'s site, made at its first read: the `drag` a function rune's ward is given (`ward.ts`). */
@@ -244,7 +248,7 @@ export const siteIfAny = (ward: object): Site | undefined => SITES.get(ward)
 
 /** Gives a function rune's ward its `drag`, made the first time it's read. */
 export const withDrag = <W extends object>(ward: W): W =>
-  Object.defineProperty(ward, "drag", { get: () => siteOf(ward).api, configurable: true }) as W
+  Object.defineProperty(ward, "drag", { get: () => apiOf(siteOf(ward)), configurable: true }) as W
 
 /** The function runes that read nothing of their ward but its `drag`: Wardic's own behaviours'. */
 // Module state (#460, Q7): each rune's own, held weakly by it.
@@ -279,7 +283,7 @@ const STAND_IN = Object.freeze({})
 export const runeWardOf = (of: () => object): RuneWard => {
   const ward: RuneWard = new Proxy(STAND_IN, {
     get: (_, key) => {
-      if (key === "drag") return siteOf(ward).api
+      if (key === "drag") return apiOf(siteOf(ward))
       const to = of()
       const value: unknown = Reflect.get(to, key, to)
       if (Predicate.isFunction(value)) return value.bind(to)
@@ -461,18 +465,9 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
   onInput: (element, input, watch, fork, runtime) => {
     const at: InputAt = { element, input, watch, fork, runtime }
     site.at = at
-    watchSource(site, at, element)
-    // The grips on show before it mounted: each watched now, in a Scope of its own, and its element watched
-    // for them leaving the page. Nothing for a ward with no grip: a Reorder list's thousand rows.
-    UndefinedOr.map(site.grips, (grips) => {
-      if (grips.on.size === 0) return
-      Iter.forEach(grips.on, ([grip, close]) => {
-        if (Predicate.isNotUndefined(close)) return
-        warnIfOutside(site, grip)
-        grips.on.set(grip, watchGrip(site, at, grip))
-      })
-      gripsWatched(site, grips)
-    })
+    // What its listeners and its grips hear, where something gave a site any: with neither a function rune nor a
+    // grip on the page, it has no listener and no grip, and nothing to hear.
+    UndefinedOr.map(work, (given) => given.hear(site, at))
   },
   ...Bool.match(site.keys.size > 0, { onTrue: () => ({ keysTaken: true }), onFalse: () => ({}) }),
   ...UndefinedOr.match(site.grips, {
@@ -486,6 +481,54 @@ export const siteInternalsOf = (site: Site): Partial<WardInternals> => ({
     }),
   }),
 })
+
+/**
+ * A drag site's work beyond its listeners' and its grips' records: a function rune's ward, its `ward.drag` and the keys
+ * rune it makes, and the input its listeners and its grips hear. Given by what makes a site hear anything, a function
+ * rune (`createRune(fn)`) and a grip (`createGrip`), as each is made: so a hooks app with neither ships none of it.
+ */
+// #1124's PR 4, Q50: every hooks ward carried it, 0.9 KB gzip of an app of core's wards with neither, 1.0 of `w.<tag>`
+// ones. A ward that drags still has its site, its grips counted and its `touch-action` (`siteInternalsOf`), so a grip
+// made later, in a chunk that loads after its row was made, finds them: what it hears is given by the grip as it's made.
+export interface SiteWork {
+  /** A function rune's ward, `ward.drag` its own ({@link runeWardOf}). */
+  readonly handle: (of: () => object) => RuneWard
+  /** A ward's site, where a rune read its `drag` ({@link siteIfAny}). */
+  readonly siteIfAny: (ward: object) => Site | undefined
+  /** The rune that makes a ward whose behaviour hears keys a tab stop ({@link keysRuneOf}). */
+  readonly keysRune: (site: Site, configs: ReadonlyArray<RuneConfig>) => RuneConfig | undefined
+  /** Development's word on a site listened to with no drag ({@link warnIfUndragged}). */
+  readonly undragged: (site: Site, drags: boolean) => void
+  /** What `site` hears once its ward is mounted, at `at`: its own element's keys, blur and presses, and its grips on show. */
+  readonly hear: (site: Site, at: InputAt) => void
+}
+
+/** What a mounted ward's site hears: its own element's input for its listeners, and the grips on show before it mounted. */
+const hear = (site: Site, at: InputAt): void => {
+  watchSource(site, at, at.element)
+  // The grips on show before it mounted: each watched now, in a Scope of its own, and its element watched
+  // for them leaving the page. Nothing for a ward with no grip: a Reorder list's thousand rows.
+  UndefinedOr.map(site.grips, (grips) => {
+    if (grips.on.size === 0) return
+    Iter.forEach(grips.on, ([grip, close]) => {
+      if (Predicate.isNotUndefined(close)) return
+      warnIfOutside(site, grip)
+      grips.on.set(grip, watchGrip(site, at, grip))
+    })
+    gripsWatched(site, grips)
+  })
+}
+
+// Module state (#460, Q7): a drag site's work, given once something that makes a site hear anything is made: the page's.
+let work: SiteWork | undefined
+
+/** Gives drag sites their work ({@link SiteWork}): as a function rune is made (`createRune(fn)`), and a grip (`createGrip`). */
+export const siteWorks = (): void => {
+  work = SITE_WORK
+}
+
+/** A drag site's work, where something gave it: a function rune or a grip made. */
+export const siteWork = (): SiteWork | undefined => work
 
 /** Each ward's site, by the ward `createWard` hands back: what `createGrip(row)` finds `row`'s by. */
 // Module state (#460, Q7): each ward's own, held weakly by it, so a page's wards share nothing.
@@ -525,6 +568,8 @@ const NO_GRIP: RuneConfig = {}
  * <li {...row}><button {...grip}>⋮⋮</button>{value}</li>
  */
 export const createGrip = (row: DraggingWard): RuneConfig => {
+  // What its row's site hears once it's mounted, its grips among it: given as a grip is made (Q50).
+  siteWorks()
   const site = WARD_SITES.get(row)
   if (Predicate.isUndefined(site)) return notDragging(row)
   const grips = site.grips
@@ -746,3 +791,6 @@ export const bothHandles = (
     }
   }
 }
+
+/** A drag site's work, as {@link SiteWork} names it: made last, once what it names is. */
+const SITE_WORK: SiteWork = { handle: runeWardOf, siteIfAny, keysRune: keysRuneOf, undragged: warnIfUndragged, hear }

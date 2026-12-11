@@ -16,6 +16,7 @@
 //   a ward with one isn't.
 // - BV7 (#1042): `onSample`'s end says how the drag ended: one the page took away (a `pointercancel`)
 //   `"cancel"`, with no velocity; one let go on the move `"release"`, with its velocity.
+// - BV8 (#1124's PR 4, Q50): a function rune's `ward.drag` is one object, read in its body and after its ward is made.
 import type * as Drag from "@wardic/core/Drag"
 import { createRoot, createSignal, flush, For, onCleanup } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -356,5 +357,26 @@ describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
       warn.mockRestore()
     }
   })
-})
 
+  it("BV8 (#1124's PR 4, Q50): a function rune's `ward.drag` is one object, read in its body and after its ward is made", async () => {
+    let first: unknown
+    let second: unknown
+    let later: (() => unknown) | undefined
+    mount(() => {
+      const row = createWard(
+        { drag: "x" },
+        createRune((ward) => {
+          first = ward.drag
+          second = ward.drag
+          later = () => ward.drag
+          return {}
+        }),
+      )
+      return <div {...row} />
+    })
+    await settle()
+    expect(first, "read in its body").toBeTruthy()
+    expect(second, "the same at its second read").toBe(first)
+    expect(later?.(), "and after its ward is made").toBe(first)
+  })
+})

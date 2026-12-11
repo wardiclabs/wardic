@@ -49,7 +49,7 @@ import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import { misuse } from "../diagnostics.ts"
 import type { HookWard } from "./ward.ts"
-import type { Drags, WardDrag } from "./drag.ts"
+import { type Drags, siteWorks, type WardDrag } from "./drag.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
 export interface Followers {
@@ -938,7 +938,11 @@ export function createRune<P extends { readonly tag: ElementTag }>(config: Given
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): CoreRune.Rune<MadeRune<P, OnThePage>>
 // Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
 export function createRune(given: RuneConfig | Make): object {
-  if (isMake(given)) return Object.freeze({ [RUNE]: given })
+  if (isMake(given)) {
+    // Its ward's `ward.drag`, and what that hears, given as a function rune is made (#1124's PR 4, Q50).
+    siteWorks()
+    return Object.freeze({ [RUNE]: given })
+  }
   return madeRune(given)
 }
 

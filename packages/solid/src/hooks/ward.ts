@@ -57,7 +57,7 @@ import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { type AutoFeature, featureOfEvent } from "./auto.ts"
 import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
-import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, siteWork, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -3092,13 +3092,15 @@ const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWa
       configs = filled
     })
     if (Predicate.isNotUndefined(behaviour)) {
-      const keys = keysRuneOf(behaviour, configs)
+      // A site a function rune read: its work given as that rune was made (`drag.ts`'s `siteWorks`, Q50).
+      const work = UndefinedOr.getOrThrow(siteWork())
+      const keys = work.keysRune(behaviour, configs)
       if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
       // At its first settle (Q19), so a listener its runes add later is counted too. In a browser alone: a
       // server's settled effect takes a hydration id the client's doesn't (KH9).
       if (DEV && !isServer) {
         const given = configs
-        onSettledClientOnly(() => warnIfUndragged(behaviour, Arr.some(given, (config) => "drag" in config)))
+        onSettledClientOnly(() => work.undragged(behaviour, Arr.some(given, (config) => "drag" in config)))
       }
     }
     // Given its Subject, in a browser alone: a server's markup is whoever rendered it.
@@ -3181,7 +3183,9 @@ const functionRunesOn = (
   told: (configs: ReadonlyArray<RuneConfig>) => void,
 ): ReturnType<typeof makeSite> | undefined => {
   if (!Arr.some(runes, isFunctionRune)) return undefined
-  const handle = runeWardOf(() => ward)
+  // A function rune is made by `createRune(fn)`, which gave the site's work its ward's `drag` is (Q50).
+  const work = UndefinedOr.getOrThrow(siteWork())
+  const handle = work.handle(() => ward)
   told(
     Arr.map(runes, (rune, at) => {
       if (!isFunctionRune(rune)) return rune
@@ -3191,7 +3195,7 @@ const functionRunesOn = (
       return config
     }),
   )
-  return siteIfAny(handle)
+  return work.siteIfAny(handle)
 }
 
 /** A `makeWard`'s Features, which its wards read first: none for `createWard`'s, whose ward brings its own. */
