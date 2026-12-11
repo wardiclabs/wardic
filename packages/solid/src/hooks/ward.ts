@@ -1676,7 +1676,11 @@ type ListeningMember = "when" | "next" | "each" | "on"
 const takesReady = (member: ListeningMember): member is "when" | "next" => Bool.or(member === "when", member === "next")
 
 /** The members every ward shares as they were, before the hooks' own took their place: what a ward the hooks didn't make still reads, and what theirs listen through. */
-const SHARED_BEFORE = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each"), on: sharedMember("on") }
+type SharedBefore = Readonly<Record<ListeningMember, ReturnType<typeof sharedMember>>>
+
+// Module state (#460, Q7): the members every ward shares as they were, read as the hooks' take their place
+// ({@link wardWithWards}), once. Not as this module loads (#1124's PR 4, Q50): an app with no `wardWith` ward reads none.
+let sharedBefore: SharedBefore | undefined
 
 /**
  * One of a hooks ward's `when`, `next`, `each` and `on`, for `kept`'s ward: `shared` with a gesture's
@@ -1799,7 +1803,8 @@ const earlyListening = (member: ListeningMember, holder: object, own: Listening)
 const sharedListening = (member: ListeningMember): PropertyDescriptor => ({
   configurable: true,
   get(this: object): Listening {
-    const shared = SHARED_BEFORE[member].call(this)
+    // Read before the hooks' own took their place (`wardWithWards`), which put this getter there.
+    const shared = UndefinedOr.getOrThrow(sharedBefore)[member].call(this)
     // #1098: a function rune's ward listens as the ward it's part of, which under a presence hears its exits.
     const on = onOf(this as Ward)
     const kept = keptFor(on)
@@ -2296,6 +2301,7 @@ const wardWithWards = (): void => {
   if (Predicate.isNotUndefined(wardWithEngine)) return
   wardWithEngine = WARD_WITH_ENGINE
   wardWithRows = (ward) => keptElse(ward, (kept) => kept.show, () => SHOWN.get(ward))
+  sharedBefore = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each"), on: sharedMember("on") }
   // The one prototype every client ward shares has the hooks' members added to it, once. Nothing a ward made before it
   // reads differently: the members here are the hooks' own, and the three that take a base member's place answer as it
   // did for a ward the hooks keep nothing of.

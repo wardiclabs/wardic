@@ -269,7 +269,8 @@ export const sameTarget = (a: Spine.Resolution | undefined, b: Spine.Resolution 
 }
 
 /** A ward's config read per key (#259). */
-export const WARD_VIEW = configView<WardConfigValues>(WARD_KEYS, ["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure"])
+// #1124's PR 4, Q50: pure, so an app whose wards are all core's, which reads no `wardWith` config, ships none of it.
+export const WARD_VIEW = /*#__PURE__*/ configView<WardConfigValues>(WARD_KEYS, ["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure"])
 
 /** `config` read per key (#259), for a read outside a ward: a `wardic.<tag>`'s props at setup. Internal. */
 export const wardConfigView = (config: WardConfig): WardConfigValues => WARD_VIEW.of(config)
