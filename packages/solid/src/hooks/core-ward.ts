@@ -69,6 +69,7 @@ import { useWardicConfig } from "../wardic-config.tsx"
 import type { FocusingOptions } from "./reads.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import { CORE_SENSED, type CoreSensed } from "./core-sensed.ts"
+import { isLabels, isPlain, namesGesture, targetOf } from "./rune.ts"
 import type { ExitEvents, HookWard } from "./ward.ts"
 
 /** What a hooks ward's `next`, `each`, `when` and `on` hear: a ward's events, its exits and its `ready`. */
@@ -688,6 +689,15 @@ const holdOf = (held: Held): (() => void) => {
 }
 
 /**
+ * `pressing()`: pressed, and no drag has taken the press over. Its drag read only while it's pressed, so the memo
+ * follows no drag while it isn't: a statement, as `Bool.and` reads both (#460, Q8).
+ */
+const pressingOf = (held: Held): boolean => {
+  if (!held.core.pressing()) return false
+  return !held.core.dragging()
+}
+
+/**
  * A gesture's read, `read` as a memo under its ward's owner: a change of its ward's state that leaves the
  * answer as it was tells no reader, as `wardWith`'s reads, each a signal, tell none.
  */
@@ -733,7 +743,7 @@ const MEMBERS: object = Object.create(Function.prototype, {
   hold: member("hold", (held) => (): (() => void) => holdOf(held)),
   hovering: member("hovering", (held) => memoRead(held, () => held.core.hovering())),
   // A press a drag took over is over from the drag's start, where core's is over at its release.
-  pressing: member("pressing", (held) => memoRead(held, () => Bool.and(held.core.pressing(), Bool.not(held.core.dragging())))),
+  pressing: member("pressing", (held) => memoRead(held, () => pressingOf(held))),
   dragging: member("dragging", (held) => memoRead(held, () => held.core.dragging())),
   viewing: member("viewing", (held) => memoRead(held, () => held.core.viewing())),
   focusing: member("focusing", (held) => focusReadsOf(held)),
@@ -1516,26 +1526,8 @@ const watchedUnder = (presence: ReturnType<typeof usePresenceContext>, owner: Ow
   return watched
 }
 
-/** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
-const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag"]
-
 /** The target keys a follower's own names are resolved at before core reads them: its gestures' are kept. */
 const NAMED_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit"])
-
-/** A name, or a list of names. */
-const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Bool.or(Predicate.isString(value), Array.isArray(value))
-
-/** A variant as its target: a function of `custom` called with it. */
-const variantWith = (variant: unknown, custom: unknown): unknown => {
-  if (Predicate.isFunction(variant)) return (variant as (custom: unknown) => unknown)(custom)
-  return variant
-}
-
-/** Names as their variants' targets: each name's variant, a function's called with `custom`, merged in order. */
-const namedTargetOf = (labels: string | ReadonlyArray<string>, variants: unknown, custom: unknown): unknown => {
-  if (!isPlain(variants)) return undefined
-  return Arr.reduce(Arr.ensure(labels), undefined as unknown, (target, name) => CoreRune.merges.join(target, variantWith(variants[name], custom)))
-}
 
 /** Whether a rune names a ward to follow, as it's written. */
 const followsIn = (rune: object): boolean => Predicate.isNotUndefined((rune as { readonly follow?: unknown }).follow)
@@ -1548,7 +1540,7 @@ const followerRead = (part: object, key: string, config: () => StartingConfig): 
   if (Predicate.isFunction(raw)) value = (raw as () => unknown)()
   if (!isLabels(value)) return raw
   const read = config()
-  return namedTargetOf(value, read.variants, read.custom)
+  return targetOf(value, read.variants, read.custom)
 }
 
 /**
@@ -1573,7 +1565,7 @@ const variantChildPartOf = (config: () => StartingConfig): object =>
     enumerable: true,
     get: () => {
       const read = config()
-      if (!Arr.some(GESTURE_KEYS, (key) => isLabels((read as Readonly<Record<string, unknown>>)[key]))) return undefined
+      if (!namesGesture(read as Readonly<Record<string, unknown>>)) return undefined
       return true
     },
   })
@@ -1620,13 +1612,6 @@ const readServerStyle = (value: unknown): unknown => LiveStyle.readLive(value, L
 const serverWardWhen = (name: string): Accessor<unknown> => {
   refuseExitWhen(name)
   return serverWhen<unknown>()
-}
-
-/** A plain object: a values map, not a name, a list or a function. */
-const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => {
-  if (!Predicate.isObject(value)) return false
-  if (Array.isArray(value)) return false
-  return !Predicate.isFunction(value)
 }
 
 /**

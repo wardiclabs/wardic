@@ -576,8 +576,8 @@ const unasked = (state: State, ask: readonly [string, Word]): boolean => {
  * is given with its word not asked yet, its value read live (an accessor's, a getter's, a store's). A part's
  * keys are its own as it's made (PR 4's Q20): a key no part gives never asks.
  */
-// #1124's PR 4, the speed pass (F3, Q19): its asks' watch, made only where it can ask for anything. Per ward
-// at make: statements.
+// #1124's PR 4, the speed pass (F3, Q19): its asks' watch, made only where it can ask for anything, at its make.
+// Per Subject at mount (#540): statements.
 const asksLater = (state: State): boolean => {
   if (state.fillsLater) return true
   if (Arr.some(CORE_ASKS, (ask) => unasked(state, ask))) return true
@@ -1312,7 +1312,9 @@ const reportOf =
 /** No spine options of an Environment's own. */
 const NO_EXTRAS: Spine.SubjectExtras = {}
 
-/** What its Environment's setup gives its spine of its own: none where it gives none. Per Subject at attach (#540): statements. */
+/** What its Environment's setup gives its spine of its own: none where it gives none. */
+// #1124's PR 4, the speed pass (F1).
+// Per Subject at mount (#540): statements.
 const extrasOf = (setup: SubjectSetup): Spine.SubjectExtras => {
   const extras = setup.spine
   if (Predicate.isUndefined(extras)) return NO_EXTRAS
@@ -1340,6 +1342,10 @@ const presenceExitOf = (state: State): Spine.ExitConfig => {
  * made there never lands, and one made above can't be told from it. Development says so.
  */
 // #1124's PR 4, Q70: read in its presence's effect, a value still loading halted Solid there (Q68's case). Per leave.
+// Watched on its Environment's reactivity, not its own (`MakeOptions.reactivity`, ADR-0078 decision 13), which the
+// review of PR 4 asked for (Q72): its own is made under the scope its binding gave it, which a presence's take has
+// ended by now (Solid's owner, ended with its component), and a watch made on it there is made under an ended scope
+// (Solid 2's RUN_WITH_DISPOSED_OWNER: XL8, XL12 and XL13 fail). Like an Environment's own loads, it outlives the ward.
 const exitLandedOf = (state: State): boolean => {
   if (!givesExitLive(state)) return true
   let read = false

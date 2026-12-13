@@ -348,7 +348,8 @@ const sayMissing = (missing: Missing | undefined, page: Page, given: Given, word
 // (Q32): each ward's readiness read the page's and the load's tracked state again for each word it asks for.
 const LANDED = new WeakMap<Feature.FeatureRegistry, Set<Loaded>>()
 
-/** Whether `word`'s Feature, brought by `page`'s wards, is over its load. Per Subject at attach (#540): statements. */
+/** Whether `word`'s Feature, brought by `page`'s wards, is over its load. */
+// Per Subject at mount (#540): statements.
 const landedOn = (page: Page, word: Loaded): boolean => {
   const landed = LANDED.get(page.registry)
   if (Predicate.isUndefined(landed)) return false
@@ -428,7 +429,8 @@ const run = (
  * it. A Scope closed already, its runtime's disposed, has its watch run on it, as before.
  */
 // #1124's PR 4, the fifth speed pass (Q33): each gesture's start was a fiber run on the page's runtime, 2 to 3
-// µs a word of the hooks page's mount past the watch itself. Per Subject at attach (#540): statements.
+// µs a word of the hooks page's mount past the watch itself.
+// Per Subject at mount (#540): statements.
 const startIn = (
   page: Page,
   scope: Scope.Closeable,
@@ -451,8 +453,8 @@ const startIn = (
  */
 // #1124's PR 4, the sixth speed pass (Q39): a drag's track, whose binding runs it where it wasn't. `startIn` keeps
 // its own statements: routed through this, the hooks page's mount measured +2.0% and +2.7% (9 reps each order,
-// no drag on it; its unminified profile -1.5%), and back to its base's with them. Per Subject at attach (#540):
-// statements.
+// no drag on it; its unminified profile -1.5%), and back to its base's with them.
+// Per Subject at mount (#540): statements.
 const startedQuiet = (page: Page, scope: Scope.Scope, start: (context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope) => void): boolean => {
   if (scope.state._tag === "Closed") return false
   const quiet = quietOf(page)
@@ -472,9 +474,9 @@ const QUIET = new WeakMap<object, Quiet>()
 
 /**
  * `page`'s runtime's context, where a gesture's watch on it is quiet (`Spans.quietOn`: the app gives no
- * Wardic spans, and its debug logs are off): none where it isn't. Read once a runtime. Per Subject at attach
- * (#540): statements.
+ * Wardic spans, and its debug logs are off): none where it isn't. Read once a runtime.
  */
+// Per Subject at mount (#540): statements.
 const quietOf = (page: Page): Context.Context<WardicServices.WardicServices> | undefined => {
   const known = QUIET.get(page.runtime)
   if (Predicate.isNotUndefined(known)) return known.context
@@ -740,8 +742,8 @@ const watcherOf = (page: Page, word: Gesture, service: unknown, input: () => Inp
  * page's or one its wards brought, is on its way, so what it has now it keeps. A section given its Features at
  * once keeps them, and a lazy one keeps what its load gave it.
  */
-// #1124's PR 4, the fourth speed pass (Q32): no gesture-code watch where nothing can load later. Per Subject at
-// attach (#540): statements.
+// #1124's PR 4, the fourth speed pass (Q32): no gesture-code watch where nothing can load later.
+// Per Subject at mount (#540): statements.
 const gestureSettledOf =
   (page: Page, reactivity: Reactivity.Reactivity) =>
   (word: Ward.Word, given: unknown, config: object): boolean => {
@@ -782,8 +784,7 @@ const missingWatcher = (missing: Missing | undefined, page: Page, given: Given, 
  */
 // #1124's PR 4, Q55: a shared look's `whileDrag` (`createRune({ whileHover, whileDrag })`) on cards none of which
 // drags fetched drag's chunk for each, as neither solid-next's hooks nor Motion do. Core keeps the ask: an Environment
-// with no `drag` of its own watches a drag by it (`@wardic/object`'s, G21, G36, G37). Per Subject at attach (#540):
-// statements.
+// with no `drag` of its own watches a drag by it (`@wardic/object`'s, G21, G36, G37).
 const undragged = (word: Gesture, config: object): boolean => {
   if (word !== "drag") return false
   return !isDragged((config as PageConfig).drag)
@@ -887,7 +888,8 @@ const liveOf = (page: Page, reactivity: Reactivity.Reactivity, given: Given, vie
  * server rendered, as its binding gives it.
  */
 // #1124's PR 4, the fourth speed pass (Q32): `wardWith` looked only while hydrating; each hooks ward's element read
-// its inline style for one. Per Subject at attach (#540): statements.
+// its inline style for one.
+// Per Subject at mount (#540): statements.
 const handoffFor = (element: HTMLElement, given: Given): Spine.SubjectSpineOptions["handoff"] => {
   if (given.hydrated === false) return undefined
   return Option.getOrUndefined(AppearAnimations.handoffOf(element))
@@ -906,7 +908,7 @@ const NO_REGISTERED: Readonly<Record<string, unknown>> = {}
 // hooks ward's spread draws its start, so the write was one more a mount, its commit over its Starting style. Under
 // a server's Appear animation (the storefront's /server/before-hydration) it was worse: that commit, a frame
 // callback asked for at the attach, came before the frame loop's first tick where nothing else moved, took the
-// animation off, and its legs read none of it, so the entrance played again. Per Subject at attach (#540): statements.
+// animation off, and its legs read none of it, so the entrance played again.
 const registeredOf = (template: WardConfig.WardConfig["transformTemplate"], given: Given, handoff: Spine.SubjectSpineOptions["handoff"]): Readonly<Record<string, unknown>> | undefined => {
   const values = ElementSetup.registeredValuesOf(template)
   if (Predicate.isNotUndefined(values)) return values
@@ -1463,7 +1465,7 @@ const targetedOf =
     sayMissing(missing, page, own, "colors", { colour: unread })
   }
 
-/** The loads a Subject's ward was given: none where it brings no Feature of its own. Per Subject at its make (#540): statements. */
+/** The loads a Subject's ward was given: none where it brings no Feature of its own. */
 const loadsOf = (subject: object): Loads | undefined => {
   const given = GIVEN.get(subject)
   if (Predicate.isUndefined(given)) return undefined

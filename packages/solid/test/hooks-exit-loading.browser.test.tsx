@@ -34,12 +34,16 @@
 // - XL14 (#1124's PR 4, Q71): a middle ward whose only name is an `exit` given as a function leads its follower
 //   itself (XL10's), so its own leader's hover name isn't handed through it: the icon following it stays at rest
 //   while a follower of the top leader takes the name.
+// - XL15 (the review of #1124's PR 4, Q72): a `createPresence`'s ward, its `exit` reading a memo still loading as its
+//   value goes, made above its component and in it: its `show` is its presence's, which keeps its component, so it
+//   waits as a `show` ward does (Q70): entered at once, rendered once; its value gone, it stays at rest until the
+//   value lands, then leaves by it, toward its opacity, not its `initial`'s.
 import type { JSX } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createMemo, createSignal, DEV, Loading, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createWard, Presence } from "../src/hooks/index.ts"
+import { createPresence, createWard, Presence } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { opacityOf, paintedReads, until } from "./browser-helpers.ts"
 import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
@@ -180,6 +184,64 @@ describe("a hooks ward's `exit` still loading as it leaves (#1124's PR 4, Q65 (b
     await stays(scene)
     land(0.2)
     await leaves(scene)
+    expect(scene.renders(), "its component rendered once").toBe(1)
+  })
+
+  it.each(["above", "inside"] as const)("XL15 (%s): a `createPresence`'s ward, its `exit` still loading as its value goes: it stays until the value lands, then leaves by it", async (shape) => {
+    const { promise, land } = later<number>()
+    const [value, setValue] = createSignal<string | undefined>("a")
+    let renders = 0
+    const exitOf = SHAPES[shape].exitOf(promise)
+    const Piece = (props: { readonly above: Accessor<number> | undefined }): JSX.Element => {
+      renders += 1
+      const ward = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 }, transition: FAST, exit: exitOf(props.above) } as Parameters<typeof createWard>[0])
+      const shown = createPresence(ward, value)
+      return (
+        <Show when={shown()} keyed>
+          {(name) => (
+            <div class="xl-piece" data-piece {...ward}>
+              {name}
+            </div>
+          )}
+        </Show>
+      )
+    }
+    const made = SHAPES[shape].above(promise)
+    const Page = (): JSX.Element => {
+      const given = made()
+      return (
+        <Loading fallback={<p data-waiting>waiting</p>}>
+          <Piece above={given} />
+        </Loading>
+      )
+    }
+    const { host } = mount(() => (
+      <section>
+        <style>{CSS}</style>
+        <Page />
+      </section>
+    ))
+    const scene: Scene = {
+      piece: () => host.querySelector<HTMLElement>("[data-piece]"),
+      renders: () => renders,
+      waiting: () => host.querySelector("[data-waiting]") !== null,
+      show: (on) => void setValue(Bool.match(on, { onTrue: () => "a", onFalse: () => undefined })),
+    }
+    await settle()
+    await entered(scene)
+    scene.show(false)
+    await settle()
+    await stays(scene)
+    land(0.6)
+    let lowest = 1
+    await until(() => {
+      const piece = scene.piece()
+      if (piece === null) return true
+      lowest = Math.min(lowest, opacityOf(piece))
+      return false
+    }, 2000, "gone, its exit run")
+    expect(lowest, "left by its exit").toBeLessThan(0.95)
+    expect(lowest, "toward its exit's opacity, not its initial's").toBeGreaterThan(0.45)
     expect(scene.renders(), "its component rendered once").toBe(1)
   })
 

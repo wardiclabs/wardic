@@ -2389,7 +2389,9 @@ export const unitScaleOf = (runtime: WardicServices.Runner<WardicServices.Wardic
   return read
 }
 
-/** `given`, else `none`: an option's read, or the one its absence means. Per Subject at make (#540): statements. */
+/** `given`, else `none`: an option's read, or the one its absence means. */
+// #1124's PR 4, the speed pass (F1).
+// Per Subject at mount (#540): statements.
 const givenOr = <A>(given: A | undefined, none: A): A => {
   if (Predicate.isUndefined(given)) return none
   return given
@@ -3486,7 +3488,11 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     // Built at the first routed key, at mount or later: a Subject whose `style` routes none builds nothing.
     routes.whenRouted(() => {
       // Read at each ask: a track that waits for `drag` may drive a layout node that came with it (#551, #582).
-      const dragHolds = (): boolean => Bool.and(Bool.not(projected()), Predicate.isNotUndefined(dragAxis()))
+      // Its axis read only where its layout doesn't move it: a statement, as `Bool.and` reads both (#460, Q8).
+      const dragHolds = (): boolean => {
+        if (projected()) return false
+        return Predicate.isNotUndefined(dragAxis())
+      }
       // Whether something other than the follower moves `key` now.
       const owned = (key: string): boolean =>
         Bool.some([

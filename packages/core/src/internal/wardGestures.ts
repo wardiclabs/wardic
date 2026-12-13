@@ -107,18 +107,22 @@ export const TURNS: Readonly<Record<string, (active: Spine.Active, event: object
 const releasedHeld = (active: Spine.Active): Spine.Active => ({ ...active, dragged: false })
 
 /**
- * How `name` turns the Override stack's entries: once its Environment tells its drag's hold, a drag's end, or its
+ * How `name` turns the Override stack's entries: once its Environment has told its drag's hold, a drag's end, or its
  * cancel, leaves that to it.
  */
 const turnOf = (state: State, name: string): ((active: Spine.Active, event: object) => Spine.Active) | undefined => {
-  if (name === DRAG_HELD) state.holdTold = true
   if (name === "dragEnd" && state.holdTold) return releasedHeld
   if (name === DRAG_CANCELLED && state.holdTold) return releasedHeld
   return TURNS[name]
 }
 
-/** A gesture's event, told by its watcher: the Override stack turned where it turns it, its focus moved, then told. */
+/**
+ * A gesture's event, told by its watcher: a drag's hold noted, the Override stack turned where it turns it, its focus
+ * moved, then told.
+ */
+// The review of #1124's PR 4 (Q72): the hold noted here, where `turnOf` noted it as it looked the turn up.
 export const turned = (state: State, name: string, event: object): void => {
+  if (name === DRAG_HELD) state.holdTold = true
   const turn = turnOf(state, name)
   if (Predicate.isNotUndefined(turn)) {
     state.active = turn(state.active, event)

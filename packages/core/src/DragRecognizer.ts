@@ -769,13 +769,14 @@ export const drag = (target: unknown, options: DragOptions = {}): Stream.Stream<
 // `getVelocity`, `Velocity.trailing`, on every sample; the `"end"` sample counts the release point too
 // (ADR-0004, *Amendment (#139)*); from event `timeStamp`s, so it needs no `Clock`, only `InputSource`.
 // Adopted downs: #431 (`InputSource.adoptPointer`); an `AdoptableDrag`'s ends do nothing once the Scope has
-// closed, and any other watch's nothing at all (#539). Its overloads are types alone (#618, F3).
+// closed, and any other watch's nothing at all (#539). Its overloads are types alone (#618, F3). `Effect.fnUntraced`, as
+// `watchPan` is, not a function returning `Effect.gen` (#618, H1; the review of #1124's PR 4).
 export const watchDrag: {
   (target: unknown, options: DragOptions & { readonly adoptable: true }, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource>
   (target: unknown, options: DragOptions & { readonly adoptable?: false | undefined }, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<WatchedDrag, never, Scope.Scope | InputSource.InputSource>
   (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource>
-} = (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource> =>
-  Effect.gen(function* () {
+} = /*#__PURE__*/ Effect.fnUntraced(
+  function* (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>) {
     const input = yield* InputSource.InputSource
     const scope = yield* Scope.Scope
     // The context, to log a Stale gesture's end inside its event.
@@ -785,7 +786,8 @@ export const watchDrag: {
     addNow(scope, finishing(drag.release))
     yield* watchFeed("wardic.drag", DRAG_ATTRIBUTES, dragFeedOf(input, target, drag.adoptable), drag.make, handlers)
     return endsOf(drag, scope)
-  })
+  },
+)
 
 /**
  * Watches drags on `target` while `scope` is open, as {@link watchDrag} does, started now with no Effect run:
@@ -1013,7 +1015,8 @@ export const startPan = (
   startFeed(input.pointer(target), pan.make, handlers, context, scope)
 }
 
-/** `options`' `mapPoint`: none where none is given. Per Subject at attach (#540): statements. */
+/** `options`' `mapPoint`: none where none is given. */
+// Per Subject at mount (#540): statements.
 const mapPointOf = (options: PanOptions | undefined): PanOptions["mapPoint"] => {
   if (Predicate.isUndefined(options)) return undefined
   return options.mapPoint

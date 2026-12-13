@@ -290,7 +290,8 @@ const gives = (rune: object, key: string): boolean => Object.prototype.propertyI
  * `key` across `runes`, read and joined by `words`: each rune that gives it, in order, a later one's
  * value joined over what came before. What a ward reads of a key its runes give.
  */
-// Per read, each of a ward's keys at its make and at each Retarget (#1124's PR 4, the speed pass, F4): a loop.
+// Per read, each of a ward's keys at its make and at each Retarget (#1124's PR 4, the speed pass, F4).
+// Per Subject at mount (#540): a loop.
 export const across = (words: Words, runes: ReadonlyArray<object>, key: string): unknown => {
   const rule = ruleOf(words, key)
   const accessor = rule.read === "accessor"
@@ -313,7 +314,8 @@ export const across = (words: Words, runes: ReadonlyArray<object>, key: string):
  * runes reads a key by, reading none none of them gives.
  */
 // #1124's PR 4, the speed pass (F4, Q20): a ward's key set, read once a list of its parts, a binding's config of
-// the same list sharing it. Per ward at make: a loop.
+// the same list sharing it, at its make.
+// Per Subject at mount (#540): a loop.
 export const keysGiven = (runes: ReadonlyArray<object>): ReadonlySet<string> => {
   const known = KEYS_GIVEN.get(runes)
   if (Predicate.isNotUndefined(known)) return known

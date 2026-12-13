@@ -30,7 +30,10 @@ export type Finalizer = (exit: Exit.Exit<unknown, unknown>) => Exit.Exit<void>
  */
 // #1124's PR 4, the fifth speed pass (Q33): the Scope's state is Effect's public `Scope.State`, laid as
 // `Scope.addFinalizerExit` lays it (one finalizer alone, a Map of them from the second), so `Scope.close` and
-// `Scope.closeUnsafe` close it as they close one added through it. Per Subject at attach (#540): statements.
+// `Scope.closeUnsafe` close it as they close one added through it. dom's `OwnerScope.close` writes it too, taking a
+// Scope's many finalizers: one helper for both, in core where dom could read it (an `unstable/` module, the review of
+// PR 4's Q72), measured +44 B gzip on `s2-routes`, past its budget, so each keeps its own.
+// Per Subject at mount (#540): statements.
 export const addNow = (scope: Scope.Scope, finalizer: Finalizer): void => {
   const state = scope.state
   if (state._tag === "Closed") {
@@ -113,7 +116,7 @@ export const startWith = <A>(feed: InputFeed<A>, make: () => (event: A) => boole
  * `context`, the runtime's. Where the runtime is quiet (`Spans.quietOn`) it does all the watch's run does.
  */
 // #1124's PR 4, the fifth speed pass (Q33); here from `watch.ts` in the sixth (Q39), so `InputFeed.start` shares it.
-// Per Subject at attach (#540): statements.
+// Per Subject at mount (#540): statements.
 export const startFeed = <A>(feed: InputFeed<A>, makeHandle: () => (event: A) => boolean, handlers: FeedHandlers, context: Context.Context<never>, scope: Scope.Scope): void =>
   startWith(feed, makeHandle, handlers, reportingOn(handlers.onDefect, context), scope)
 

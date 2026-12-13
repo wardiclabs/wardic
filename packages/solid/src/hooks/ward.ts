@@ -58,7 +58,7 @@ import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsS
 import { type AutoFeature, featureOfEvent } from "./auto.ts"
 import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, siteWork, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
-import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
+import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlain, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -195,8 +195,6 @@ const NO_TURN = (): number => 0
 /** A hold with nothing to hold: a ward no hook shows, or one not leaving. */
 const NO_HOLD = (): (() => void) => constVoid
 const NAME = "createWard(...runes)"
-
-const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
 /**
  * `ward` with `mounted`, `shown` and `exiting`, and its reads (`reads.ts`). A client's ward shares
@@ -2847,7 +2845,11 @@ const handedBack = (system: ReturnType<ReturnType<typeof useBuiltProjection>>, e
   let live = true
   let drop: (() => void) | undefined
   let kept: (() => void) | undefined
-  Arr.forEach(Arr.filter(Arr.fromIterable(TWINS), within(el)), (twin) => twin.end())
+  // A twin ended ends those inside it with its root, each leaving the set: they're passed by, ended already.
+  const inside = within(el)
+  Iter.forEach(TWINS, (twin) => {
+    if (inside(twin)) twin.end()
+  })
   // Held until it's asked: a twin that may come later in this update is asked about at the task's end (#482).
   const asking = hold()
   // Its leave still under way: not let go of, and not shown again.
@@ -2916,7 +2918,7 @@ const leavingOnCore =
     if (Predicate.isUndefined(el)) return HANDED_NOTHING
     // With twins of its own ended, there's no turning round: a presence has its value come back afresh.
     if (Predicate.isNotUndefined(by)) {
-      if (Arr.some(Arr.fromIterable(TWINS), within(el))) by.committed = true
+      if (Iter.some(TWINS, within(el))) by.committed = true
     }
     // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
     const handed = untrack(() => handedBack(projection(), el, shown, hold))
@@ -2925,7 +2927,9 @@ const leavingOnCore =
   }
 
 // Module state (#460, Q7): what each ward core's ward runs that a presence took swept inside the element it
-// last left from, held weakly by the ward: a leave turned round and begun again holds by what it took already.
+// last left from, held weakly by the ward: a leave turned round and begun again holds by what it took already. Not a
+// field of the ward's own record (the review of #1124's PR 4, Q72): every ward would keep one, where only a ward that
+// has swept as it left has an entry here, gone with it.
 const SWEPT = new WeakMap<object, { readonly el: HTMLElement; readonly took: Array<ShowState> }>()
 
 /** What `leader` took inside `el`: kept from a leave there before, else none yet. */
@@ -2998,6 +3002,8 @@ const presenceLeaving = (
 }
 
 // Module state (#460, Q7): the followers each leader core's ward runs has taken, each once, held weakly by the leader.
+// Not a field of the leader's own record (the review of #1124's PR 4, Q72): every ward would keep one, where only a
+// leader whose followers have left with it has an entry here, gone with it.
 const TOOK = new WeakMap<object, WeakMap<Ward, ShowState>>()
 
 /**

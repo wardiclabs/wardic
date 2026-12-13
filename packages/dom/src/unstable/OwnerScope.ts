@@ -56,7 +56,9 @@ const closing = (scope: Scope.Closeable, state: Scope.State.Open | Scope.State.E
     const finalizers = state.finalizers
     if (Predicate.isNotUndefined(finalizers)) {
       // Its finalizers taken, it closes with none: closed, and off its parent, as `Scope.closeUnsafe` closes a Scope,
-      // before the first of them is called.
+      // before the first of them is called. Effect's `Scope.State`, written as core's `internal/feedWatch.ts`'s
+      // `addNow` writes it: one helper for both, in core (the review of #1124's PR 4, Q72), measured +44 B gzip on
+      // `s2-routes`, past its budget, so each keeps its own.
       scope.state = EMPTY
       Scope.closeUnsafe(scope, Exit.void)
       return calledOf(Arr.fromIterable(finalizers.values()), [])
@@ -71,7 +73,8 @@ const closing = (scope: Scope.Closeable, state: Scope.State.Open | Scope.State.E
  * to run has it run, then those before it called, once it's done: an Effect, run on the runtime.
  */
 // #1124's PR 4, the seventh speed pass (Q46): `Scope.close` ran a Scope of many in a fiber, each one's Exit
-// awaited there. Per Subject at unmount (#540): a loop. Q50: popped from the list, the call and its catch in it.
+// awaited there. Q50: popped from the list, the call and its catch in it. Each Subject's at its unmount.
+// Per Subject at mount (#540): a loop.
 const calledOf = (left: Array<Finalizer>, exits: Array<Exit.Exit<unknown, unknown>>): Effect.Effect<void, unknown> => {
   for (let finalizer = left.pop(); Predicate.isNotUndefined(finalizer); finalizer = left.pop()) {
     let handed: Effect.Effect<void>
