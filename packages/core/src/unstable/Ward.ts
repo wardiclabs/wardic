@@ -1338,8 +1338,8 @@ const presenceExitOf = (state: State): Spine.ExitConfig => {
 
 /**
  * Whether its exit can be read as its presence leaves it: read where a watch made then tracks it, where a part gives
- * it as a function. One still loading can't be waited for: its component ends as its presence takes it, so a value
- * made there never lands, and one made above can't be told from it. Development says so.
+ * it as a function. One still loading can't be waited for: what its binding made it with may end as its presence takes
+ * it, so it may never land, and one that would can't be told from it. Its checks are told, in development.
  */
 // #1124's PR 4, Q70: read in its presence's effect, a value still loading halted Solid there (Q68's case). Per leave.
 // Watched on its Environment's reactivity, not its own (`MakeOptions.reactivity`, ADR-0078 decision 13), which the
@@ -1353,8 +1353,13 @@ const exitLandedOf = (state: State): boolean => {
     void across(state, "exit")
     read = true
   }, constVoid)()
-  if (!read) UndefinedOr.map(state.environment.diagnostics, (d) => d.exitStillLoading(reportOf(state)))
+  if (!read) UndefinedOr.map(state.environment.diagnostics, exitStillLoadingTold)
   return read
+}
+
+/** Its checks told its exit was still loading as its presence took it: the binding's to say so. */
+const exitStillLoadingTold = (diagnostics: WardDiagnostics.WardDiagnostics): void => {
+  UndefinedOr.map(diagnostics.exitStillLoading, (told) => told())
 }
 
 const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, subject: object, links: Spine.StartLinks): PresenceRecord.PresenceRecord => {

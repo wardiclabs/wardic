@@ -12,7 +12,8 @@
  * - **No callbacks:** Solid 2's wards hear their gestures through `on` and `next` alone, so a rune's
  *   `onHoverStart`, `onTap` and the rest are called by none of them.
  * - **In development** (Solid's `DEV`), a ward's checks, each it finds a warning on the runtime's reporter,
- *   Solid's channel: none throws. And its word on a Feature a `makeWard`'s ward uses and wasn't given,
+ *   Solid's channel: none throws. A ward a `<Presence>` took whose `exit` was still loading is said in Solid's words,
+ *   `WARDIC_EXIT_STILL_LOADING`. And its word on a Feature a `makeWard`'s ward uses and wasn't given,
  *   `WARDIC_FEATURE_MISSING` once a provider, as a `w.*` element's. A production build ships neither.
  *
  * Client-only: a server makes no ward, and writes each element's start (`DomWard.starting`).
@@ -101,6 +102,14 @@ const commitsUnder = (owner: Owner | null): { readonly feed: DomWard.Commits; re
 }
 
 /**
+ * Development's word on a ward a `<Presence>` took whose `exit` was still loading as it left, so it left with none:
+ * core tells the fact, and Solid names its two fixes.
+ */
+// #1124's PR 4, Q70; Solid's own since the review's Q74 (core's `WardDiagnostics` named Solid's `createPresence`).
+const EXIT_STILL_LOADING =
+  "a ward a `<Presence>` took left with its `exit` still loading, so it left at once, with no exit: its component ends as the presence takes it, so a value made there never lands. Make the value above the component and let it land before the ward leaves, or show the ward with `createPresence`, which keeps its component while it leaves, and its leave waits for the value."
+
+/**
  * The binding's pieces as services: its reactivity, and in development its checks, each it finds told on
  * `runtime`'s reporter as a warning. A plain `if`, so a production build drops the checks.
  */
@@ -112,6 +121,9 @@ const bindingOf = (reactivity: Reactivity.Reactivity, runtime: WardicContextValu
         runtime.runFork(Diagnostic.report(code, message))
       },
       spine: ElementSetup.SPINE_DIAGNOSTICS,
+      exitStillLoading: () => {
+        runtime.runFork(Diagnostic.report("WARDIC_EXIT_STILL_LOADING", EXIT_STILL_LOADING))
+      },
     })
     return Layer.merge(given, checks)
   }
