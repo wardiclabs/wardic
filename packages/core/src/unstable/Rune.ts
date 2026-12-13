@@ -311,7 +311,7 @@ export const across = (words: Words, runes: ReadonlyArray<object>, key: string):
 /**
  * The keys `runes` give a ward, read once: each one's own, as {@link across} finds them. A part's keys are its
  * own as it's made, each value read live (an accessor's, a getter's, a store's): what a ward that holds its
- * runes reads a key by, reading none none of them gives.
+ * runes reads a key by, reading none that none of them gives.
  */
 // #1124's PR 4, the speed pass (F4, Q20): a ward's key set, read once a list of its parts, a binding's config of
 // the same list sharing it, at its make.

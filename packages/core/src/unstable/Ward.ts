@@ -1321,7 +1321,6 @@ const extrasOf = (setup: SubjectSetup): Spine.SubjectExtras => {
   return extras
 }
 
-/** Its presence's record of `subject`, registered with it: what holds the Subject while it leaves. */
 /**
  * What a presence above it leaves it by: its exit config, with no `exit` of its own where it has a `show` of
  * its own, which it leaves by alone, or where its exit is still loading as it leaves. A name its leader hands
@@ -1362,6 +1361,7 @@ const exitStillLoadingTold = (diagnostics: WardDiagnostics.WardDiagnostics): voi
   UndefinedOr.map(diagnostics.exitStillLoading, (told) => told())
 }
 
+/** Its presence's record of `subject`, registered with it: what holds the Subject while it leaves. */
 const recordOf = (state: State, presence: PresenceRecord.PresenceContextValue, subject: object, links: Spine.StartLinks): PresenceRecord.PresenceRecord => {
   const environment = state.environment
   const tree = Spine.presenceTreeOf(state.view)
