@@ -29,7 +29,8 @@
 //   update renders with, not the one before it, which is none.
 // - AK10: a `whileHover` given as a signal holding none is asked for as the ward is made, its gesture's code
 //   fetched and watched: the pointer resting on it as its look comes, the look shows with no move.
-// - AK11: a `whilePress` given with no value is asked for as the ward is made: its element has a tab stop.
+// - AK11: a `whilePress` given with no value is asked for as the ward is made, its press's code brought, and gives its
+//   element no tab stop while it has no look (the review of PR 4, Q75): the look decides the tab stop, not the key.
 // - AK12: a leader with no variants whose `whileHover` names a variant through a memo its component makes, and a
 //   follower with variants in a child component: the follower reads its leader's context as it's made as the hooks
 //   read a key (no reader), the leader's name still loading holds the boundary, and each component renders once; once
@@ -42,13 +43,17 @@
 //   its binding reads what their first needs read: their entrance is staggered, as each counts from its leader's first
 //   Retarget.
 //
-// `whilePress` has no look of its own: what its ask does is a press's watch, which gives the element a tab stop
-// (the Keyboard press), and that's what's read.
+// `whilePress` has no look of its own: what its ask does is a press's watch, and while its value is one, the element's
+// tab stop (the Keyboard press), and that's what's read.
+import type * as Feature from "@wardic/dom/unstable/Feature"
+import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
+import * as Keys from "@wardic/dom/unstable/features/Keys"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createMemo, createSignal, Loading, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createWard, type HookWard } from "../src/hooks/index.ts"
+import { useFeatureRegistry } from "../src/provider.tsx"
 import "./browser-commands.ts"
 import { leftOf, opacityOf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
@@ -442,15 +447,22 @@ describe("a hooks ward's keys that ask, still loading as it's made (#1124's PR 4
     await looks(scene, "its hover look on, the pointer resting on it")
   })
 
-  it("AK11: a `whilePress` given with no value is asked for as the ward is made: its element has a tab stop", async () => {
-    const scene = mountCase(
-      "whilePress",
-      () => undefined,
-      () => undefined,
-    )
+  it("AK11: a `whilePress` given with no value is asked for as the ward is made, its press brought, and gives no tab stop", async () => {
+    let registry!: Feature.FeatureRegistry
+    const Piece = (): JSX.Element => {
+      registry = useFeatureRegistry()
+      const ward = createWard({ initial: { opacity: 1 }, transition: FAST, whilePress: () => undefined } as Parameters<typeof createWard>[0])
+      return <div class="ak-piece" data-piece {...ward} />
+    }
+    const { host } = mount(() => (
+      <section>
+        <style>{CSS}</style>
+        <Piece />
+      </section>
+    ))
+    await until(() => GestureFeatures.hasService(registry.built(), Keys.PressGesture), 5000, "its press brought")
     await settle()
-    madeAtOnce(scene)
-    await until(() => scene.piece().getAttribute("tabindex") === "0", 2000, "a press watched: its tab stop")
+    expect(host.querySelector("[data-piece]")?.hasAttribute("tabindex"), "no tab stop: its look is none").toBe(false)
   })
 
   it("AK12: a leader whose hover name reads a memo its component makes, its follower with variants in a child: the boundary holds, each renders once, and its follower lights once it lands", async () => {

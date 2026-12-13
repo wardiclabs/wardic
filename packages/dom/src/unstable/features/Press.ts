@@ -19,6 +19,6 @@ export const press: Feature.Feature<Keys.PressGesture, Keys.PressGesture["Servic
   key: Keys.PressGesture,
   layer: /*#__PURE__*/ Input.gestureLayer(Keys.PressGesture, (source) => ({
     watch: Input.withInput(source, Press.watchPressOn),
-    start: (element, handlers, keysTaken, propagates, context, scope) => Press.startPressOn(element, handlers, keysTaken, propagates, source, context, scope),
+    start: (element, handlers, keysTaken, propagates, focusable, context, scope) => Press.startPressOn(element, handlers, keysTaken, propagates, focusable, source, context, scope),
   })),
 }

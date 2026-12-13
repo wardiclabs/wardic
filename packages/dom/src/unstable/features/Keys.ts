@@ -48,6 +48,7 @@ export class PressGesture extends /*#__PURE__*/ Context.Service<
       handlers: InputFeed.Handlers<Recognizer.PressEvent>,
       keysTaken?: boolean,
       propagates?: LazyArg<boolean>,
+      focusable?: boolean,
     ) => Effect.Effect<void, never, Scope.Scope>
     /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startPress` starts it: where `context`, its runtime's, is quiet. */
     readonly start: (
@@ -55,6 +56,7 @@ export class PressGesture extends /*#__PURE__*/ Context.Service<
       handlers: InputFeed.Handlers<Recognizer.PressEvent>,
       keysTaken: boolean,
       propagates: LazyArg<boolean>,
+      focusable: boolean,
       context: Context.Context<never>,
       scope: Scope.Scope,
     ) => void

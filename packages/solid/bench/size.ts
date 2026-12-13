@@ -436,10 +436,12 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // ceilings of 173.0, 173.2 and 173.3 (Q69).
 // #1124's PR 4, Q61 and Q69: a hooks ward's `viewport` read where its attach is tracked, 15 to 17 B gzip: each set to
 // its size again, under the same ceilings.
+// The review of #1124's PR 4, Q75 and Q76: a ward's press tab stop following its look, given and taken off where its
+// watch tracks it, 200 to 220 B gzip: raised by the owner's word to their sizes (Q76).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 172.91,
-  "s2-instance": 173.07,
-  "s2-instance-ward": 173.18,
+  "h2-ward-elements": 173.03,
+  "s2-instance": 173.2,
+  "s2-instance-ward": 173.3,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */

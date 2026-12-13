@@ -89,6 +89,7 @@ import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
 import * as Keys from "./features/Keys.ts"
 import * as DragTrackConfig from "../internal/drag-track-config.ts"
+import { giveTabStop, takeTabStop } from "../internal/keyboard-press.ts"
 import { isWideGamut } from "../internal/unread-color.ts"
 import { poppingOf } from "../internal/ward-pop.ts"
 
@@ -568,7 +569,8 @@ const watchPress = ({ page, service, element, feed, config, onDefect }: Watching
     },
     onDefect,
   }
-  return pressRun(page, press, element, handlers, keysTakenOf(element), propagates)
+  // A ward whose press look decides its tab stop gives it itself (`tabStopOf`): its watch makes it no tab stop.
+  return pressRun(page, press, element, handlers, keysTakenOf(element), propagates, !givesPressLook(config()))
 }
 
 /** A press's watch over `press`, as {@link run} starts one. */
@@ -579,12 +581,53 @@ const pressRun = (
   handlers: InputFeed.Handlers<Recognizer.PressEvent>,
   keysTaken: boolean,
   propagates: () => boolean,
+  focusable: boolean,
 ): (() => void) =>
   run(
     page,
-    (context, scope) => press.start(element, handlers, keysTaken, propagates, context, scope),
-    () => press.watch(element, handlers, keysTaken, propagates),
+    (context, scope) => press.start(element, handlers, keysTaken, propagates, focusable, context, scope),
+    () => press.watch(element, handlers, keysTaken, propagates, focusable),
   )
+
+/** A press look's keys: while either gives a look, a ward that gives one has its tab stop. */
+const PRESS_LOOKS: ReadonlyArray<string> = ["whilePress", "whileTap"]
+
+/** Whether a ward's config gives a press look's key, its value unread. */
+const givesPressLook = (config: object): boolean => Arr.some(PRESS_LOOKS, (key) => key in config)
+
+/** Whether a ward's press look is on: its `whilePress` or its `whileTap` gives one. */
+const pressLookOn = (config: object): boolean => Arr.some(PRESS_LOOKS, (key) => Predicate.isNotUndefined((config as Readonly<Record<string, unknown>>)[key]))
+
+/**
+ * Its tab stop, where its runes give a press look's key (`whilePress`, `whileTap`) or may once a slot fills: given while
+ * either gives a look, to an element that takes no focus of itself and has no `tabindex` of its own, and taken off
+ * once neither does; none where its Enter and Space are someone else's (`Given.keysTaken`). Its press's watch, which
+ * its key asks for whatever its value, gives it none then. Its stop.
+ */
+// The review of #1124's PR 4, Q75: asked for by its key alone since Q63 (B), a card whose look is none
+// (`whilePress: () => (interactive ? look : undefined)`) was an empty tab stop, where solid-next and PR 4 before B,
+// asking by the value, gave it none. Its value read where its watch tracks it, never in a component's body. Motion
+// gives its press's tab stop once a tap key or callback has a value, and never takes it off.
+const tabStopOf = (element: HTMLElement, view: () => PageConfig, at: Ward.SetupAt): (() => void) =>
+  Bool.match(Bool.or(at.fillsLater, givesPressLook(view())), { onFalse: () => constVoid, onTrue: () => tabStopWatch(element, view, at) })
+
+/** {@link tabStopOf}'s watch: its look read now, and where its watch tracks it from then on. */
+const tabStopWatch = (element: HTMLElement, view: () => PageConfig, at: Ward.SetupAt): (() => void) => {
+  let given = false
+  const turn = (on: boolean): void => {
+    if (keysTakenOf(element)) return
+    if (on) {
+      if (!given) given = giveTabStop(element)
+      return
+    }
+    if (!given) return
+    given = false
+    takeTabStop(element)
+  }
+  const lookOn = (): boolean => pressLookOn(view())
+  turn(at.reactivity.untrack(lookOn))
+  return at.reactivity.watch(lookOn, turn)
+}
 
 /**
  * A focus's watch: its look's start and end as the page shows a focus, within it where `whileFocusWithin`
@@ -950,6 +993,7 @@ const setupOf =
     const ready = readinessOf(page, reactivity, element, at, given, view)
     const popping = poppingOf(page, at.reactivity, element, view, UndefinedOr.match(given.affectsLayout, { onUndefined: () => constTrue, onDefined: identity }))
     const stopInput = inputOf(page, reactivity, element, given, at.reactivity)
+    const stopTabStop = tabStopOf(element, view, at)
     // A keyboard lift, a Reorder item's (ADR-0037): its `whileDrag` on while a key holds it, as a drag has it.
     const lifted = liftedOf(at.reactivity.untrack(() => view().lifted))
     return {
@@ -969,6 +1013,7 @@ const setupOf =
         ready.stop()
         popping.stop()
         stopInput()
+        stopTabStop()
         stopStyle()
         layout.stop()
         ELEMENTS.delete(element)
