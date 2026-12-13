@@ -11,6 +11,7 @@
 import type * as InputFeed from "@wardic/core/InputFeed"
 import type * as InputSource from "@wardic/core/InputSource"
 import * as Recognizer from "@wardic/core/Recognizer"
+import * as WatchStart from "@wardic/core/unstable/WatchStart"
 import * as KeyboardPress from "../KeyboardPress.ts"
 import * as Bool from "effect/Boolean"
 import type * as Context from "effect/Context"
@@ -44,9 +45,9 @@ export const watchPressOn = (
   )
 
 /**
- * {@link watchPressOn}'s watch started now in `scope`, with no Effect run (`Recognizer.startPress`): over
+ * {@link watchPressOn}'s watch started now in `scope`, with no Effect run (`WatchStart.startPress`): over
  * `input`, the gestures' input, its services read from `context`, its runtime's. For a binding whose runtime
- * is quiet (`Spans.quietOn`), where it does all `watchPressOn` does.
+ * is quiet (`Quiet.quietOn`), where it does all `watchPressOn` does.
  */
 // #1124's PR 4, the fifth speed pass (Q33).
 export const startPressOn = (
@@ -59,5 +60,5 @@ export const startPressOn = (
   scope: Scope.Scope,
 ): void => {
   if (Bool.not(keysTaken)) KeyboardPress.makeFocusable(element)
-  Recognizer.startPress(element, handlers, { keys: Bool.not(keysTaken), propagate: propagates }, input, context, scope)
+  WatchStart.startPress(element, { keys: Bool.not(keysTaken), propagate: propagates }, handlers, input, context, scope)
 }

@@ -9,6 +9,7 @@
 // Unstable: ADR-0071, decision 5. #672 (PR6-Q1): solid's `features/hover.ts`, moved to dom with the Features, for
 // every DOM binding.
 import * as Recognizer from "@wardic/core/Recognizer"
+import * as WatchStart from "@wardic/core/unstable/WatchStart"
 import type * as Feature from "../Feature.ts"
 import * as Keys from "./Keys.ts"
 import * as Input from "./Input.ts"
@@ -19,6 +20,6 @@ export const hover: Feature.Feature<Keys.HoverGesture, Keys.HoverGesture["Servic
   key: Keys.HoverGesture,
   layer: /*#__PURE__*/ Input.gestureLayer(Keys.HoverGesture, (source) => ({
     watch: Input.withInput(source, Recognizer.watchHover),
-    start: (target, handlers, context, scope) => Recognizer.startHover(target, handlers, source, context, scope),
+    start: (target, handlers, context, scope) => WatchStart.startHover(target, handlers, source, context, scope),
   })),
 }

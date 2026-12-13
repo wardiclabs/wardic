@@ -93,6 +93,8 @@ import * as DragTransition from "./DragTransition.ts"
 import * as Failing from "../internal/failing.ts"
 import type { DragTrackConfig } from "../internal/drag-track-config.ts"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
+import * as DragStart from "@wardic/core/unstable/DragStart"
+import * as WatchStart from "@wardic/core/unstable/WatchStart"
 
 
 /**
@@ -128,7 +130,7 @@ export interface DragTrackOptions {
   readonly watch: (track: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | TrackServices>) => void
   /**
    * Starts the track in the element's watch Scope now, with no Effect run, where its runtime is quiet
-   * (`Spans.quietOn`): `track` handed the runtime's `context`, the Scope and the gestures' input, its watches
+   * (`Quiet.quietOn`): `track` handed the runtime's `context`, the Scope and the gestures' input, its watches
    * subscribed as `watch` subscribes them, with no span and no log. Whether it did: where it didn't, or none is
    * given, `watch` runs the track.
    */
@@ -1029,9 +1031,9 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
     onDefined: (start) =>
       start((onDefect, context, scope, input) => {
         const watches = watchesOf(onDefect, Context.get(context, Probe.Probe), input, scope)
-        const drag = DragRecognizer.startDrag(element, watches.drag, watches.samples, input, context, scope)
-        InputFeed.start(watches.pointer, watches.grabs, context, scope)
-        UndefinedOr.map(watches.controls, (controls) => InputFeed.start(controls(drag), HEARS_NOTHING, context, scope))
+        const drag = DragStart.startDrag(element, watches.drag, watches.samples, input, context, scope)
+        WatchStart.startFeed(watches.pointer, watches.grabs, context, scope)
+        UndefinedOr.map(watches.controls, (controls) => WatchStart.startFeed(controls(drag), HEARS_NOTHING, context, scope))
       }),
   })
   if (Bool.not(started)) {

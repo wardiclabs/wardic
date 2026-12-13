@@ -6,7 +6,7 @@
  */
 // #1124's PR 4, the fourth speed pass: out of `InputFeed.ts`, so a press's feeds close as a hover's one does, a
 // Scope with one finalizer, done as it returns, closing with no fiber run (dom's `OwnerScope.close`). The fifth
-// (Q33): a watch's start with no Effect run, where its runtime is quiet (`Spans.quietOn`).
+// (Q33): a watch's start with no Effect run, where its runtime is quiet (`Quiet.quietOn`).
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
@@ -113,9 +113,9 @@ export const startWith = <A>(feed: InputFeed<A>, make: () => (event: A) => boole
 /**
  * A watch's start with no Effect run: `feed` watched from now while `scope` is open, as a recognizer's watch
  * (`watch.ts`'s `watchFeed`) watches it, with no span and no log, a throw with no `onDefect` reported on
- * `context`, the runtime's. Where the runtime is quiet (`Spans.quietOn`) it does all the watch's run does.
+ * `context`, the runtime's. Where the runtime is quiet (`Quiet.quietOn`) it does all the watch's run does.
  */
-// #1124's PR 4, the fifth speed pass (Q33); here from `watch.ts` in the sixth (Q39), so `InputFeed.start` shares it.
+// #1124's PR 4, the fifth speed pass (Q33); here from `watch.ts` in the sixth (Q39), so `WatchStart.startFeed` shares it.
 // Per Subject at mount (#540): statements.
 export const startFeed = <A>(feed: InputFeed<A>, makeHandle: () => (event: A) => boolean, handlers: FeedHandlers, context: Context.Context<never>, scope: Scope.Scope): void =>
   startWith(feed, makeHandle, handlers, reportingOn(handlers.onDefect, context), scope)

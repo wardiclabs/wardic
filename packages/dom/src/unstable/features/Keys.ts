@@ -27,14 +27,14 @@ import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 
 // Each gesture's service starts its watch with no Effect run too (`start`), in a Scope its caller opened, its
 // services read from `context`, its runtime's: what a binding calls where that runtime is quiet
-// (`Spans.quietOn`), with no span or log to make (#1124's PR 4, the fifth speed pass, Q33).
+// (`Quiet.quietOn`), with no span or log to make (#1124's PR 4, the fifth speed pass, Q33).
 
 /** The `hover` Feature's service: an element's hover watched, over the gestures' input. */
 export class HoverGesture extends /*#__PURE__*/ Context.Service<
   HoverGesture,
   {
     readonly watch: (target: unknown, handlers: Recognizer.HoverHandlers) => Effect.Effect<void, never, Scope.Scope>
-    /** `watch`'s watch started now in `scope`, with no Effect run, as `Recognizer.startHover` starts it: where `context`, its runtime's, is quiet. */
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startHover` starts it: where `context`, its runtime's, is quiet. */
     readonly start: (target: unknown, handlers: Recognizer.HoverHandlers, context: Context.Context<never>, scope: Scope.Scope) => void
   }
 >()("@wardic/dom/unstable/HoverGesture") {}
@@ -49,7 +49,7 @@ export class PressGesture extends /*#__PURE__*/ Context.Service<
       keysTaken?: boolean,
       propagates?: LazyArg<boolean>,
     ) => Effect.Effect<void, never, Scope.Scope>
-    /** `watch`'s watch started now in `scope`, with no Effect run, as `Recognizer.startPress` starts it: where `context`, its runtime's, is quiet. */
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startPress` starts it: where `context`, its runtime's, is quiet. */
     readonly start: (
       element: unknown,
       handlers: InputFeed.Handlers<Recognizer.PressEvent>,
@@ -66,7 +66,7 @@ export class FocusGesture extends /*#__PURE__*/ Context.Service<
   FocusGesture,
   {
     readonly watch: (target: unknown, options: Recognizer.FocusOptions, handlers: InputFeed.Handlers<boolean>) => Effect.Effect<void, never, Scope.Scope>
-    /** `watch`'s watch started now in `scope`, with no Effect run, as `Recognizer.startFocus` starts it: where `context`, its runtime's, is quiet. */
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startFocus` starts it: where `context`, its runtime's, is quiet. */
     readonly start: (target: unknown, options: Recognizer.FocusOptions, handlers: InputFeed.Handlers<boolean>, context: Context.Context<never>, scope: Scope.Scope) => void
   }
 >()("@wardic/dom/unstable/FocusGesture") {}
@@ -80,7 +80,7 @@ export class InViewGesture extends /*#__PURE__*/ Context.Service<
       options: Recognizer.InViewOptions,
       handlers: InputFeed.Handlers<Recognizer.ViewEdge>,
     ) => Effect.Effect<void, never, Scope.Scope | Probe.Probe>
-    /** `watch`'s watch started now in `scope`, with no Effect run, as `Recognizer.startInView` starts it: where `context`, its runtime's, is quiet. */
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startInView` starts it: where `context`, its runtime's, is quiet. */
     readonly start: (
       target: unknown,
       options: Recognizer.InViewOptions,
@@ -100,11 +100,11 @@ export class PanGesture extends /*#__PURE__*/ Context.Service<
       handlers: InputFeed.Handlers<DragRecognizer.PanSample>,
       options?: DragRecognizer.PanOptions,
     ) => Effect.Effect<void, never, Scope.Scope>
-    /** `watch`'s watch started now in `scope`, with no Effect run, as `DragRecognizer.startPan` starts it: where `context`, its runtime's, is quiet. */
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `DragStart.startPan` starts it: where `context`, its runtime's, is quiet. */
     readonly start: (
       target: unknown,
-      handlers: InputFeed.Handlers<DragRecognizer.PanSample>,
       options: DragRecognizer.PanOptions | undefined,
+      handlers: InputFeed.Handlers<DragRecognizer.PanSample>,
       context: Context.Context<never>,
       scope: Scope.Scope,
     ) => void

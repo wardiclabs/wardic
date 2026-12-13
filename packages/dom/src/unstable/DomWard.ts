@@ -47,7 +47,6 @@ import * as InputSource from "@wardic/core/InputSource"
 import type * as Values from "@wardic/core/Values"
 import type * as DragRecognizer from "@wardic/core/DragRecognizer"
 import type * as Recognizer from "@wardic/core/Recognizer"
-import * as Spans from "@wardic/core/Spans"
 import * as Imperative from "@wardic/core/unstable/Imperative"
 import type * as VariableValues from "@wardic/core/unstable/VariableValues"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
@@ -58,6 +57,7 @@ import * as Spine from "@wardic/core/unstable/Spine"
 import * as Ward from "@wardic/core/unstable/Ward"
 import * as WardDiagnostics from "@wardic/core/unstable/WardDiagnostics"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
+import * as Quiet from "@wardic/core/unstable/Quiet"
 import * as Arr from "effect/Array"
 import * as Rec from "effect/Record"
 import * as Bool from "effect/Boolean"
@@ -464,16 +464,16 @@ const startedQuiet = (page: Page, scope: Scope.Scope, start: (context: Context.C
 }
 
 /** What a page's runtime says of its gestures' watches, read once: its context, where they start quiet on it. */
-interface Quiet {
+interface PageQuiet {
   readonly context: Context.Context<WardicServices.WardicServices> | undefined
 }
 
-/** Each page runtime's {@link Quiet}. */
+/** Each page runtime's {@link PageQuiet}. */
 // Module state (#460, Q7): read once a runtime, held weakly by it. A runtime's context is fixed once it's built.
-const QUIET = new WeakMap<object, Quiet>()
+const QUIET = new WeakMap<object, PageQuiet>()
 
 /**
- * `page`'s runtime's context, where a gesture's watch on it is quiet (`Spans.quietOn`: the app gives no
+ * `page`'s runtime's context, where a gesture's watch on it is quiet (`Quiet.quietOn`: the app gives no
  * Wardic spans, and its debug logs are off): none where it isn't. Read once a runtime.
  */
 // Per Subject at mount (#540): statements.
@@ -482,7 +482,7 @@ const quietOf = (page: Page): Context.Context<WardicServices.WardicServices> | u
   if (Predicate.isNotUndefined(known)) return known.context
   const context = page.runtime.runSync(Effect.context<WardicServices.WardicServices>())
   let quiet: Context.Context<WardicServices.WardicServices> | undefined
-  if (Spans.quietOn(context)) quiet = context
+  if (Quiet.quietOn(context)) quiet = context
   QUIET.set(page.runtime, { context: quiet })
   return quiet
 }
@@ -711,7 +711,7 @@ const panRun = (
 ): (() => void) =>
   run(
     page,
-    (context, scope) => pan.start(element, handlers, options, context, scope),
+    (context, scope) => pan.start(element, options, handlers, context, scope),
     () => pan.watch(element, handlers, options),
   )
 

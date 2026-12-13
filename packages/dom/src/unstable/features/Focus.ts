@@ -9,6 +9,7 @@
 // Unstable: ADR-0071, decision 5. #672 (PR6-Q1): solid's `features/focus.ts`, moved to dom with the Features, for
 // every DOM binding.
 import * as Recognizer from "@wardic/core/Recognizer"
+import * as WatchStart from "@wardic/core/unstable/WatchStart"
 import type * as Feature from "../Feature.ts"
 import * as Keys from "./Keys.ts"
 import * as Input from "./Input.ts"
@@ -20,6 +21,6 @@ export const focus: Feature.Feature<Keys.FocusGesture, Keys.FocusGesture["Servic
   key: Keys.FocusGesture,
   layer: /*#__PURE__*/ Input.gestureLayer(Keys.FocusGesture, (source) => ({
     watch: Input.withInput(source, Recognizer.watchFocus),
-    start: (target, options, handlers, context, scope) => Recognizer.startFocus(target, options, handlers, source, context, scope),
+    start: (target, options, handlers, context, scope) => WatchStart.startFocus(target, options, handlers, source, context, scope),
   })),
 }
