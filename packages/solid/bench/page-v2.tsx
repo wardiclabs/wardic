@@ -532,6 +532,33 @@ const HookParts10Made = () => (
     <For each={items}>{() => <HookParts10MadeBox />}</For>
   </Show>
 )
+// `--keys` (#1124's PR 4, the eighth speed pass): what each key costs a ward, apart from how many runes give
+// it. `?kind=hook-ward` is the fade's two keys in one rune; each `?kind=hook-ward-3-<key>` is that rune with
+// one key more, and `?kind=hook-ward-10` the ten keys in one rune, against `hook-parts-10`'s ten runes.
+/** `?kind=hook-ward-10`: the hooks' ward of one rune, the ten keys in it. */
+const HookWard10Box = () => {
+  const card = hooks.createWard(tenKeys())
+  return <div class="b" {...card()} />
+}
+const HookWards10 = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookWard10Box />}</For>
+  </Show>
+)
+/** The keys `--keys` adds to the fade's two, one a page. */
+const ONE_MORE = { hover: HOVERS, tap: PRESSES, focus: FOCUSES, custom: KEYED, exit: LEAVES, viewport: VIEWS, style: STYLED, variants: NAMED } as const
+/** `?kind=hook-ward-3-<key>`: the hooks' ward of one rune, the fade's two keys and `more`. */
+const oneMore = (more: (typeof ONE_MORE)[keyof typeof ONE_MORE]) => {
+  const Box = () => {
+    const card = hooks.createWard({ ...boxConfig(), ...more })
+    return <div class="b" {...card()} />
+  }
+  return () => (
+    <Show when={shown()}>
+      <For each={items}>{() => <Box />}</For>
+    </Show>
+  )
+}
 // The rows that enter and leave: all `n`, then none.
 const [rows, setRows] = createSignal<ReadonlyArray<number>>([])
 const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2 } } as const
@@ -598,6 +625,15 @@ const pages = {
   "hook-parts-10": HookParts10,
   "hook-parts-5-made": HookParts5Made,
   "hook-parts-10-made": HookParts10Made,
+  "hook-ward-10": HookWards10,
+  "hook-ward-3-hover": oneMore(ONE_MORE.hover),
+  "hook-ward-3-tap": oneMore(ONE_MORE.tap),
+  "hook-ward-3-focus": oneMore(ONE_MORE.focus),
+  "hook-ward-3-custom": oneMore(ONE_MORE.custom),
+  "hook-ward-3-exit": oneMore(ONE_MORE.exit),
+  "hook-ward-3-viewport": oneMore(ONE_MORE.viewport),
+  "hook-ward-3-style": oneMore(ONE_MORE.style),
+  "hook-ward-3-variants": oneMore(ONE_MORE.variants),
   presence: Presence,
   "hook-rows": HookRows,
   hooks: Hooks,

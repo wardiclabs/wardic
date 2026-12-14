@@ -156,11 +156,14 @@ const v2Mode = process.argv.includes("--v2")
 // `--hooks` (probe: hooks-first): the hooks' pages against today's, on the head's Solid 2 page alone.
 // `--runes` (probe: hooks-first): what the number of runes costs a ward, the same keys in today's one config.
 const runesMode = process.argv.includes("--runes")
+// `--keys` (#1124's PR 4, the eighth speed pass): what each key costs a ward, the fade's two in one rune against
+// the same with one key more.
+const keysMode = process.argv.includes("--keys")
 // `--setup` (probe: hooks-first): what of a provider a hooks ward is faster under, each with no provider against one under it.
 const setupMode = process.argv.includes("--setup")
 // `--elements` (probe: hooks-first, the gap grill's Q27): the hooks' utility `w.div` against today's.
 const elementsMode = process.argv.includes("--elements")
-const hooksMode = Bool.some([process.argv.includes("--hooks"), runesMode, setupMode, elementsMode])
+const hooksMode = Bool.some([process.argv.includes("--hooks"), runesMode, keysMode, setupMode, elementsMode])
 const featuresMode = process.argv.includes("--features")
 const bindingArg = arg("binding", "both")
 if (Bool.not(["1", "2", "both"].includes(bindingArg))) throw new Error(`bench:solid: --binding is 1, 2 or both, not ${bindingArg}`)
@@ -183,6 +186,19 @@ type FeatureKind = (typeof FEATURE_KINDS)[number]
 /** `--reorder-batch`'s rows of text (#714): `Reorder.Group`, and a Batch group of one size, of the app's sizes, of sizes read. */
 const TEXT_KINDS = ["reorder-text-group", "reorder-text-one", "reorder-text-given", "reorder-text-read"] as const
 type TextKind = (typeof TEXT_KINDS)[number]
+/** `--keys`' pages: the fade's ward with one key more, and the ten keys in one rune. */
+const KEY_KINDS = [
+  "hook-ward-3-hover",
+  "hook-ward-3-tap",
+  "hook-ward-3-focus",
+  "hook-ward-3-custom",
+  "hook-ward-3-exit",
+  "hook-ward-3-viewport",
+  "hook-ward-3-style",
+  "hook-ward-3-variants",
+  "hook-ward-10",
+] as const
+type KeyKind = (typeof KEY_KINDS)[number]
 type Kind =
   | "instance-ward"
   | "hook-ward"
@@ -198,6 +214,7 @@ type Kind =
   | "hook-parts-10"
   | "hook-parts-5-made"
   | "hook-parts-10-made"
+  | KeyKind
   | "presence"
   | "hook-rows"
   | "hooks"
@@ -553,6 +570,7 @@ if (hooksMode) {
   // Head alone (probe: hooks-first): each hooks page against today's, on the Solid 2 page, paired per rep.
   let mode = "--hooks"
   if (runesMode) mode = "--runes"
+  if (keysMode) mode = "--keys"
   if (setupMode) mode = "--setup"
   if (elementsMode) mode = "--elements"
   console.log(`bench:solid ${mode}: ${headLabel}, Chromium ${browser.version()}, ${n} elements, ${rounds} rounds per page, ${reps} paired reps\n`)
@@ -574,6 +592,7 @@ if (hooksMode) {
     | "hook-parts-10"
     | "hook-parts-5-made"
     | "hook-parts-10-made"
+    | KeyKind
     | "w-today"
     | "w-utility"
   const WARD_TASKS = ["mount", "firstFrame", "retarget", "restRetarget", "unmount"] as const
@@ -590,8 +609,31 @@ if (hooksMode) {
     // The same, each rune made by `createRune` and kept in a constant, as runes are written to be.
     { title: "five keys, five runes made by createRune: createWard(a, b, c, d, e) / w.ward(config)", base: "instance-ward-5", head: "hook-parts-5-made", tasks: WARD_TASKS, label: (task) => task },
     { title: "ten keys, ten runes made by createRune: createWard(...ten) / w.ward(config)", base: "instance-ward-10", head: "hook-parts-10-made", tasks: WARD_TASKS, label: (task) => task },
+    // The ten keys in one rune: what's the ten runes', and what's the keys'.
+    { title: "ten keys, one rune: createWard(config) / w.ward(config)", base: "instance-ward-10", head: "hook-ward-10", tasks: WARD_TASKS, label: (task) => task },
   ]
-  const RUNE_KINDS: ReadonlyArray<HookKind> = ["instance-ward-5", "hook-ward-5", "hook-parts-5", "hook-parts-5-shared", "hook-parts-5-made", "instance-ward-10", "hook-parts-10", "hook-parts-10-made"]
+  const RUNE_KINDS: ReadonlyArray<HookKind> = [
+    "instance-ward-5",
+    "hook-ward-5",
+    "hook-parts-5",
+    "hook-parts-5-shared",
+    "hook-parts-5-made",
+    "instance-ward-10",
+    "hook-parts-10",
+    "hook-parts-10-made",
+    "hook-ward-10",
+  ]
+  // `--keys`: the fade's ward of two keys, `?kind=hook-ward`, against it with one key more, a key a page.
+  const KEY_PAIRS: ReadonlyArray<Pair> = KEY_KINDS.map((kind) => ({
+    title: Bool.match(kind === "hook-ward-10", {
+      onTrue: () => "ten keys, one rune: createWard(config) / createWard({ initial, animate })",
+      onFalse: () => `createWard({ initial, animate, ${kind.replace("hook-ward-3-", "")} }) / createWard({ initial, animate })`,
+    }),
+    base: "hook-ward",
+    head: kind,
+    tasks: WARD_TASKS,
+    label: (task) => task,
+  }))
   const HOOK_PAIRS: ReadonlyArray<Pair> = [
     { title: "createWard(config), no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-ward", tasks: WARD_TASKS, label: (task) => task },
     { title: "createWard(a, b), two parts joined, no provider / w.ward(config) under a provider", base: "instance-ward", head: "hook-parts", tasks: WARD_TASKS, label: (task) => task },
@@ -615,6 +657,10 @@ if (hooksMode) {
   if (runesMode) {
     PAIRS = RUNE_PAIRS
     kinds = RUNE_KINDS
+  }
+  if (keysMode) {
+    PAIRS = KEY_PAIRS
+    kinds = ["hook-ward", ...KEY_KINDS]
   }
   if (setupMode) {
     PAIRS = SETUP_PAIRS
@@ -641,6 +687,15 @@ if (hooksMode) {
     "hook-parts-10": [],
     "hook-parts-5-made": [],
     "hook-parts-10-made": [],
+    "hook-ward-3-hover": [],
+    "hook-ward-3-tap": [],
+    "hook-ward-3-focus": [],
+    "hook-ward-3-custom": [],
+    "hook-ward-3-exit": [],
+    "hook-ward-3-viewport": [],
+    "hook-ward-3-style": [],
+    "hook-ward-3-variants": [],
+    "hook-ward-10": [],
     "w-today": [],
     "w-utility": [],
   }
@@ -663,9 +718,11 @@ if (hooksMode) {
       `${percent(quantile(ratios, 0.5))} [${percent(quantile(ratios, 0.25))} – ${percent(quantile(ratios, 0.75))}]`
     )
   }
+  // `--keys` pairs the hooks' ward with itself, a key more: its columns say which.
+  const [left, right] = Bool.match(keysMode, { onTrue: () => ["fade", "+key"], onFalse: () => ["today", "hooks"] })
   for (const pair of PAIRS) {
-    console.log(`${pair.title}\n  warm (ms, median across reps; hooks / today paired per rep: median [p25 – p75])`)
-    console.log(`  ${"task".padEnd(14)}${"today".padEnd(10)}${"hooks".padEnd(10)}ratio`)
+    console.log(`${pair.title}\n  warm (ms, median across reps; ${right} / ${left} paired per rep: median [p25 – p75])`)
+    console.log(`  ${"task".padEnd(14)}${left.padEnd(10)}${right.padEnd(10)}ratio`)
     for (const task of pair.tasks) {
       console.log(line(pair.label(task), pagesOf[pair.base].map((page) => warmOf(page, task)), pagesOf[pair.head].map((page) => warmOf(page, task))))
     }
