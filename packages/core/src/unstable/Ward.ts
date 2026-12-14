@@ -471,6 +471,15 @@ export interface MakeOptions {
    */
   // #1124's PR 4, Q63: Solid's hooks, whose wards are made in a component's body.
   readonly readsTracked?: boolean | undefined
+  /**
+   * Its start as its binding worked it out to draw its Subject at, once it filled its slots: taken at its first need
+   * as its start there, so it isn't worked out twice from the same runes. Worked out afresh there where its runes may
+   * read otherwise: a behaviour among them, which fills its slot later, Animation controls, or its `show` off. None,
+   * a function's `undefined` among it, and its start is worked out there.
+   */
+  // #1124's PR 4, the ninth speed pass (Q78): the hooks drew their Starting style from a start of their own, and
+  // core's first need worked out the same one again.
+  readonly start?: (() => Spine.Start | undefined) | undefined
 }
 
 /** What an attach says. */
@@ -1099,8 +1108,31 @@ const settleNow = (state: State): void => {
   // What it hands its followers for its gestures follows its own: bound before any follower reads it.
   const bindGestures = state.node.bindGestures
   if (Predicate.isNotUndefined(bindGestures)) bindGestures(() => gestureStatesOf(state))
-  state.begun = startOf(state, state.blocked)
+  state.begun = begunOf(state)
   state.snapshot = Spine.snapshotOf(state.begun)
+}
+
+/** Its start at its first need: the one its binding drew its Subject at, where it's still its start, else worked out now. */
+// Per Subject at mount (#540): statements.
+const begunOf = (state: State): Spine.Start => {
+  const drawn = drawnStartOf(state)
+  if (Predicate.isUndefined(drawn)) return startOf(state, state.blocked)
+  Spine.reportStart(state.failures, drawn)
+  return drawn
+}
+
+/**
+ * The start its binding drew its Subject at, where its runes read as they did as it was worked out: none where a
+ * behaviour fills a slot later, where its `animate` reads as its Animation controls' change, or off show, as its leave's.
+ */
+// #1124's PR 4, the ninth speed pass (Q78). Per Subject at mount (#540): statements.
+const drawnStartOf = (state: State): Spine.Start | undefined => {
+  const drawn = state.entry.start
+  if (Predicate.isUndefined(drawn)) return undefined
+  if (Predicate.isNotUndefined(state.behaviours)) return undefined
+  if (Predicate.isNotUndefined(state.controls)) return undefined
+  if (!state.shown) return undefined
+  return drawn()
 }
 
 /**

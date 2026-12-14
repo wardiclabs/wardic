@@ -122,6 +122,7 @@ Code that runs **once per Subject as it mounts** follows the hot path's rules, b
 - core's ward's spine options, one record laid at each Subject's attach (`Ward`'s `extrasOf`, `Spine`'s `givenOr` and `fixedRead`; the speed pass, F1: getters laid over the options put every element's in dictionary mode, 1.8 KB a ward).
 - core's ward's asks' watch, made at its make only where it can ask for anything (`Ward`'s `asksLater`; the speed pass, F3: 8 watches a ward, 7.3 ms a 1,000 wards).
 - `DomWard`'s gestures' code and readiness, and its Appear check, at each Subject's attach (`gestureSettledOf`, `landedOn`, `handoffFor`; the fourth speed pass, Q32: the code's watch 1.1 ms of the hooks page's mount and the Appear check 0.53 ms, sampled).
+- core's ward's start at its first need, the one its binding drew its Subject at where it gave one (`Ward`'s `begunOf` and `drawnStartOf`; #1124's PR 4, the ninth speed pass, Q78: a hooks ward worked its start out in its body, for its Starting style, and core's first need worked the same one out again, 1.3 ms of a mount of 1,000 fade wards, sampled).
 
 Measured with `bench:solid --base main`: a warm mount −3.3% on Solid 1 and −1.9% on Solid 2, cold −3.9% and −2.4%, and each element allocating 5.0% and 4.1% less a round.
 

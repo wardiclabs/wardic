@@ -187,6 +187,8 @@ export interface State {
     readonly parent?: VariantTree.WardicVariantContextValue | undefined
     /** Whether its binding reads what its first need reads where it tracks it. */
     readonly readsTracked?: boolean | undefined
+    /** Its start as its binding drew it, once its slots were filled. */
+    readonly start?: (() => Spine.Start | undefined) | undefined
   }
   /** Whether its controls, its node and its start have been worked out: at their first need, once. */
   settled: boolean

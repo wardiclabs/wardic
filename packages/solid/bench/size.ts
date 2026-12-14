@@ -438,10 +438,13 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // its size again, under the same ceilings.
 // The review of #1124's PR 4, Q75 and Q76: a ward's press tab stop following its look, given and taken off where its
 // watch tracks it, 200 to 220 B gzip: raised by the owner's word to their sizes (Q76).
+// #1124's PR 4, the ninth speed pass (Q78, Q79): a ward's first need taking the start its binding drew, 39 and 41 B
+// gzip on `s2-instance` and `s2-instance-ward` (177,389 and 177,494 B), raised to their sizes to two places, inside the
+// owner's allowance of 0.1 KB over each budget for the pass (Q79: 173.13, 173.3, 173.4 and `s2-routes`' 158.5).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
   "h2-ward-elements": 173.03,
-  "s2-instance": 173.2,
-  "s2-instance-ward": 173.3,
+  "s2-instance": 173.24,
+  "s2-instance-ward": 173.34,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */

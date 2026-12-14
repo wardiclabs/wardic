@@ -1017,6 +1017,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
 
   // Each drag sensor given it (`createDrag(ward)`), told every sample its drag tells: made at the first.
   let samples: Set<(sample: Drag.Sample) => void> | undefined
+  // The start its Starting style draws, worked out once its function runes have filled their slots: none where a key
+  // it reads was still loading, which it draws without (the ninth speed pass, Q78).
+  let drawnStart: Spine.Start | undefined
   const core = runWithOwner(owner, () =>
     DomWard.makeUnsafe(rune, context, {
       follow,
@@ -1026,6 +1029,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       enter: () => enter,
       // What its first need reads, read in the computation that attaches it (Q63).
       readsTracked: true,
+      // Its start, the one its Starting style draws: core's first need takes it, not working it out again.
+      start: () => drawnStart,
       reducedMotion: ownRead(ownsSettings, () => reducedMotion()),
       skipAnimations: ownRead(ownsSettings, () => skipAnimations()),
       id,
@@ -1259,6 +1264,7 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   // What it inherits names from, as its node will: its leader's or its tree's for a Variant child, else nothing.
   const inherited = untrack(() => VariantTree.inheritedContext(made, parent))
   const start = untrack(() => Spine.startOf(made as Config.SpineConfig, inherited, blocked, untrack))
+  if (Predicate.isUndefined(pending.keys)) drawnStart = start
   const template = made.transformTemplate
   // An SVG element's attribute keys as attributes, by its tag: the first render's on the ward and its spread.
   const tag = finished.tag
