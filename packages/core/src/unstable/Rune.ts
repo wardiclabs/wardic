@@ -284,7 +284,13 @@ const readOne = (words: Words, rune: object, key: string): unknown => {
  * Whether `rune` gives `key`: one of its own enumerable keys, as a ward lists a rune's keys, so a member
  * of its prototype (`pipe`) or of an API it carries is none.
  */
-const gives = (rune: object, key: string): boolean => Object.prototype.propertyIsEnumerable.call(rune, key)
+// #1124's PR 4, the eighth speed pass: `propertyIsEnumerable` is a call into V8's runtime, asked of every part for
+// every key read across them, and `Object.hasOwn` none, so it's asked first and the other only of an own key.
+// Per Subject at mount (#540): statements.
+const gives = (rune: object, key: string): boolean => {
+  if (!Object.hasOwn(rune, key)) return false
+  return Object.prototype.propertyIsEnumerable.call(rune, key)
+}
 
 /**
  * `key` across `runes`, read and joined by `words`: each rune that gives it, in order, a later one's
