@@ -406,6 +406,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * need), less what Q50 took off. The other four hold, Q50 bringing them back under (`s2-colors` 149.19, `s2-layout`
  * 167.87, `s2-hover` 150.11, `s2-scroll` 153.30), with `s2-slim` in {@link BUDGETS} (144.64).
  */
+// #1124's PR 4, the tenth speed pass (Q81): a variant node working its name and its orchestration out at a Retarget with
+// its `animate` read once and nothing made, 19 B gzip on `s2-routes` (162,206 B), raised to its size to two places,
+// inside the owner's allowance for the passes (Q79: 158.5).
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 149.8,
   "s2-layout": 168.5,
@@ -415,7 +418,7 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-dom-max": 187.1,
   "s2-scroll": 153.9,
   "s2-reorder": 195.0,
-  "s2-routes": 158.4,
+  "s2-routes": 158.41,
 }
 
 /**

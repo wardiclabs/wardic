@@ -267,23 +267,16 @@ export const orchestrationAt = (at: ChangeAtTrigger, own: () => Config.WardicTra
 const keyOfLabels = (labels: Config.WardicVariantLabels | undefined): string => Arr.join(VariantTarget.labelsOf(labels), "\u0001")
 
 /** The highest-priority active gesture's name, or list (#297), if any hands one down. */
-export const topGestureName = (names: GestureNames): Config.WardicVariantLabels | undefined =>
-  UndefinedOr.match(names.dragged, {
-    onDefined: identity,
-    onUndefined: () =>
-      UndefinedOr.match(names.pressed, {
-        onDefined: identity,
-        onUndefined: () =>
-          UndefinedOr.match(names.hovered, {
-            onDefined: identity,
-            onUndefined: () =>
-              UndefinedOr.match(names.focused, {
-                onDefined: identity,
-                onUndefined: () => UndefinedOr.match(names.focusedWithin, { onDefined: identity, onUndefined: () => names.inView }),
-              }),
-          }),
-      }),
-  })
+// #1124's PR 4, the tenth speed pass (Q81): worked out again at each of a variant node's ward's Retargets.
+// Per Subject at mount (#540): statements.
+export const topGestureName = (names: GestureNames): Config.WardicVariantLabels | undefined => {
+  if (Predicate.isNotUndefined(names.dragged)) return names.dragged
+  if (Predicate.isNotUndefined(names.pressed)) return names.pressed
+  if (Predicate.isNotUndefined(names.hovered)) return names.hovered
+  if (Predicate.isNotUndefined(names.focused)) return names.focused
+  if (Predicate.isNotUndefined(names.focusedWithin)) return names.focusedWithin
+  return names.inView
+}
 
 /**
  * What a variant parent hands its children: `variant()`, its current name or names; `initial`;
@@ -393,8 +386,11 @@ export const initialNameOf = (entry: object | Config.WardicVariantLabels | false
   Bool.match(entry === false, { onTrue: () => false as const, onFalse: () => nameOf(entry as object | Config.WardicVariantLabels | undefined) })
 
 /** A variant name or a list of names (#297), or `undefined` for a values map or nothing. */
-export const nameOf = (entry: object | Config.WardicVariantLabels | undefined): Config.WardicVariantLabels | undefined =>
-  Bool.match(VariantTarget.isLabels(entry), { onTrue: () => entry as Config.WardicVariantLabels, onFalse: constUndefined })
+// Per Subject at mount (#540): statements.
+export const nameOf = (entry: object | Config.WardicVariantLabels | undefined): Config.WardicVariantLabels | undefined => {
+  if (VariantTarget.isLabels(entry)) return entry as Config.WardicVariantLabels
+  return undefined
+}
 
 /**
  * Whether `config` names its own variants: any of its variant props, `initial`, `animate`, the five
@@ -403,18 +399,26 @@ export const nameOf = (entry: object | Config.WardicVariantLabels | undefined): 
  */
 // #618 (decision 8): Motion's `variantProps` (motion-dom 14.6 render/utils/variant-props.mjs); only
 // `initial` and `animate` counted before. Statements, not a loop over the keys: it's read per change.
-export const namesOwnVariants = (config: VariantConfig): boolean =>
-  config.controlled === true ||
-  AnimationControls.isAnimationControls(config.animate) ||
-  VariantTarget.isLabels(config.initial) ||
-  VariantTarget.isLabels(config.animate) ||
-  VariantTarget.isLabels(config.whileInView) ||
-  VariantTarget.isLabels(config.whileFocusWithin) ||
-  VariantTarget.isLabels(config.whileFocus) ||
-  VariantTarget.isLabels(config.whileHover) ||
-  VariantTarget.isLabels(config.whileTap) ||
-  VariantTarget.isLabels(config.whileDrag) ||
-  VariantTarget.isLabels(config.exit)
+// #1124's PR 4, the tenth speed pass (Q81): a variant node works it out again at each of its ward's Retargets, as
+// its `animate` changes, and a ward's config reads a key across its runes at each read: `animate` read once, where
+// it was read twice.
+// Per Subject at mount (#540): statements.
+export const namesOwnVariants = (config: VariantConfig): boolean => {
+  if (config.controlled === true) return true
+  const animate = config.animate
+  return (
+    AnimationControls.isAnimationControls(animate) ||
+    VariantTarget.isLabels(config.initial) ||
+    VariantTarget.isLabels(animate) ||
+    VariantTarget.isLabels(config.whileInView) ||
+    VariantTarget.isLabels(config.whileFocusWithin) ||
+    VariantTarget.isLabels(config.whileFocus) ||
+    VariantTarget.isLabels(config.whileHover) ||
+    VariantTarget.isLabels(config.whileTap) ||
+    VariantTarget.isLabels(config.whileDrag) ||
+    VariantTarget.isLabels(config.exit)
+  )
+}
 
 /** Whether a Subject has variants of its own, so Variant children join it (Motion's `isVariantNode`). */
 export const hasOwnVariants = (config: VariantConfig): boolean =>
