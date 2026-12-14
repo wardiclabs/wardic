@@ -225,7 +225,6 @@ interface Held extends Place {
   /** Its waits and listeners, made at the first, with what of core's it hears for them. */
   events: Waiters<HookEvents> | undefined
   heard: Set<string> | undefined
-  stops: Array<() => void>
   gone: boolean
   /** `"ready"`: whether its first was told, and the promise kept for it, made at the first ask. */
   ready: boolean
@@ -470,18 +469,14 @@ const hearing = (held: Held, name: string): void => {
   if (heard.has(name)) return
   heard.add(name)
   const events = eventsOf(held)
-  held.stops.push(
-    onCore(held.core, name, (event) => {
-      events.tell(name as keyof HookEvents, () => payloadOf(name, event) as never)
-    }),
-  )
+  onCore(held.core, name, (event) => {
+    events.tell(name as keyof HookEvents, () => payloadOf(name, event) as never)
+  })
   // A landing that can't land fails its waits, as `settled()` throws it.
   if (name === "settled") {
-    held.stops.push(
-      onCore(held.core, "error", (event) => {
-        events.fail("settled", (event as Ward.CoreEvents["error"]).failure)
-      }),
-    )
+    onCore(held.core, "error", (event) => {
+      events.fail("settled", (event as Ward.CoreEvents["error"]).failure)
+    })
   }
 }
 
@@ -566,18 +561,16 @@ const settledMemoOf = (held: Held): Accessor<WardSettled | Failure | undefined> 
       if (Predicate.isNotUndefined(resolve)) resolve(last)
       setTurn((n) => n + 1)
     }
-    held.stops.push(
-      onCore(core, "settled", (event) => {
-        last = settledOf(event as Ward.SettledEvent) as WardSettled
-        running = false
-        told()
-      }),
-      onCore(core, "error", (event) => {
-        last = new Failure((event as Ward.CoreEvents["error"]).failure)
-        running = false
-        told()
-      }),
-    )
+    onCore(core, "settled", (event) => {
+      last = settledOf(event as Ward.SettledEvent) as WardSettled
+      running = false
+      told()
+    })
+    onCore(core, "error", (event) => {
+      last = new Failure((event as Ward.CoreEvents["error"]).failure)
+      running = false
+      told()
+    })
     // A change that starts is pending from a microtask, as the Lifecycle's: one starts in Solid's flush.
     createEffect(
       () => core.animating(),
@@ -620,19 +613,17 @@ const tappedMemoOf = (held: Held): Accessor<WardPressInfo | undefined> => {
       if (Predicate.isNotUndefined(resolve)) resolve(last)
       setTurn((n) => n + 1)
     }
-    held.stops.push(
-      onCore(core, "pressStart", () => {
-        held$ = true
-        queueMicrotask(() => {
-          if (held$) setTurn((n) => n + 1)
-        })
-      }),
-      onCore(core, "tap", (event) => {
-        last = pressOf(event as never) as WardPressInfo
-        ended()
-      }),
-      onCore(core, "tapCancel", ended),
-    )
+    onCore(core, "pressStart", () => {
+      held$ = true
+      queueMicrotask(() => {
+        if (held$) setTurn((n) => n + 1)
+      })
+    })
+    onCore(core, "tap", (event) => {
+      last = pressOf(event as never) as WardPressInfo
+      ended()
+    })
+    onCore(core, "tapCancel", ended)
     return createMemo((): WardPressInfo | undefined | PromiseLike<WardPressInfo | undefined> => {
       turn()
       if (!held$) return last
@@ -1090,7 +1081,6 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
     element,
     events: undefined,
     heard: undefined,
-    stops: [],
     gone: false,
     ready: false,
     readyPromise: undefined,
@@ -1113,14 +1103,12 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   }
 
   // `"ready"`, kept from its first: a wait asked after it is resolved already (HY2).
-  held.stops.push(
-    onCore(core, "ready", () => {
-      held.ready = true
-      const resolve = held.readyResolve
-      held.readyResolve = undefined
-      if (Predicate.isNotUndefined(resolve)) resolve(undefined)
-    }),
-  )
+  onCore(core, "ready", () => {
+    held.ready = true
+    const resolve = held.readyResolve
+    held.readyResolve = undefined
+    if (Predicate.isNotUndefined(resolve)) resolve(undefined)
+  })
 
   // What leaves with it, as it starts to leave: its followers with an exit of their own (the gap grill's Q12),
   // and the twins inside it, handed home. What it keeps of the last leave is let go as it's shown again, as
@@ -1148,52 +1136,48 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       ),
     )
   }
-  held.stops.push(
-    onCore(core, "exitStart", () => {
-      const checked = options.exitChecked
-      if (Predicate.isNotUndefined(checked)) untrack(() => checked(config.exit, config.animate))
-      forgetLeave()
-      leftFrom = attachedTo
-      leaveHolds.length = 0
-      // Its `custom` as its leave starts, its runes' own: what its exit resolves with until it's shown again.
-      UndefinedOr.map(customKept, (kept) => {
-        kept.leftWith = untrack(() => CoreRune.acrossConfig(DomWords.words, Arr.filter(parts, (part) => part !== kept.part), "custom"))
-      })
-      leave = options.leaving(self, () => core.shown(), holdLeave, attachedTo, takerOf(held))
-      // Out of the effect phase its leave starts in, where Solid makes nothing.
-      if (leave !== HANDED_NOTHING) queueMicrotask(watchTurns)
-    }),
-  )
+  onCore(core, "exitStart", () => {
+    const checked = options.exitChecked
+    if (Predicate.isNotUndefined(checked)) untrack(() => checked(config.exit, config.animate))
+    forgetLeave()
+    leftFrom = attachedTo
+    leaveHolds.length = 0
+    // Its `custom` as its leave starts, its runes' own: what its exit resolves with until it's shown again.
+    UndefinedOr.map(customKept, (kept) => {
+      kept.leftWith = untrack(() => CoreRune.acrossConfig(DomWords.words, Arr.filter(parts, (part) => part !== kept.part), "custom"))
+    })
+    leave = options.leaving(self, () => core.shown(), holdLeave, attachedTo, takerOf(held))
+    // Out of the effect phase its leave starts in, where Solid makes nothing.
+    if (leave !== HANDED_NOTHING) queueMicrotask(watchTurns)
+  })
   // Its leave landed: an element the page has taken away since is left, so it runs nothing more on it. Shown
   // again, it's on the next element it's handed, afresh. One hidden where it is stays its Subject. A presence
   // that took it hears it has gone: `createPresence`'s value goes with its element, left now, before the
   // presence shows the next, which enters afresh on an element of its own.
-  held.stops.push(
-    onCore(core, "exitComplete", () => {
-      forgetLeave()
-      const by = takerOf(held)
-      if (Predicate.isNotUndefined(by)) {
-        // Its value's element, the one it left from: one it's on since, the next value's, stays.
-        if (Bool.and(readsBy(held) === by, attachedTo === leftFrom)) {
-          held.freshNext = true
-          const off = detach
-          detach = constVoid
-          attachedTo = undefined
-          off()
-        }
-        by.gone()
-        return
-      }
-      queueMicrotask(() => {
-        const el = attachedTo
-        if (Predicate.isUndefined(el)) return
-        if (el.isConnected) return
+  onCore(core, "exitComplete", () => {
+    forgetLeave()
+    const by = takerOf(held)
+    if (Predicate.isNotUndefined(by)) {
+      // Its value's element, the one it left from: one it's on since, the next value's, stays.
+      if (Bool.and(readsBy(held) === by, attachedTo === leftFrom)) {
+        held.freshNext = true
         const off = detach
         detach = constVoid
+        attachedTo = undefined
         off()
-      })
-    }),
-  )
+      }
+      by.gone()
+      return
+    }
+    queueMicrotask(() => {
+      const el = attachedTo
+      if (Predicate.isUndefined(el)) return
+      if (el.isConnected) return
+      const off = detach
+      detach = constVoid
+      off()
+    })
+  })
 
   let spread: WardProps | undefined
   const self = ((value?: unknown): WardProps | undefined => {
@@ -1460,10 +1444,9 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
       unhold()
       leave.drop()
       forgetLeave()
-      Arr.forEach(held.stops.splice(0), (stop) => stop())
       // Its waits and listeners go with it, but where a presence it watches is still to tell its exits.
       if (Predicate.isUndefined(watchingNow(held))) UndefinedOr.map(held.events, (events) => events.dispose())
-      detach()
+      // Its listeners on core's ward go as it ends, before it's taken off its element.
       Ward.endUnsafe(core as Ward.Any)
     }),
   )

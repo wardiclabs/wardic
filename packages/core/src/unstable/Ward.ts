@@ -1228,6 +1228,8 @@ export const endUnsafe = (ward: Any): void => {
   const state = stateOf(ward)
   if (state.ended) return
   state.ended = true
+  // Its listeners go with it, first: nothing is told past its end, nor as it's taken off its Subject.
+  state.listeners.clear()
   detachFrom(state)
   Arr.forEach(state.stops, (stop) => stop())
   UndefinedOr.map(state.reads, (reads) => Iter.forEach(reads.values(), (read) => read.stop()))
