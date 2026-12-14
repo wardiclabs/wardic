@@ -1494,12 +1494,15 @@ const hasColors = (page: Page, given: Given): boolean => {
  * none of its own asks for nothing, and development says so where the page can't read it (`missing`).
  */
 // The hooks' `targeted` (#1106). #1124's PR 4, Q16 (b): `wardWith`'s word on a colour of a `makeWard`'s element.
+// #1124's PR 4, the tenth speed pass (Q81): told at each of a ward's Retargets, its target's colours are read before
+// whether the page has `colors`: nearly every target shows none, and asking the page and the ward's Features for
+// the Feature first was 0.3 ms of a Retarget of 1,000 wards, sampled.
 const targetedOf =
   (page: Page, reactivity: Reactivity.Reactivity, missing: Missing | undefined) =>
   (values: Values.Values, given: unknown): void => {
+    if (!Rec.some(values as Readonly<Record<string, unknown>>, isWideGamut)) return
     const own = asGiven(given)
     if (hasColors(page, own)) return
-    if (!Rec.some(values as Readonly<Record<string, unknown>>, isWideGamut)) return
     if (Predicate.isNotUndefined(own.loads)) {
       servicesOf(page, "colors", reactivity, own)
       return
