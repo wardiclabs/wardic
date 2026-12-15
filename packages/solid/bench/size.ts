@@ -446,10 +446,13 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // owner's allowance of 0.1 KB over each budget for the pass (Q79: 173.13, 173.3, 173.4 and `s2-routes`' 158.5).
 // The storefront's /layout/browse (owner, 2026-12-14): a ward a leaving row or presence value takes inside it left drawn,
 // 73, 56 and 41 B gzip: raised by the owner's word (Q85) to above their sizes, inside the same allowance.
+// The storefront's /transitions/waiting (owner, 2026-12-15): createWards' row read in flight only as it's made, so a
+// held update takes it out as it lands, 44, 15 and 27 B gzip: raised by the owner's word (Q88) to above their sizes,
+// inside the same allowance, `s2-instance` at its ceiling.
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 173.07,
-  "s2-instance": 173.29,
-  "s2-instance-ward": 173.37,
+  "h2-ward-elements": 173.11,
+  "s2-instance": 173.3,
+  "s2-instance-ward": 173.39,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */

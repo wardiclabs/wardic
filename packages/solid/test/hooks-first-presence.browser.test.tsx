@@ -32,7 +32,7 @@ import * as Bool from "effect/Boolean"
 import { constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
+import { type Accessor, children, createEffect, createMemo, createSignal, flush, For, Loading, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type AnyRune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
@@ -3026,6 +3026,67 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     flush()
     await until(() => Number(getComputedStyle(row).opacity) > 0.95, 2000, "the row back")
     expect(getComputedStyle(flex).display, "its rune's display, back").toBe("flex")
+    unmount()
+  })
+
+  // The storefront's /transitions/waiting with "Keep the catalogue" (owner, 2026-12-15): the piece's page
+  // reads its details with no `Loading` of its own, so the navigation waits for them. The catalogue faded out
+  // as the wait began, and was gone before the piece came: its photo had no card to fly from.
+  it("HP76: an update held by what its next value waits for takes createWards' row out only as it lands: the old value stays shown until then, and its twin flies to the new one's", async () => {
+    const [page, setPage] = createSignal<"list" | "piece">("list")
+    let resolve: ((details: string) => void) | undefined
+    const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.25 } })
+    const Photo = (props: { readonly at: string; readonly size: number }): JSX.Element => {
+      const size = untrack(() => props.size)
+      const twin = createWard({ layoutId: "photo", style: { display: "block", width: `${size}px`, height: `${size}px` } })
+      return <div data-at={props.at} {...twin} />
+    }
+    const List = (): JSX.Element => (
+      <section data-page="list">
+        <Photo at="card" size={80} />
+      </section>
+    )
+    const Piece = (): JSX.Element => {
+      const details = createMemo(() => new Promise<string>((done) => (resolve = done)))
+      return (
+        <section data-page="piece">
+          <Photo at="hero" size={240} />
+          <p>{details()}</p>
+        </section>
+      )
+    }
+    const Pages = (props: { readonly children?: JSX.Element }): JSX.Element => {
+      const value = children(() => props.children)
+      const pages = createWards({ value, initial: false }, (row) => ({ subject: row.item as HTMLElement }), fade, createRune({ pop: true }))
+      return <For each={pages()}>{(row) => <>{row.item}</>}</For>
+    }
+    const { host, unmount } = mount(() => (
+      <Loading>
+        <Pages>
+          <Show when={page() === "piece"} fallback={<List />}>
+            <Piece />
+          </Show>
+        </Pages>
+      </Loading>
+    ))
+    const at = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-at="${name}"]`)
+    await until(() => at("card") !== null, 2000, "the list on the page")
+    for (let i = 0; i < 5; i++) await raf()
+    const list = host.querySelector<HTMLElement>('[data-page="list"]')!
+    setPage("piece")
+    // Longer than the list's 0.25 s fade: it would have gone by now had it begun to leave.
+    await new Promise((done) => setTimeout(done, 300))
+    expect(at("hero"), "the piece waits for its details").toBeNull()
+    expect(list.isConnected, "the list stays on the page meanwhile").toBe(true)
+    expect(opacityOf(list), "shown, not leaving").toBeCloseTo(1, 3)
+    resolve!("details")
+    await until(() => at("hero") !== null, 2000, "the piece on the page")
+    await raf()
+    const hero = at("hero")!
+    expect(hero.getBoundingClientRect().width, "the hero starts at the card's size, not its own 240").toBeLessThan(120)
+    await until(() => opacityOf(list) < 0.9, 2000, "the list leaving now")
+    await until(() => Math.abs(hero.getBoundingClientRect().width - 240) < 0.5, 2000, "the hero landed")
+    await until(() => !list.isConnected, 2000, "the list gone")
     unmount()
   })
 })

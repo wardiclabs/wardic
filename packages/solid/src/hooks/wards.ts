@@ -362,9 +362,17 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           return true
         }
         const given = runes.map((rune) => runeFor(rune, row))
-        // Its item in the list as it is in flight (`latest`): a ward core's ward runs reads its `show` untracked
-        // as it's made, in the flush that brought the item, where the list's settled answer is still the last (#1124).
-        const made = makerOf(first)({ show: () => shownFor(latest(present).has(key)) }, ...given, listRune(inFirstList, popped))
+        // Its item in the list. As its ward is made, as it is in flight (`latest`): a ward core's ward runs reads its
+        // `show` as it's made, in the flush that brought the item, where the list's settled answer is still the last.
+        // From then on as it's settled, so an update held by what it waits for, a navigation waiting on its page's
+        // data, takes a row out only as it lands: the row stays shown, not leaving, until then (#1124).
+        let making = true
+        const show = (): boolean => {
+          if (making) return shownFor(latest(present).has(key))
+          return shownFor(present().has(key))
+        }
+        const made = makerOf(first)({ show }, ...given, listRune(inFirstList, popped))
+        making = false
         ward = made
         // A row that comes later pushes what's after it; the first are laid out with the page.
         const affects = keeping.affectsLayout !== false
