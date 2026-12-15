@@ -167,6 +167,11 @@ interface Take {
   by: TakenState | undefined
   /** Whether its reads of whether it's shown and mounted are that presence's: `createPresence`'s are. */
   reads: boolean
+  /**
+   * What its ward gives `DomWard`, once it's made: told `leavesWith` as a leaving row or presence value it's inside
+   * takes it, whose element goes with that one's. None on a server.
+   */
+  given: { leavesWith?: boolean | undefined } | undefined
 }
 
 /** What a ward that drags is given of its grips: what `DomWard` hears its drag by, and its style under the user's. */
@@ -346,6 +351,20 @@ export const coreTake = (ward: object, word: Accessor<boolean>, by: TakenState, 
   take.reads = reads
   take.drive(word)
   return true
+}
+
+/**
+ * Takes `ward` as {@link coreTake} does, for a leaving row or presence value it's inside: its element goes with
+ * that one's, so as it leaves it stays drawn where its own exit left it, never off show. False where it can't be taken.
+ */
+// The storefront's /layout/browse (owner, 2026-12-14): a leaving card's pieces were off show (`display: none`) as it
+// began to leave, so it faded with nothing in it drawn; `wardWith`'s stayed, as what took them went.
+export const coreTakeInside = (ward: object, word: Accessor<boolean>, by: TakenState): boolean => {
+  const take = takeOf(ward)
+  if (Predicate.isUndefined(take)) return false
+  const given = take.given
+  if (Predicate.isNotUndefined(given)) given.leavesWith = true
+  return coreTake(ward, word, by, false)
 }
 
 /** Whether `ward`, a hooks ward core's ward runs, is on an element now: what a presence's value waits on as it leaves. */
@@ -876,6 +895,7 @@ const takeFor = (owner: Owner | null): Take => {
     leaves: false,
     by: undefined,
     reads: false,
+    given: undefined,
   }
 }
 
@@ -1014,6 +1034,8 @@ export const coreWardOf = (runes: ReadonlyArray<object>, options: CoreWardOption
   }
   const live = LiveStyle.createLiveStyle({ registry: Spine.registryOf(runtime), onDroppedTransform: droppedTransformWarning(runtime, id), reactivity, ownValues: valueReads.ownValues })
   given.live = live
+  // What a leaving row or value it's inside tells, as it takes it (`coreTakeInside`).
+  if (Predicate.isNotUndefined(take)) take.given = given
 
   // Each drag sensor given it (`createDrag(ward)`), told every sample its drag tells: made at the first.
   let samples: Set<(sample: Drag.Sample) => void> | undefined
@@ -1589,7 +1611,7 @@ const readPartsOf = (runes: ReadonlyArray<object>, config: () => StartingConfig)
 // --- On a server ----------------------------------------------------------------
 
 /** How a presence takes a ward on a server: its word never given there, so its runes' `show` is its own, and it's shown. */
-const serverTake = (): Take => ({ part: {}, drive: constVoid, leaves: false, by: undefined, reads: false })
+const serverTake = (): Take => ({ part: {}, drive: constVoid, leaves: false, by: undefined, reads: false, given: undefined })
 
 /** A server's output Atom: nothing is written there, so it stays `undefined`. */
 const NO_OUTPUT: Atom.Atom<unknown> = /*#__PURE__*/ Atom.make<unknown>(undefined)

@@ -56,7 +56,7 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { type AutoFeature, featureOfEvent } from "./auto.ts"
-import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
+import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakeInside, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
 import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, siteWork, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlain, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
@@ -2092,7 +2092,8 @@ const coreWaits = (ward: object): boolean => {
 
 /**
  * `found`, a hooks ward core's ward runs inside a leaving row or presence value (Q20), taken by it as it first
- * leaves: its `show` is whether that one is `shown`, so it leaves and comes back with it. Its leaving state,
+ * leaves: its `show` is whether that one is `shown`, so it leaves and comes back with it, its element going with
+ * that one's: drawn where its own exit left it, never off show. Its leaving state,
  * which holds what took it where it has somewhere to leave by; none where it isn't the row's to take.
  */
 const coreTakenInside = (found: object, shown: Accessor<boolean>): ShowState | undefined => {
@@ -2102,7 +2103,7 @@ const coreTakenInside = (found: object, shown: Accessor<boolean>): ShowState | u
   state.shown = shown
   state.sweeps = true
   state.leaves = Bool.match(coreLeaves(found), { onTrue: () => ALWAYS, onFalse: () => NEVER })
-  coreTake(found, shown, state, false)
+  coreTakeInside(found, shown, state)
   return state
 }
 

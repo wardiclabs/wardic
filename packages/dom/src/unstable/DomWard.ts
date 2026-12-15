@@ -157,6 +157,12 @@ export interface Given {
    */
   readonly affectsLayout?: (() => boolean) | undefined
   /**
+   * Whether its leave is what it's inside's, read each time: a ward a leaving row or presence value took as it
+   * left, whose element goes with that one's, its binding setting it as it's taken. It's left drawn where its own
+   * exit left it, never off show, and its return restores nothing. Off show as it leaves where it isn't set.
+   */
+  readonly leavesWith?: boolean | undefined
+  /**
    * Whether its elements may be ones a server rendered, the page hydrating as its ward was made: an Appear
    * animation a server started is looked for on them only then. Looked for on every element where it isn't given.
    */
@@ -1572,8 +1578,13 @@ const restOfIn = (page: Page, reactivity: Reactivity.Reactivity) => {
 // Module state (#460, Q7): held weakly by each element.
 const DISPLAYS = new WeakMap<object, string>()
 
-/** An element off show: `display: none`, its own kept for its return. */
+/** Whether an element's leave is what it's inside's ({@link Given.leavesWith}): it goes with that one, drawn. */
+const leavesWithOf = (element: object): boolean => givenOf(element).leavesWith === true
+
+/** An element off show: `display: none`, its own kept for its return. One whose leave is what it's inside's stays drawn. */
+// The storefront's /layout/browse (owner, 2026-12-14): a leaving card's pieces were off show as it began to leave.
 const leave = (subject: object): void => {
+  if (leavesWithOf(subject)) return
   const element = subject as HTMLElement
   DISPLAYS.set(element, element.style.display)
   element.style.display = "none"
@@ -1586,6 +1597,8 @@ const leave = (subject: object): void => {
 const enterOn =
   (page: Page) =>
   (subject: object): void => {
+    // One whose leave is what it's inside's never went off show: nothing to restore, nothing moved for it.
+    if (leavesWithOf(subject)) return
     const element = subject as HTMLElement
     element.style.display = UndefinedOr.match(DISPLAYS.get(element), { onUndefined: () => "", onDefined: identity })
     DISPLAYS.delete(element)
