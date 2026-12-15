@@ -377,3 +377,10 @@ ADR-0074's decision 3 for the input feeds: #979's row 26, and row 28's Reorder i
 - **A watch's run is its handler's** (a known limit, kept): callbacks that share a handler, with calls between them that return, start a run each gesture, as a hover's start does with its leave between. Each press of `watchDragAmong` is a watch of its own, so a run of its own.
 - **`watchDragAmong` ends a member's watch before its handler hears the end** (group A's *Order first*; group G's *Found, not here*). A handler that threw at a drag's end left the member pressed for good, and its next press started nothing. The watch closes after the dispatch, so the handler still hears the sample.
 - **Pinned by** IF11 (core), D19 (Foldkit, a `transformPagePoint` throwing at a drag's moves) and BG12 (Solid 1's `Reorder.BatchGroup`).
+
+## Amendment (#1124, 2026-12-08): a ward's events are Input feeds
+
+ADR-0075 decision 5 gave a ward's events the same form as input: core's `InputFeed<A>`, called while its event is told, with no fiber and no Stream, and nothing allocated per event. Core's `Ward` (ADR-0078, #1124's 3a) is the first to hand them out, so a ward's events are a second kind of Input feed, beside input:
+- **What it tells:** `settled`, `exitStart`, `exitComplete` and `error` in 3a, each a plain payload, never an Environment's types: `{ subject }`, and an error's `{ subject, failure }`, its Subject none where it failed before an attach (a behaviour's). The gestures' come with 3b.
+- **Three forms over one feed:** `Ward.on(ward, name, f)` hands back its stop, the binding's form; `Ward.listen` holds the same until its Scope closes, a behaviour's; `Ward.events` makes it a Stream through `InputFeed.toStream`, for whoever wants one.
+- **Each event is told to a set of listeners inside the ward's own dispatch,** a spine's landing or a `show` turning: one call a listener, as input's recognizers have it. A Subject's payload is made once an attach, so telling one makes nothing; an error's is made at its failure.

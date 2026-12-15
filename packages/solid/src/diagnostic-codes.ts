@@ -297,18 +297,6 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
     notes: ["The Stage API rethink's Q2"],
   },
   {
-    code: "WARDIC_SUBJECT_HAS_A_WARD",
-    group: "Scenes",
-    summary: "A scene's Subject was attached a second ward while the first still has it.",
-    why: "Two wards on one Subject would each write its values and each hear its pointer: what a frame shows would be whichever wrote last.",
-    repair: "Give one ward the runes of both: `createWard(lifts, glazed)`. A material is a Subject of its own, so a mesh and its material can each have a ward.",
-    example: {
-      before: 'import { createWard } from "@wardic/solid/three"\n\nstage.attach(createWard(lifts), vase)\nstage.attach(createWard(glazed), vase)',
-      after: 'import { createWard } from "@wardic/solid/three"\n\nstage.attach(createWard(lifts, glazed), vase)',
-    },
-    notes: ["The Stage API rethink's Q2"],
-  },
-  {
     code: "WARDIC_SCENE_KEY_NOT_CARRIED",
     group: "Scenes",
     summary: "A scene's ward was given a key a scene doesn't carry: `subject`, `follow`, `props`, `tag`, or one of the page's focus and viewport keys.",

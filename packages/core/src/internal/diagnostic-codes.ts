@@ -9,6 +9,18 @@ import type * as Diagnostic from "../unstable/Diagnostic.ts"
 
 export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   {
+    code: "WARDIC_SUBJECT_HAS_A_WARD",
+    group: "Scenes",
+    summary: "A Subject was attached a second ward while the first still has it.",
+    why: "Two wards on one Subject would each write its values and each hear its input: what a frame shows would be whichever wrote last. A ward has one Subject at a time, and a Subject one ward. Checked in development builds alone: a scene's attach throws it, and a ward of core's reports it where its binding gives it its checks.",
+    repair: "Give one ward the runes of both (`createWard(lifts, glazed)`, or `Rune.join(lifts, glazed)`), or attach the second once the first is detached. A part of a Subject that's a Subject of its own, as a scene's material is of its mesh, can have a ward of its own.",
+    example: {
+      before: 'import { createWard } from "@wardic/solid/three"\n\nstage.attach(createWard(lifts), vase)\nstage.attach(createWard(glazed), vase)',
+      after: 'import { createWard } from "@wardic/solid/three"\n\nstage.attach(createWard(lifts, glazed), vase)',
+    },
+    notes: ["ADR-0077 (a scene's attach), ADR-0078 decisions 9 and 13 (#1124: core's ward)"],
+  },
+  {
     code: "WARDIC_RUNE_WITH_INVALID",
     group: "Follow, variants and config",
     summary: "`Rune.withApi(rune, api)`, or Solid's `createRuneWith(rune, api)`, was given something it can't carry: a rune that already carries an API, an API member named `pipe` or like one of the rune's keys, or, on Solid, a bare function.",

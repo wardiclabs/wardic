@@ -20,13 +20,11 @@
 // on core's spine and the DOM ward's config view, variant node and lifecycle. The DOM's own parts (its
 // Starting style, server render, hydration, layout, drag, presence, `style`'s Live values) stay `wardWith`'s.
 import type { JSX } from "@solidjs/web"
-import * as BaseValue from "@wardic/core/BaseValue"
 import * as DragRecognizer from "@wardic/core/DragRecognizer"
 import * as InputSource from "@wardic/core/InputSource"
 import * as Recognizer from "@wardic/core/Recognizer"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import * as Imperative from "@wardic/core/unstable/Imperative"
-import type * as OwnValues from "@wardic/core/unstable/OwnValues"
 import * as Report from "@wardic/core/unstable/Report"
 import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
@@ -236,27 +234,6 @@ interface Mounted {
   pan: boolean
   readonly watch: (watch: Effect.Effect<void, never, Scope.Scope | InputSource.InputSource>) => void
   readonly dispose: () => void
-}
-
-/**
- * `links` with each key's own value read once, before the ward first moves it: what a key a gesture moved
- * returns to once no entry sets it (ADR-0022's Own value), as Motion's base value is. An object's
- * property read again is where the ward left it, so a hover would have nothing to return to.
- */
-const baseHeld = (links: Spine.StartLinks, ownValues: OwnValues.Shape): Spine.StartLinks => {
-  const first = new Map<string, Option.Option<number | string>>()
-  const ownValue = (key: string): Option.Option<number | string> => {
-    const known = first.get(key)
-    if (Predicate.isNotUndefined(known)) return known
-    const read = links.ownValue(key)
-    first.set(key, read)
-    return read
-  }
-  const linksFor = (like: number | string): ReturnType<Spine.StartLinks["linksFor"]> => ({
-    style: links.linksFor(like).style,
-    own: (key) => Option.flatMap(ownValue(key), (raw) => ownValues.valueLike(raw, like)),
-  })
-  return { ownValue, linksFor, startLinkOf: (key, like) => BaseValue.start(key, linksFor(like)) }
 }
 
 /**
@@ -482,7 +459,7 @@ const wardOn = (environment: StageWardEnvironment, given: unknown, config: Stage
         start: begun,
         snapshot,
         reuse,
-        links: baseHeld(environment.startLinksOf(subject), environment.ownValues),
+        links: Spine.heldOnce(environment.startLinksOf(subject), environment.ownValues),
         styleNow: undefined,
         live: undefined,
         presence: undefined,
