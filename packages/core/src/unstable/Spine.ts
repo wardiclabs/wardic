@@ -2211,6 +2211,13 @@ export interface SubjectSpineOptions {
   readonly diagnostics?: SpineDiagnostics | undefined
 }
 
+/**
+ * What a Subject's spine takes of its Environment's own, which core's ward passes through unread: each
+ * Environment's setup gives it. A getter is read where it's used.
+ */
+// #1124's 3b (3b's grill Q4): the options ADR-0078 decision 13 puts behind the attach.
+export type SubjectExtras = Partial<Pick<SubjectSpineOptions, "tag" | "styleNow" | "live" | "builtFeatures" | "projected" | "dragAxis" | "drag" | "handoff">>
+
 /** What notes, in development, what an app may want to know but that changes nothing it draws (#746). */
 export interface SpineDiagnostics {
   /** Note, once, a Handoff whose Appear animation the server sampled from another mount animation than the client's. */

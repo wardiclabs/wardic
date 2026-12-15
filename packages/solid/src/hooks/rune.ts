@@ -1236,45 +1236,8 @@ const variantWith = (variant: unknown, custom: unknown): unknown => {
   return variant
 }
 
-/** `followers`' timing as the transition keys core reads. */
-const timingOf = (followers: Followers): Loose => {
-  const timing: Record<string, unknown> = {}
-  if (Predicate.isNotUndefined(followers.stagger)) timing.staggerChildren = followers.stagger
-  if (Predicate.isNotUndefined(followers.delay)) timing.delayChildren = followers.delay
-  if (followers.from === "last") timing.staggerDirection = -1
-  if (followers.order === "leader-first") timing.when = "beforeChildren"
-  if (followers.order === "followers-first") timing.when = "afterChildren"
-  return timing
-}
-
-/** `transition` with `followers`' timing under its own keys. */
-const withTiming = (transition: unknown, followers: unknown): unknown => {
-  if (!isPlain(followers)) return transition
-  if (isPlain(transition)) return { ...timingOf(followers as Followers), ...transition }
-  return timingOf(followers as Followers)
-}
-
-/** A variant without its `followers`, its timing in its `transition`. */
-const variantWithTiming = (variant: unknown): unknown => {
-  if (!isPlain(variant)) return variant
-  if (!("followers" in variant)) return variant
-  const { followers, transition, ...target } = variant
-  return { ...target, transition: withTiming(transition, followers) }
-}
-
-/** Whether a variant carries `followers`. */
-const hasFollowers = (variant: unknown): boolean => isPlain(variant) && "followers" in variant
-
-/** Whether any variant in `variants` carries `followers`. */
-const anyTiming = (variants: unknown): boolean => {
-  if (!isPlain(variants)) return false
-  return Rec.some(variants, hasFollowers)
-}
-
-const variantsWithTiming = (variants: unknown): unknown => {
-  if (!anyTiming(variants)) return variants
-  return Rec.map(variants as Loose, variantWithTiming)
-}
+// `followers`' timing, read into `transition` and each variant's own, is core's (`Rune.withTiming`,
+// `Rune.variantsWithTiming`, #1124's 3b review, a1), as core's ward reads it too.
 
 const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Predicate.isString(value) || Array.isArray(value)
 
@@ -1352,7 +1315,7 @@ export const isPlainConfig = (config: RuneConfig): boolean => {
   const descriptor = Object.getOwnPropertyDescriptor(loose, "variants")
   if (Predicate.isUndefined(descriptor)) return true
   if (Predicate.isNotUndefined(descriptor.get)) return false
-  return !anyTiming(descriptor.value)
+  return !CoreRune.anyTiming(descriptor.value)
 }
 
 /** A config read by its keys alone, each as it reads now: no `in` and no list of its keys is answered by one that's a view. */
@@ -1441,7 +1404,7 @@ const variantsNeedJoining = (config: Loose): boolean => {
   if (Predicate.isUndefined(descriptor)) return false
   if (Predicate.isNotUndefined(descriptor.get)) return true
   if (Predicate.isFunction(descriptor.value)) return true
-  return anyTiming(descriptor.value)
+  return CoreRune.anyTiming(descriptor.value)
 }
 
 /** Whether `config` gives `key`: one of its own, as its keys are listed, with no list made of them. */
@@ -1747,7 +1710,7 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
 
   // A leader that names its states and has no `variants` needs none to be followed: every hook ward
   // carries its variants (`HOOK_TOLD`, the follow grill's Q1).
-  const variants = (): unknown => variantsWithTiming(across("variants"))
+  const variants = (): unknown => CoreRune.variantsWithTiming(across("variants"))
   /** A target key's value: a follower's own names resolved against its variants, but a gesture's, which it keeps (Q26). */
   const target = (key: string): unknown => {
     const value = across(key)
@@ -1757,7 +1720,7 @@ export const joined = (configs: ReadonlyArray<RuneConfig>, shown: (runes: Joined
 
   const value = (key: string): unknown => {
     if (key === "variants") return variants()
-    if (key === "transition") return withTiming(across("transition"), across("followers"))
+    if (key === "transition") return CoreRune.withTiming(across("transition"), across("followers"))
     if (TARGET_KEYS.has(key)) return target(key)
     return across(key)
   }

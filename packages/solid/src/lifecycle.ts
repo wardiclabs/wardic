@@ -258,6 +258,8 @@ const GONE = "The ward was disposed before its next event."
 export type WantedGesture = "hover" | "press" | "pan" | "inView" | "focus"
 
 /** The gesture whose recognizer an event needs: `next("tap")` needs the press one running. */
+// Copied as core's `unstable/Ward.ts` `EVENT_WORD`: the hooks' use of this is deleted with PR 4's switch
+// (#1124), and the 2.x wards keep it.
 const GESTURE_OF: Partial<Record<WardEvent, WantedGesture>> = {
   hoverStart: "hover",
   hover: "hover",

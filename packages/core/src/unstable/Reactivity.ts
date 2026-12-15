@@ -12,6 +12,9 @@
 // (`solid-reactivity.ts`, `unstable/v2/solid-reactivity.ts`); Foldkit's is getters over the latest
 // delivery, with watches re-checked once a patch (ADR-0071, decision 17).
 import * as Context from "effect/Context"
+import { identity } from "effect/Function"
+import * as Predicate from "effect/Predicate"
+import * as UndefinedOr from "effect/UndefinedOr"
 
 /** A value read through a function: a signal, a memo, a getter. */
 export type Accessor<A> = () => A
@@ -33,7 +36,74 @@ export interface Reactivity {
    * In a root of its own, which no owner disposes.
    */
   readonly watch: <A>(accessor: Accessor<A>, onChange: (value: A) => void) => () => void
+  /**
+   * A derived value, worked out again as what it reads changes, handed its last value, and kept where
+   * `equals` says the new one is the same: a memo, read where its readers read. Omitted, {@link memoOf}
+   * works it out afresh at each read.
+   */
+  // #1124's 3b (Q8): the variant node's, core's now, Solid 2's `createMemo` with its options.
+  readonly memo?: (<A>(compute: (previous: A | undefined) => A, options?: MemoOptions<A>) => Accessor<A>) | undefined
+  /**
+   * A value of its own, read tracked and written from anywhere, a write seen as the binding sees one: a
+   * signal. Omitted, {@link signalOf} makes one of a {@link Trigger}.
+   */
+  readonly signal?: (<A>(initial: A) => readonly [Accessor<A>, (value: A) => void]) | undefined
 }
+
+/** A memo's options. */
+export interface MemoOptions<A> {
+  /** Whether a new value is the same as the last: the last is kept where it is. */
+  readonly equals?: ((a: A, b: A) => boolean) | undefined
+  /** It builds what it returns, never handing back a value it was given: a binding may skip its checks of one. */
+  readonly sync?: boolean | undefined
+}
+
+/** A memo worked out afresh at each read, handed its last value, the last kept where `equals` says it's the same. */
+const pulled = <A>(compute: (previous: A | undefined) => A, options: MemoOptions<A> = {}): Accessor<A> => {
+  const holder: { last: A | undefined; made: boolean } = { last: undefined, made: false }
+  return () => {
+    const next = compute(holder.last)
+    const equals = options.equals
+    if (holder.made) {
+      if (Predicate.isNotUndefined(equals)) {
+        if (equals(holder.last as A, next)) return holder.last as A
+      }
+    }
+    holder.last = next
+    holder.made = true
+    return next
+  }
+}
+
+/** `reactivity`'s memo, else one worked out afresh at each read. */
+export const memoOf = (reactivity: Reactivity): (<A>(compute: (previous: A | undefined) => A, options?: MemoOptions<A>) => Accessor<A>) =>
+  UndefinedOr.match(reactivity.memo, { onUndefined: () => pulled, onDefined: identity })
+
+/**
+ * `reactivity`'s signal, else one made of its {@link Trigger}: read where it's read, its write seen at once,
+ * and a write of the value it holds no change.
+ */
+export const signalOf = (reactivity: Reactivity): (<A>(initial: A) => readonly [Accessor<A>, (value: A) => void]) =>
+  UndefinedOr.match(reactivity.signal, {
+    onDefined: identity,
+    onUndefined:
+      () =>
+      <A>(initial: A): readonly [Accessor<A>, (value: A) => void] => {
+        const trigger = reactivity.trigger()
+        const holder = { value: initial }
+        return [
+          () => {
+            trigger.track()
+            return holder.value
+          },
+          (value) => {
+            if (value === holder.value) return
+            holder.value = value
+            trigger.notify()
+          },
+        ]
+      },
+  })
 
 /**
  * The binding's reactivity, as a service: what a binding provides once, for every Environment it runs, and

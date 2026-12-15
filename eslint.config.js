@@ -76,7 +76,15 @@ const coreDocWords = {
 const PAGE_WORDS = new Set(["style", "props", "layout", "layoutId", "pop", "viewport", "tag"])
 
 /** The layer's modules in core: their keys and the strings they hold are core's words. */
-const LAYER_FILES = ["packages/core/src/unstable/Rune.ts", "packages/core/src/unstable/Ward.ts", "packages/core/src/unstable/WardDiagnostics.ts"]
+const LAYER_FILES = [
+  "packages/core/src/unstable/Rune.ts",
+  "packages/core/src/unstable/Ward.ts",
+  "packages/core/src/unstable/WardDiagnostics.ts",
+  // Ward.ts's own parts (#1124's 3b review, Q42).
+  "packages/core/src/internal/wardState.ts",
+  "packages/core/src/internal/wardGestures.ts",
+  "packages/core/src/internal/wardLeave.ts",
+]
 
 /** A key or a string in the layer's modules that's one of the page's own words. */
 const layerWords = {

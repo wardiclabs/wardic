@@ -11,6 +11,8 @@
  *   `ref` runs. A joined rune keeps its parts, and a key is read across them in order.
  * - **A key's value may change:** a function where a ward reads it as an accessor, or a getter, read
  *   when the key is read, through the binding's reactivity.
+ * - **`followers`** (`{ stagger, delay, from, order }`), on a ward or inside one variant, is how it times
+ *   its followers: a ward reads it into `transition`'s keys ({@link acrossConfig}).
  * - **Each Environment declares its own words** and how they join ({@link declare}); core's are
  *   {@link words}.
  *
@@ -34,6 +36,7 @@ import type * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import type { Covariant } from "effect/Types"
 import { dual } from "../internal/dual.ts"
+import type * as Config from "./Config.ts"
 import * as Diagnostic from "./Diagnostic.ts"
 import type * as Ward from "./Ward.ts"
 
@@ -304,6 +307,75 @@ export const read = (words: Words, rune: object, key: string): unknown => {
   return readOne(words, rune, key)
 }
 
+// --- Followers' timing ----------------------------------------------------------
+
+/** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
+export interface Followers {
+  /** Seconds between one follower's start and the next's (`staggerChildren`). */
+  readonly stagger?: number | undefined
+  /** Seconds before the first follower starts, or a `stagger()` function for each one's whole delay (`delayChildren`). */
+  readonly delay?: Config.WardicVariantTransition["delayChildren"] | undefined
+  /** Which follower starts first: `"last"` runs them back to front (`staggerDirection: -1`). */
+  readonly from?: "first" | "last" | undefined
+  /** Who goes first (`when`): the leader, its followers, or all together (the default). */
+  readonly order?: "together" | "leader-first" | "followers-first" | undefined
+}
+
+/** `followers`' timing as the transition keys a ward's orchestration reads. */
+// #1124's 3b review (a1): the hooks' translation (`@wardic/solid`'s hooks/rune.ts), core's since, which they read through.
+export const timingOf = (followers: Followers): Readonly<Record<string, unknown>> => {
+  const timing: Record<string, unknown> = {}
+  if (Predicate.isNotUndefined(followers.stagger)) timing.staggerChildren = followers.stagger
+  if (Predicate.isNotUndefined(followers.delay)) timing.delayChildren = followers.delay
+  if (followers.from === "last") timing.staggerDirection = -1
+  if (followers.order === "leader-first") timing.when = "beforeChildren"
+  if (followers.order === "followers-first") timing.when = "afterChildren"
+  return timing
+}
+
+/** `transition` with `followers`' timing under its own keys: its own win a key both give. */
+export const withTiming = (transition: unknown, followers: unknown): unknown => {
+  if (!Predicate.isObject(followers)) return transition
+  if (Predicate.isObject(transition)) return { ...timingOf(followers as Followers), ...transition }
+  return timingOf(followers as Followers)
+}
+
+/** Whether a variant carries `followers` of its own. */
+const carriesTiming = (variant: unknown): boolean => {
+  if (!Predicate.isObject(variant)) return false
+  return "followers" in variant
+}
+
+/** A variant without its `followers`, their timing in its `transition`. */
+const variantWithTiming = (variant: unknown): unknown => {
+  if (!Predicate.isObject(variant)) return variant
+  if (!("followers" in variant)) return variant
+  const { followers, transition, ...target } = variant as Readonly<Record<string, unknown>>
+  return { ...target, transition: withTiming(transition, followers) }
+}
+
+/** Whether any variant in `variants` carries `followers` of its own. */
+export const anyTiming = (variants: unknown): boolean => {
+  if (!Predicate.isObject(variants)) return false
+  return Rec.some(variants as Readonly<Record<string, unknown>>, carriesTiming)
+}
+
+/** `variants` with each one's `followers` read into its `transition`: as they are, where none carries any. */
+export const variantsWithTiming = (variants: unknown): unknown => {
+  if (!anyTiming(variants)) return variants
+  return Rec.map(variants as Readonly<Record<string, unknown>>, variantWithTiming)
+}
+
+/**
+ * `key` across `runes` as a ward's config reads it: {@link across}, with `followers` read into `transition`,
+ * and each variant's own into its own.
+ */
+export const acrossConfig = (words: Words, runes: ReadonlyArray<object>, key: string): unknown => {
+  if (key === "transition") return withTiming(across(words, runes, "transition"), across(words, runes, "followers"))
+  if (key === "variants") return variantsWithTiming(across(words, runes, "variants"))
+  return across(words, runes, key)
+}
+
 // --- Joining -----------------------------------------------------------------
 
 /** Whether `rune` is a joined rune, which keeps its parts. */
@@ -483,6 +555,9 @@ const BEHAVIOUR: unique symbol = Symbol.for("@wardic/core/Rune/behaviour")
  * a later rune still wins a key. One that returns at once is in the ward's first frame; one that waits,
  * later, its keys starting from `initial` meanwhile. Its `R` is the ward's to be given. None runs on a server.
  *
+ * Its ward is typed by what its Environment takes (`T`): one that names it, or types its ward, reads the
+ * gestures that Environment gives.
+ *
  * @example
  * const fromTheme = Rune.behaviour(Effect.fnUntraced(function* (ward) {
  *   const theme = yield* Theme
@@ -491,7 +566,7 @@ const BEHAVIOUR: unique symbol = Symbol.for("@wardic/core/Rune/behaviour")
  * }))
  */
 // ADR-0075 decision 6, ADR-0078 decision 6.
-export const behaviour = <R = never>(f: (ward: Ward.Ward) => Effect.Effect<object, never, Scope.Scope | R>): Rune<object, Exclude<R, Scope.Scope>> =>
+export const behaviour = <T extends Ward.Takes = Ward.Base, R = never>(f: (ward: Ward.Ward<T>) => Effect.Effect<object, never, Scope.Scope | R>): Rune<object, Exclude<R, Scope.Scope>> =>
   madeOf({ [BEHAVIOUR]: { value: f } }) as Rune<object, Exclude<R, Scope.Scope>>
 
 /** A behaviour rune's function, where `part` is one ({@link behaviour}): what a ward runs as it's made. */

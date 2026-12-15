@@ -1,11 +1,11 @@
 {
-  "// note": "Test-only typecheck: includes test/ alongside src/, no emit, not part of the build graph. Run via `bun run typecheck:tests`.",
+  "// note": "Test-only typecheck: includes test/ alongside src/, no emit, not part of the build graph. Run via `bun run typecheck:tests`. Its root is the repo's: the ward's tests run core's shared cases (packages/core/test/ward-cases.ts, #1124).",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "noEmit": true,
     "composite": false,
-    "rootDir": "."
+    "rootDir": "../.."
   },
   "include": ["src", "test"]
 }

@@ -1,7 +1,6 @@
 /**
- * The `style` a Wardic element is rendered with, for a `createWard` spread and a
- * `wardic.create(Component)` wrap (ADR-0021 decision 6, ADR-0034). The flush gate commits every
- * frame onto the element, so `style` carries Wardic's values only until the first commit:
+ * The `style` a page binding renders an element with while a ward drives it. The flush gate commits
+ * every frame onto the element, so `style` carries Wardic's values only until the first commit:
  *
  * - until then, the user's style with the Starting style on top: what a server renders, what
  *   hydration keeps, and what the element shows before its first frame;
@@ -11,27 +10,34 @@
  * The gate switches it through the sink's hooks, outside its commits: `beforeFirstCommit`, and
  * `onHeld` whenever the keys it holds change. Only a change to a key the element's own style
  * sets re-runs `style`, so a frame never does. A ward's element that comes after the last one left
- * the page enters fresh (#414): `restart` puts a Starting style back on until its first commit. Its
+ * the page enters fresh: `restart` puts a Starting style back on until its first commit. Its
  * element reads its style before that, as it's made: seen coming, it reads `entering` then, the
  * same Starting style, and `restart` re-runs every read but that one, which has it.
  *
- * The user's routed keys (#130, ADR-0043: its Live values and transform keys) are never Solid's:
+ * The user's routed keys, its Live values and transform keys, are never the binding's to render:
  * the Starting style carries their values, and from mount the gate holds them. Each style the
  * user gives is seen by the element's {@link LiveStyle} here, where it's read reactively.
  *
- * Solid-free (#209): its state is plain, and a {@link Trigger} re-runs `style`, so it reads the
- * same under Solid 2, where a signal's read lags its write until the flush.
+ * Its state is plain, and a trigger of the binding's reactivity re-runs `style`, so it reads the
+ * same under any binding, one whose signal's read lags its write until the flush among them.
+ *
+ * Unstable, for Wardic's own packages: public, with no semver promise.
+ *
+ * @module
  */
+// Moved from `@wardic/solid` (its `element-style.ts`) in #1124's 3b, for `DomWard` and each page binding.
+// ADR-0021 decision 6 and ADR-0034: a `createWard` spread's style and a `wardic.create(Component)` wrap's;
+// #414: an element entering fresh; #130 and ADR-0043: the routed keys; #209: free of any framework.
 import type * as Renderer from "@wardic/core/Renderer"
 import type * as Values from "@wardic/core/Values"
-import type * as FlushGate from "@wardic/dom/FlushGate"
-import * as Style from "@wardic/dom/Style"
+import type * as FlushGate from "../FlushGate.ts"
+import * as Style from "../Style.ts"
 import * as Bool from "effect/Boolean"
 import * as Equivalence from "effect/Equivalence"
 import { constUndefined } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
-import type * as LiveStyle from "@wardic/dom/unstable/LiveStyle"
+import type * as LiveStyle from "./LiveStyle.ts"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
 
 /** What {@link createElementStyle} reads. */
@@ -40,24 +46,24 @@ export interface ElementStyleOptions {
   readonly userStyle: () => object | string | undefined
   /** The element's Starting style, with no routed key. */
   readonly starting: Renderer.Patch
-  /** The element's Starting style with its routed keys at `routed` (#130). */
+  /** The element's Starting style with its routed keys at `routed`. */
   readonly startingWith: (routed: Values.Values) => Renderer.Patch
-  /** The element's routed `style` keys (#130). */
+  /** The element's routed `style` keys. */
   readonly live: LiveStyle.LiveStyle
   /** A drag element's defaults, under the user's style. */
   readonly defaults: Style.DragDefaults | undefined
   /** A `<Reorder>` item's base style, under the user's style. */
   readonly base?: (() => object | undefined) | undefined
-  /** The binding's Solid (#209). */
+  /** The binding's reactivity. */
   readonly reactivity: Reactivity.Reactivity
 }
 
 /** An element's `style` and the sink hooks that switch it. */
 export interface ElementStyle {
-  /** The element's style, given the user's: reactive, read inside the element's JSX. */
+  /** The element's style, given the user's: reactive, read where the binding renders the element. */
   readonly style: (user: object | string | undefined) => Style.Style
   /**
-   * The style of an element seen coming that enters fresh (#414), read before {@link restart} has
+   * The style of an element seen coming that enters fresh, read before {@link restart} has
    * begun its entry: `starting` over the user's, whatever the gate has committed. Reactive, as
    * `style` is. A `restart` with the same Starting style doesn't re-run what read this, which has
    * the entry's style already; it re-runs every read made through `style`.
@@ -67,7 +73,7 @@ export interface ElementStyle {
   readonly hooks: Required<Pick<FlushGate.Sink, "beforeFirstCommit" | "onHeld">>
   /**
    * Put `starting` on as the Starting style again, until the gate's next first commit: a new
-   * element entering fresh (#414), its sink registered after this call.
+   * element entering fresh, its sink registered after this call.
    */
   readonly restart: (starting: Renderer.Patch) => void
   /**
@@ -80,7 +86,7 @@ export interface ElementStyle {
 /** Whether two Starting styles draw the same: key by key. */
 const sameStarting: Equivalence.Equivalence<Renderer.Patch> = Rec.makeEquivalence(Equivalence.strictEqual<unknown>())
 
-/** An element's `style`, switched by its flush sink's hooks. Call within a Solid owner. */
+/** An element's `style`, switched by its flush sink's hooks: made where its binding's reactivity makes a trigger. */
 export const createElementStyle = (options: ElementStyleOptions): ElementStyle => {
   const { userStyle, startingWith, live, defaults, base = constUndefined, reactivity } = options
   const { untrack } = reactivity
