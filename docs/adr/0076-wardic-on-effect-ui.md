@@ -232,3 +232,33 @@ This ADR records Q3 to Q6, Q12 to Q18 and Q20 to Q44 of #1038's grill. ADR-0075 
 - `Ward.extend` (decision 13);
 - the Appear mechanism, until Effect UI answers about a head `<style>`;
 - whether `@wardic/effect-ui`'s modules start under `unstable/` (#957).
+
+## Amendment (#1124, 2026-12-08): Effect UI in `effect@4.2.1`, and core's Ward
+
+Effect UI moved into `effect` itself: `effect/ui`, `effect/ui/html`, `effect/ui/kit` and `effect/ui/testing`, marked experimental, since `effect@4.2.0`. Both of the upstream asks decisions 19 and 23 waited on landed in `effect@4.2.1` (2026-12-06):
+- `Renderer.onFlush({ before, after }): Effect<void, never, Scope>` (Effect-TS/effect#11577, for #11538). It works per tree: `before` runs before the first renderer write since the last commit, and `after` after the commit and the mounts it starts. A registration joins the next flush.
+- `HtmlHead.style(css, { key })`, with `HtmlServer.Nonce` and `renderToHtml({ nonce })` (Effect-TS/effect#11582, for #11541). One tag per key, adopted on hydration.
+
+#1124's grill (2026-12-08) took them in (Q6, Q7), and moved the ward under the binding into core (ADR-0078):
+
+- **Decision 2:**
+  - **Imports:** the package imports `effect/ui`, `effect/ui/html` and `effect/ui/testing`, with no snapshot or pkg.pr.new.
+  - **Peer:** `effect ^4.2.1`, the release with both hooks. Core and dom keep `^4.1.4`.
+  - **Releases:** still 0.x outside the fixed group, and `private: true` until the first publish, which waits on this ADR's "before the first publish" list (Appear, layout, `pop`, Reorder, the storefront), not on npm.
+  - **Probes:** P0 to P9 ran on the pre-move snapshot `9a74c82`, so they re-run on 4.2.1 as slice 1 starts.
+  - **Rejected:** a `~4.2.1` peer, against an experimental module's breaks, which would hold apps back from Effect's next minor until the package's next release.
+- **Decisions 5 and 15:**
+  - **The ward:** Effect UI's headless component is its binding's form of core's `Ward`. Its mount makes core's ward from its runes joined with `Rune.joinAll` (`CoreWard.make`, ADR-0078 decision 9) and attaches it to its `subject` part's element (`CoreWard.attach`).
+  - **Behaviours** fill their places in the join from the ward's Subscription, after the first render (ADR-0078 decision 6).
+- **Decision 18:** `Ward.animate` is core's (ADR-0078 decision 12), and the `Ward.Animate` Command wraps it.
+- **Decision 19:**
+  - **Every layout ward measures itself.** A ward whose rune says `layout` or `layoutId` registers `Renderer.onFlush` in its Scope: `before` measures its Subject and `after` plays from the measured box. Any change then animates by itself, a list's or not.
+  - **What goes:** `Ward.AnimateLayout` and the list's measurement in its `parts` and in a leaving row's finalizer (P3). `Ward.InstantLayout` and `Ward.ResetLayout` stay.
+  - **Cost:** each flush measures every such ward, as Motion does on each React commit.
+  - **The first render:** a ward's first render isn't measured, since its registration joins the next flush, and there's no earlier box to measure.
+- **Decision 23:**
+  - **The rules:** Appear's `@keyframes` rules go in `HtmlHead.style(css, { key })`, keyed so that wards writing the same rules write one tag.
+  - **The nonce:** from `HtmlServer.Nonce` or `renderToHtml({ nonce })`.
+  - **What goes:** the `h.el("style")` fallback in the body.
+
+The consequence "once ADR-0075's shared layer has landed" reads "once #1124 has landed", and the Appear mechanism is no longer left open.

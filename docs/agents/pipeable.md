@@ -20,6 +20,7 @@ How core's API is shaped: the way Effect organises its own modules, so `pipe` is
    - no `Equal` or `Hash` unless the value compares structurally;
    - `Pipeable`, never `Effectable`: nothing on the per-frame path is an Effect (ADR-0027, decision 8).
 3. **A plain shape stays plain.** A shape callers write (`Values`, an option bag, an `Easing`, an `InterpolatorEntry`), or one a step allocates every tick (`Frame`), has no prototype. Its module holds its type, its guards and its operations, as `effect/Record` does over plain records.
+   - **A data type a caller may also write as a literal** is rule 2's, with its fields as its own properties: `Rune.make(config)` copies the config's property descriptors onto its prototype's object, so `fadesIn.pipe(…)` works and its keys read as a config's, and every operation that takes one takes a plain literal too. A spread of one is then a literal, still valid, so the spread pitfall below doesn't apply to it (ADR-0078, decision 2).
 4. **An operation that takes its module's type first, and more arguments besides, is `dual`:** `Machine.map(m, f)` and `m.pipe(Machine.map(f))` both work.
    - Fixed arity: `dual(2, (self, f) => …)`.
    - Optional arguments: tell the forms apart by the first argument, `dual(isMachine, …)`, as `Stream.withSpan` does (`effect/Stream.js:7181`).
