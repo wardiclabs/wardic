@@ -21,7 +21,7 @@
 // signal, which Solid 2's binding gives as `createMemo` and `createSignal` with the options the node had.
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constTrue, constUndefined, constVoid } from "effect/Function"
+import { constTrue, constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as AnimationControls from "./AnimationControls.ts"
@@ -67,6 +67,59 @@ export interface Options {
   readonly failures?: Spine.VariantFailures | undefined
   /** Whether its ward is leaving: its followers leave with it. */
   readonly leaving?: (() => boolean) | undefined
+  /**
+   * Its place with the leader it joins, where its ward took it before its node was made ({@link join}):
+   * its node joins with it, and registers no other.
+   */
+  readonly joined?: Joined | undefined
+  /**
+   * Whether it has an entrance: one with none, which starts where its `animate` is, hands its followers no
+   * `initial` either, so they start where its `animate` names. Yes where it isn't said.
+   */
+  readonly enters?: boolean | undefined
+  /**
+   * Whether its exit may name one of its followers' variants only as it leaves, given as a function its config
+   * doesn't read until then: it leads them from now, as one that names its own does, and hands them the name then.
+   */
+  readonly namesAsItLeaves?: boolean | undefined
+}
+
+/** A follower's place with the leader it joins: the leader's context, and its registration there. */
+export interface Joined {
+  readonly context: VariantTree.WardicVariantContextValue
+  readonly registration: VariantTree.WardicChildRegistration
+}
+
+/** Whether a node of `config` takes part in orchestration: it has variants, or names its own. */
+const orchestrates = (config: VariantTree.VariantConfig): boolean => {
+  if (Predicate.isNotUndefined(config.variants)) return true
+  return VariantTree.namesOwnVariants(config)
+}
+
+/** The name a node of `config` hands its followers now: `VariantTree.handedDown`'s, its own and `parent`'s read in place. */
+// #1124's PR 4, the tenth speed pass (Q81): worked out again at each of its ward's Retargets, as its `animate`
+// changes, where each run made two functions, and a third for its parent's.
+// Per Subject at mount (#540): statements.
+const handedDownNow = (config: VariantTree.VariantConfig, parent: VariantTree.WardicVariantContextValue | undefined): Config.WardicVariantLabels | undefined => {
+  if (VariantTree.namesOwnVariants(config)) return VariantTree.nameOf(config.animate)
+  if (config.inherit === false) return undefined
+  if (Predicate.isUndefined(parent)) return undefined
+  return parent.variant()
+}
+
+/**
+ * The place a ward of `config` takes with the leader it joins under `parent`, taken now: none where it
+ * joins none. A ward that works its node out later takes it as it's made, so its leader counts it from its
+ * first Retarget, as a node made then would have.
+ */
+// #1124's PR 4, Q2: a leader's followers are counted at their first slot read (ADR-0007's snapshot).
+export const join = (config: VariantTree.VariantConfig, parent: VariantTree.WardicVariantContextValue | undefined): Joined | undefined => {
+  // With no leader, nothing to join: its config isn't read, a key of it still loading among them.
+  if (Predicate.isUndefined(parent)) return undefined
+  // A Variant child alone joins, and it has variants: one with none reads none of its names (#1124's PR 4, Q63).
+  if (Predicate.isUndefined(config.variants)) return undefined
+  if (!orchestrates(config)) return undefined
+  return UndefinedOr.map(VariantTree.inheritedContext(config, parent), (context) => ({ context, registration: context.register() }))
 }
 
 /** The orchestration a ward with variants of its own runs for its followers. */
@@ -176,8 +229,7 @@ const ownOrchestration = (
   // list the same name by name is no change: the one before is kept.
   const variant: Reactivity.Accessor<Config.WardicVariantLabels | undefined> = memo<Config.WardicVariantLabels | undefined>(
     (previous: Config.WardicVariantLabels | undefined) => {
-      const c = cfg()
-      const next = VariantTree.handedDown(c, () => VariantTree.nameOf(c.animate), () => UndefinedOr.map(parent, (p) => p.variant()))
+      const next = handedDownNow(cfg(), parent)
       if (VariantTarget.sameLabels(next, previous)) return previous
       stale = true
       return next
@@ -215,25 +267,34 @@ const ownOrchestration = (
   )
   // Its orchestration (Motion's): the own transition of its highest active gesture's name, else of its
   // target (the variant it names), else its `transition`; a Controls change's override at its trigger.
-  const orchestration: Reactivity.Accessor<Config.WardicTransition | undefined> = memo<Config.WardicTransition | undefined>(() =>
-    VariantTree.orchestrationAt(at(), () => {
-      const c = cfg()
-      const own = UndefinedOr.match(VariantTree.topGestureName(VariantTree.activeNamesOf(gestures())), {
-        onDefined: (name) => VariantTarget.ownTransitionOf(undefined, name, c.variants, c.custom, orchestrated),
-        onUndefined: () => VariantTarget.ownTransitionOf(c.animate, variant(), c.variants, c.custom, orchestrated),
-      })
-      return VariantTarget.transitionOfTarget(own, c.transition)
-    }),
-  )
+  // #1124's PR 4, the tenth speed pass (Q81): worked out again at each of its ward's Retargets, as its `animate`
+  // changes: `VariantTree.orchestrationAt`'s, read in place, where each run made three functions.
+  // Per Subject at mount (#540): statements.
+  const orchestration: Reactivity.Accessor<Config.WardicTransition | undefined> = memo<Config.WardicTransition | undefined>(() => {
+    const by = at().by
+    if (Predicate.isNotUndefined(by)) {
+      const override = by.override
+      if (Predicate.isNotUndefined(override)) return override
+    }
+    const c = cfg()
+    const name = VariantTree.topGestureName(VariantTree.activeNamesOf(gestures()))
+    if (Predicate.isNotUndefined(name)) return VariantTarget.transitionOfTarget(VariantTarget.ownTransitionOf(undefined, name, c.variants, c.custom, orchestrated), c.transition)
+    return VariantTarget.transitionOfTarget(VariantTarget.ownTransitionOf(c.animate, variant(), c.variants, c.custom, orchestrated), c.transition)
+  })
   // What its `beforeChildren` settles at: its variant, its gestures' names, and a Controls change.
   const trigger: Reactivity.Accessor<string> = memo<string>(() => at().key)
   const stagger: Reactivity.Accessor<VariantTree.WardicStaggerConfig> = memo<VariantTree.WardicStaggerConfig>(() => VariantTree.staggerOf(orchestration()), { sync: true, equals: VariantTree.sameStagger })
   // A list's names have each their own: none for the list as a whole.
+  // Read at each of its ward's Retargets, by its start's gate: statements (#1124's PR 4, the tenth speed pass, Q81).
   const when: Reactivity.Accessor<"beforeChildren" | "afterChildren" | undefined> = () => {
     if (Arr.isArray(variant())) return undefined
-    return UndefinedOr.map(orchestration(), (t) => t.when)
+    const t = orchestration()
+    if (Predicate.isUndefined(t)) return undefined
+    return t.when
   }
-  const initial = VariantTree.handedDown<Config.WardicVariantLabels | false>(config, () => VariantTree.initialNameOf(config.initial), () => UndefinedOr.map(parent, (p) => p.initial))
+  // One with no entrance hands its followers none: they start where its `animate` names, as it does.
+  const own = (): Config.WardicVariantLabels | false | undefined => Bool.match(options.enters === false, { onTrue: (): false => false, onFalse: () => VariantTree.initialNameOf(config.initial) })
+  const initial = VariantTree.handedDown<Config.WardicVariantLabels | false>(config, own, () => UndefinedOr.map(parent, (p) => p.initial))
 
   // Each name's orchestration for its followers' keys of that name (Motion's `animateVariant` a name): its
   // own transition's, else the leader's. Kept per name until what it's resolved from changes; a key from no
@@ -343,55 +404,61 @@ const ownOrchestration = (
   }
 }
 
-/** A node's gesture binding: its own orchestration's, none without one. */
-const bindOf = (own: OwnOrchestration | undefined): ((states: Reactivity.Accessor<VariantTree.GestureStates>) => void) | undefined => {
-  if (Predicate.isUndefined(own)) return undefined
-  return own.bindGestures
-}
-
 /**
  * A ward's place in variant orchestration, from its config (read where it tracks, and as it's made) and
  * the nearest context: its leader's, else the binding's tree's.
  */
 export const make = (reactivity: Reactivity.Reactivity, options: Options): VariantNode => {
   const config = options.at
-  if (Bool.and(Predicate.isUndefined(config.variants), Bool.not(VariantTree.namesOwnVariants(config)))) return plainNode(config, options.parent)
+  if (!orchestrates(config)) {
+    // One whose exit may name a name only as it leaves leads from now, so its followers are there to hand it to.
+    // #1124's PR 4, Q67: its exit given as a function isn't read as it's attached (Q65 (b)).
+    if (options.namesAsItLeaves !== true) {
+      // A place taken earlier that its config no longer joins with is given up.
+      UndefinedOr.map(options.joined, ({ registration }) => registration.dispose())
+      return plainNode(config, options.parent)
+    }
+  }
   const inherited = VariantTree.inheritedContext(config, options.parent)
   // The Controls change in effect: its own controls', else the one its leader is in.
   const change = VariantTree.controlsChangeOf(options.controls, inherited)
-  // A follower registers with the leader it joins, for its stagger slot and its `when`.
-  const joined = UndefinedOr.map(inherited, (context) => ({ context, registration: context.register() }))
-  const own = Bool.match(VariantTree.hasOwnVariants(config), {
-    onFalse: constUndefined,
-    onTrue: () => ownOrchestration(reactivity, options, inherited, change),
+  // A follower registers with the leader it joins, for its stagger slot and its `when`: as its ward was made, where it took its place then.
+  const joined = UndefinedOr.match(options.joined, {
+    onDefined: (taken): Joined | undefined => taken,
+    onUndefined: () => UndefinedOr.map(inherited, (context) => ({ context, registration: context.register() })),
   })
+  // Every node that orchestrates leads: one with variants names its own, as `orchestrates` says.
+  const own = ownOrchestration(reactivity, options, inherited, change)
   // The spine reports on every frame (the per-frame path): both reports are resolved here, once, so a
   // frame makes two plain calls and allocates nothing.
   const reportJoined: (done: boolean) => void = UndefinedOr.match(joined, {
     onUndefined: () => constVoid,
     onDefined: ({ registration }) => registration.setSettled,
   })
-  const reportOwn: (done: boolean) => void = UndefinedOr.match(own, { onUndefined: () => constVoid, onDefined: (o) => o.settled })
+  const reportOwn = own.settled
   const failures = options.failures
   return {
-    provided: UndefinedOr.match(own, { onDefined: (o) => o.context, onUndefined: () => VariantTree.passedThrough(config, options.parent) }),
+    provided: own.context,
     inherited,
     extraDelay: UndefinedOr.map(joined, ({ context, registration }) => (name: string | undefined) => {
       const s = VariantTree.staggerOfName(context, name)
       const n = registration.total()
       return VariantTree.childDelayOf(s, registration.index(), n, failures)
     }),
+    // Asked at each of its ward's Retargets: statements (#1124's PR 4, the tenth speed pass, Q81).
     canStart: () => {
-      if (!UndefinedOr.match(inherited, { onUndefined: constTrue, onDefined: (context) => context.childrenMayStart() })) return false
-      return UndefinedOr.match(own, { onUndefined: constTrue, onDefined: (o) => o.canStart() })
+      if (Predicate.isNotUndefined(inherited)) {
+        if (!inherited.childrenMayStart()) return false
+      }
+      return own.canStart()
     },
     onFrame: (done) => {
       reportJoined(done)
       reportOwn(done)
     },
-    bindGestures: bindOf(own),
+    bindGestures: own.bindGestures,
     names: namesOf(joined, own),
-    handsDown: UndefinedOr.map(own, (o) => o.context.variant),
+    handsDown: own.context.variant,
     dispose: UndefinedOr.match(joined, { onUndefined: () => constVoid, onDefined: ({ registration }) => registration.dispose }),
   }
 }

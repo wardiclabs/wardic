@@ -49,7 +49,7 @@ import type { Accessor } from "solid-js"
 import type { AnyWard, WardConfig } from "../ward.tsx"
 import { misuse } from "../diagnostics.ts"
 import type { HookWard } from "./ward.ts"
-import type { Drags, WardDrag } from "./drag.ts"
+import { type Drags, siteWorks, type WardDrag } from "./drag.ts"
 
 /** How a leader times its followers: `followers` on a ward, or inside one of its variants. */
 export interface Followers {
@@ -938,7 +938,11 @@ export function createRune<P extends { readonly tag: ElementTag }>(config: Given
 export function createRune<P extends object>(config: GivenRune<P, OnThePage>): CoreRune.Rune<MadeRune<P, OnThePage>>
 // Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
 export function createRune(given: RuneConfig | Make): object {
-  if (isMake(given)) return Object.freeze({ [RUNE]: given })
+  if (isMake(given)) {
+    // Its ward's `ward.drag`, and what that hears, given as a function rune is made (#1124's PR 4, Q50).
+    siteWorks()
+    return Object.freeze({ [RUNE]: given })
+  }
   return madeRune(given)
 }
 
@@ -1222,7 +1226,9 @@ const WORDS = DomWords.words
  */
 const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "pop", "enter", "popBox", "subject", "ref", "props", "tag", "lifted"])
 
-const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
+/** A plain object: a values map, not a name, a list or a function, `Predicate.isObject`'s own test. */
+// The hooks' one (the review of #1124's PR 4, Q72): `core-ward.ts` and `ward.ts` read it from here.
+export const isPlain: Predicate.Refinement<unknown, Loose> = Predicate.isObject
 
 /** A rune's value for `key`: an accessor called, as the ward itself reads one, unless the key takes a callback ({@link WORDS}). */
 const read = (config: Loose, key: string): unknown => CoreRune.read(WORDS, config, key)
@@ -1239,10 +1245,14 @@ const variantWith = (variant: unknown, custom: unknown): unknown => {
 // `followers`' timing, read into `transition` and each variant's own, is core's (`Rune.withTiming`,
 // `Rune.variantsWithTiming`, #1124's 3b review, a1), as core's ward reads it too.
 
-const isLabels = (value: unknown): value is string | ReadonlyArray<string> => Predicate.isString(value) || Array.isArray(value)
+/** A list of names, its names unread. */
+const isNames = Arr.isArray as Predicate.Refinement<unknown, ReadonlyArray<string>>
+
+/** A name, or a list of names. */
+export const isLabels: Predicate.Refinement<unknown, string | ReadonlyArray<string>> = /*#__PURE__*/ Predicate.or(Predicate.isString, isNames)
 
 /** A follower's own names as targets: each name's variant, a function's called with `custom`, merged in order. */
-const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, custom: unknown): unknown => {
+export const targetOf = (labels: string | ReadonlyArray<string>, variants: unknown, custom: unknown): unknown => {
   if (!isPlain(variants)) return undefined
   return Arr.reduce(Arr.ensure(labels), undefined as unknown, (target, name) => mergeObjects(target, variantWith(variants[name], custom)))
 }
@@ -1305,7 +1315,7 @@ const isGestureKey = (key: string): boolean => Arr.contains(GESTURE_KEYS, key)
  * name and is a Variant child by its own word (core's `variantChild`): it joins its leader, and hands
  * the name down to followers of its own. One behind an accessor isn't seen here.
  */
-const namesGesture = (config: Loose): boolean => Arr.some(GESTURE_KEYS, (key) => isLabels(config[key]))
+export const namesGesture = (config: Loose): boolean => Arr.some(GESTURE_KEYS, (key) => isLabels(config[key]))
 
 /** Whether one config alone needs none of the hooks' own work: it can be the ward's config as it is. */
 export const isPlainConfig = (config: RuneConfig): boolean => {

@@ -30,19 +30,17 @@
 // track's grabs, a Reorder item's keys). `switched` is #460's. Tier 2 (ADR-0008), for Environment
 // authors; nothing here names a DOM type.
 import * as Arr from "effect/Array"
-import * as Bool from "effect/Boolean"
 import type * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { constVoid } from "effect/Function"
-import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { guarded, switchedOn } from "./internal/guarded.ts"
+import { finishing, started } from "./internal/feedWatch.ts"
+import { switchedOn } from "./internal/guarded.ts"
 
 /**
  * A source of events: called with `emit` and `end`, it calls `emit` with each event from then on, and
@@ -205,44 +203,22 @@ export const watchWith = <A>(
     onUndefined: () => Effect.flatMap(Effect.context<never>(), (context) => watching(feed, make, handlers, context)),
   })
 
-/** `watchWith`'s watch, a throw with no `onDefect` reported on `context`. */
+/**
+ * `watchWith`'s watch, a throw with no `onDefect` reported on `context`: started, and its finish added to
+ * the Scope, in one step nothing interrupts.
+ */
+// #1124's PR 4, the fourth speed pass (Q32): its finish is the Scope's own, called as it closes, where
+// `acquireRelease` gave its release the context the watch started in, merged into the closing fiber's at
+// every close. The finish reads no context.
 const watching = <A>(
   feed: InputFeed<A>,
   make: () => (event: A) => boolean,
   handlers: Pick<Handlers<never>, "onDefect" | "onEnd" | "onStop">,
   context: Context.Context<never> | undefined,
 ): Effect.Effect<void, never, Scope.Scope> =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const handle = make()
-      const done = MutableRef.make(false)
-      const stopFeed = MutableRef.make(constVoid)
-      const finish = (): void => {
-        if (MutableRef.get(done)) return
-        MutableRef.set(done, true)
-        MutableRef.get(stopFeed)()
-        if (Predicate.isNotUndefined(handlers.onStop)) handlers.onStop()
-      }
-      const stop = feed(
-        guarded(
-          (event: A) => {
-            if (MutableRef.get(done)) return
-            if (Bool.not(handle(event))) finish()
-          },
-          handlers.onDefect,
-          context,
-        ),
-        () => {
-          if (MutableRef.get(done)) return
-          UndefinedOr.map(handlers.onEnd, (onEnd) => onEnd())
-        },
-      )
-      // Finished while the feed started (a script that ran out at once): stopped now.
-      Bool.match(MutableRef.get(done), { onTrue: stop, onFalse: () => MutableRef.set(stopFeed, stop) })
-      return finish
-    }),
-    (finish) => Effect.sync(finish),
-  ).pipe(Effect.asVoid)
+  Effect.uninterruptible(
+    Effect.flatMap(Scope.Scope, (scope) => Effect.suspend(() => Scope.addFinalizerExit(scope, finishing(started(feed, make, handlers, context))))),
+  )
 
 /**
  * Watches `feed` while the Scope is open: `handlers.on` hears each event inside its emit, so it can still

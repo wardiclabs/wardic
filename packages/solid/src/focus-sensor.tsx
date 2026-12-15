@@ -10,11 +10,13 @@ import * as Keys from "@wardic/dom/unstable/features/Keys"
 import * as GestureFeatures from "@wardic/dom/unstable/GestureFeatures"
 import { isServer } from "@solidjs/web"
 import * as Predicate from "effect/Predicate"
+import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createEffect } from "solid-js"
 import { useBrought } from "./provider.tsx"
 import { type Sensor, type PageTarget, watchSensorOf } from "./sensors.tsx"
 import { CLIENT_ONLY } from "./solid-reactivity.ts"
 import { isWard, sensedOf } from "./ward.tsx"
+import { coreSensedOf } from "./hooks/core-sensed.ts"
 
 /** What it brings (ADR-0067 decision 12): its gesture's Feature, whatever its section has (#511). */
 const FOCUS: ReadonlyArray<Feature.Feature> = [Focus.focus]
@@ -43,10 +45,11 @@ export const createFocus: CreateFocus = ((target?: PageTarget): Sensor<boolean> 
   if (isWard(target)) {
     const sensor = watchSensorOf<boolean>((element, handlers) => GestureFeatures.serviceOf(services(), Keys.FocusGesture).watch(element, {}, handlers), false)
     if (isServer) return () => sensor()
-    const sensed = sensedOf(target)
-    if (Predicate.isUndefined(sensed)) return () => sensor()
+    // A ward `wardWith` runs, or one core's ward runs (#1124's PR 4): the element it's on, followed.
+    const element = UndefinedOr.match(sensedOf(target), { onDefined: (sensed) => sensed.element, onUndefined: () => UndefinedOr.map(coreSensedOf(target), (core) => core.element) })
+    if (Predicate.isUndefined(element)) return () => sensor()
     createEffect(
-      sensed.element,
+      element,
       (element) => {
         if (Predicate.isNotUndefined(element)) sensor(element)
       },

@@ -23,6 +23,9 @@ import { MixedScheduler } from "effect/Scheduler"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
+import * as WardicServices from "@wardic/core/unstable/WardicServices"
+import * as v8 from "node:v8"
+import * as vm from "node:vm"
 import * as Spans from "../src/Spans.ts"
 
 // The Frame loop (ADR-0027) against a hand-driven Refresh frame source and core's real Clock.
@@ -88,6 +91,7 @@ const makeHarness = async (options?: {
   readonly spans?: boolean
   readonly logger?: Logger.Logger<unknown, void>
   readonly lateFrames?: Clock.LateFrameTiming
+  readonly tracing?: ReturnType<typeof makeTracer>
 }) => {
   const frames = makeFrames()
   let dispatches = 0
@@ -96,7 +100,8 @@ const makeHarness = async (options?: {
     const timer = setTimeout(task, 0)
     return () => clearTimeout(timer)
   })
-  const { spans, tracer } = makeTracer()
+  // A test's own tracer where it gives one (#1124's PR 4, Q41: a span that throws).
+  const { spans, tracer } = options?.tracing ?? makeTracer()
   const scope = Scope.makeUnsafe()
   const clock: ClockShape =
     options?.clock ??
@@ -1717,5 +1722,265 @@ describe("the Frame loop: a run's first step (#1026)", () => {
     await frame(h, 1110.67, 1110.67)
     expect(dtsOf(before9.received)[0], "made before the 9 ms frame: its dt").toBeCloseTo(0.009, 4)
     expect(dtsOf(beforeOnTime.received)[0], "made before the on-time frame after it: its dt").toBeCloseTo(0.01667, 4)
+  })
+})
+
+// #1124's PR 4, Q41: a run's fiber parks on one `Effect.callback`, its entry made as it parks with the fiber's
+// resume, traced or not, where an `acquireUseRelease` made the entry and the fiber awaited a `Deferred` in it.
+// Each way a run ends resumes its fiber in the call that ends it and takes its entry off the loop.
+describe("the Frame loop: a run's wait (#1124's PR 4, Q41)", () => {
+  /** The running animations the loop counted at its last tick, or as a burst ended. */
+  const gauge = (): number | undefined =>
+    (Effect.runSync(Metric.snapshot).find((snapshot) => snapshot.id === "wardic_frameloop_animations")?.state as Metric.GaugeState<number> | undefined)?.value
+  /** Whether `fiber` has ended with a defect whose message is `message`. */
+  const diedWith = (fiber: Fiber.Fiber<unknown, unknown>, message: string): boolean => {
+    const exit = fiber.pollUnsafe()
+    if (exit === undefined || Exit.isSuccess(exit) || !Cause.hasDies(exit.cause)) return false
+    return (Cause.squash(exit.cause) as Error).message === message
+  }
+  /** Whether `fiber` has ended interrupted. */
+  const interrupted = (fiber: Fiber.Fiber<unknown, unknown>): boolean => {
+    const exit = fiber.pollUnsafe()
+    return exit !== undefined && Exit.hasInterrupts(exit)
+  }
+  /** Whether `fiber` has ended `Superseded`. */
+  const superseded = (fiber: Fiber.Fiber<unknown, unknown>): boolean => {
+    const exit = fiber.pollUnsafe()
+    return exit !== undefined && Exit.isSuccess(exit) && Supersede.isSuperseded(exit.value)
+  }
+  /** A machine as `counting(Infinity)`, counting its starts, whose `start` throws once `throws` says so. */
+  const started = (throws = false) => {
+    const counted = { starts: 0 }
+    const inner = counting(Infinity, "test.started")
+    const machine = Machine.make({
+      settles: true,
+      span: { name: "test.started", attributes: {} },
+      start: () => {
+        counted.starts++
+        if (throws) throw new Error("start threw")
+        return inner.start()
+      },
+    })
+    return { counted, machine }
+  }
+
+  it("RW1: a settle, a throw in its step or its sink, its token's end and an interruption each resume its fiber in the call, and take its entry off the loop", async () => {
+    const h = await makeHarness({ metrics: true })
+    const token = Supersede.make()
+    const steady = h.start(counting(Infinity))
+    const settles = h.start(counting(1))
+    const steps = h.start(throwing(1))
+    const sinks = h.fork(
+      h.loop.run(counting(Infinity), () => {
+        throw new Error("sink threw")
+      }),
+    )
+    const ended = h.fork(h.loop.run(counting(Infinity), ignore, { supersede: token }))
+    const stopped = h.start(counting(Infinity))
+    await endOfTask()
+    h.frames.fire(1000)
+    // Inside the tick: the settle's and the throws' fibers have resumed.
+    const exit = settles.fiber.pollUnsafe()
+    expect(exit !== undefined && Exit.isSuccess(exit) && exit.value.done, "settled").toBe(true)
+    expect(diedWith(steps.fiber, "step threw"), "its step threw").toBe(true)
+    expect(diedWith(sinks, "sink threw"), "its sink threw").toBe(true)
+    expect(gauge(), "the steady run, the token's and the one to interrupt left").toBe(3)
+    Supersede.end(token)
+    expect(superseded(ended), "its token's end").toBe(true)
+    stopped.fiber.interruptUnsafe()
+    expect(interrupted(stopped.fiber), "its interruption").toBe(true)
+    h.frames.fire(1016)
+    expect(gauge(), "the steady run alone").toBe(1)
+    expect([steady.received.length, stopped.received.length]).toEqual([2, 1])
+    expect(h.dispatches()).toBe(0)
+  })
+
+  it("RW2: a burst's end resumes every run on it with how the burst ended: its Clock's failure, its ticks' end, or a Late round's throw", async () => {
+    const failing = heldClock([0.01])
+    const fails = await makeHarness({ clock: failing.shape })
+    const onFailing = [fails.start(counting(Infinity)), fails.start(counting(Infinity))]
+    failing.die(new Error("ticks broke"))
+    expect(onFailing.map((run) => diedWith(run.fiber, "ticks broke")), "its Clock's failure").toEqual([true, true])
+    const ending = heldClock([0.01])
+    const ends = await makeHarness({ clock: ending.shape })
+    const onEnding = [ends.start(counting(Infinity)), ends.start(counting(Infinity))]
+    ending.end()
+    expect(onEnding.map((run) => interrupted(run.fiber)), "its ticks' end").toEqual([true, true])
+    // A Late round that throws outside its hooks, here a span's mark: the burst ends, failing every run with it.
+    class LateThrows extends Tracer.NativeSpan {
+      override attribute(key: string, value: unknown): void {
+        if (key === "late") throw new Error("a late mark threw")
+        super.attribute(key, value)
+      }
+    }
+    const spans: Array<Tracer.NativeSpan> = []
+    const tracer = Tracer.make({
+      span: (options) => {
+        const span = new LateThrows(options)
+        spans.push(span)
+        return span
+      },
+    })
+    const h = await makeHarness({ tracing: { spans, tracer } })
+    let late: CountingRun | undefined
+    const first = h.start(counting(Infinity), (frame) => {
+      if (frame.value.length === 1) late = h.start(counting(Infinity))
+    })
+    await endOfTask()
+    h.frames.fire(1000)
+    await endOfTask()
+    expect([first, late!].map((run) => diedWith(run.fiber, "a late mark threw")), "a Late round's throw").toEqual([true, true])
+  })
+
+  it("RW3: the Environment's close interrupts every run on the loop; a run after it is refused before its machine starts", async () => {
+    const h = await makeHarness()
+    const on = [h.start(counting(Infinity)), h.start(counting(Infinity))]
+    await endOfTask()
+    h.frames.fire(1000)
+    await h.close()
+    expect(on.map((run) => interrupted(run.fiber))).toEqual([true, true])
+    const { counted, machine } = started()
+    const after = h.fork(h.loop.run(machine, ignore))
+    expect(interrupted(after), "refused").toBe(true)
+    expect(counted.starts, "its machine never started").toBe(0)
+  })
+
+  it("RW4: a run's fiber its runner interrupts as its provider ends (#542) leaves the loop: the next tick steps it no more, and the burst ends", async () => {
+    const h = await makeHarness()
+    const scope = Scope.makeUnsafe()
+    const runner = Effect.runSync(WardicServices.makeRunner<never>().pipe(Scope.provide(scope)))
+    const received: Array<Frame.Frame<ReadonlyArray<number>>> = []
+    const fiber = runner.runFork(h.loop.run(counting(Infinity), into(received)))
+    await endOfTask()
+    h.frames.fire(1000)
+    expect(received).toHaveLength(1)
+    await Effect.runPromise(Scope.close(scope, Exit.void))
+    expect(interrupted(fiber), "its provider's end").toBe(true)
+    h.frames.fire(1016)
+    expect(received, "no step after it").toHaveLength(1)
+    // That tick found nothing on the loop and ended the burst: the Clock idles at its next frame.
+    h.frames.fire(1032)
+    expect(h.frames.pending.size).toBe(0)
+  })
+
+  it("RW5: a run on an idle loop is on it before its burst starts, so a Clock that ticks as it's subscribed to steps it from that first tick", async () => {
+    const clock = heldClock([0.01, 0.02])
+    const h = await makeHarness({ clock: clock.shape })
+    const run = h.start(counting(Infinity))
+    expect(dtsOf(run.received), "every tick, from the first").toEqual([0.01, 0.02])
+    expect(clock.subscriptions(), "one burst").toBe(1)
+    expect(run.fiber.pollUnsafe(), "and still on it").toBeUndefined()
+    // A run joining that burst is stepped by its ticks from then on.
+    const next = h.start(counting(Infinity))
+    expect([next.received.length, clock.subscriptions()]).toEqual([0, 1])
+  })
+
+  it("RW6: a machine whose start throws is its run's defect alone: its fiber dies with it as it starts, with nothing added to the loop", async () => {
+    const idle = await makeHarness()
+    const thrown = started(true)
+    const alone = idle.fork(idle.loop.run(thrown.machine, ignore))
+    expect(diedWith(alone, "start threw"), "on an idle loop").toBe(true)
+    await endOfTask()
+    expect(idle.frames.pending.size, "no burst started for it").toBe(0)
+    const h = await makeHarness({ metrics: true })
+    const steady = h.start(counting(Infinity))
+    await endOfTask()
+    h.frames.fire(1000)
+    const beside = h.fork(h.loop.run(started(true).machine, ignore))
+    expect(diedWith(beside, "start threw"), "beside a running one").toBe(true)
+    h.frames.fire(1016)
+    expect(gauge(), "the running one alone on the loop").toBe(1)
+    expect(steady.received).toHaveLength(2)
+  })
+
+  it("RW7: a traced run's span is marked superseded: true when its token ends it, and not when it settles, fails or is interrupted", async () => {
+    const h = await makeHarness()
+    const token = Supersede.make()
+    h.start(counting(1, "test.settles"))
+    h.start(throwing(1))
+    const stopped = h.start(counting(Infinity, "test.interrupted"))
+    h.fork(h.loop.run(counting(Infinity, "test.superseded"), ignore, { supersede: token }))
+    await endOfTask()
+    h.frames.fire(1000)
+    stopped.fiber.interruptUnsafe()
+    Supersede.end(token)
+    const marks = ["test.settles", "test.throwing", "test.interrupted", "test.superseded"].map((name) => {
+      const span = h.spans.find((s) => s.name === name)
+      return [name, span?.status._tag, span?.attributes.get("superseded")]
+    })
+    expect(marks).toEqual([
+      ["test.settles", "Ended", undefined],
+      ["test.throwing", "Ended", undefined],
+      ["test.interrupted", "Ended", undefined],
+      ["test.superseded", "Ended", true],
+    ])
+  })
+
+  // A settled leg's run stays in its token until its Subject's next change: its entry held its fiber, through the
+  // fiber's resume, 0.18 KB an element at rest on the hooks' bench page.
+  it("RW9: a run the loop ended, or whose fiber was interrupted, lets its fiber go, though its token still holds it", async () => {
+    v8.setFlagsFromString("--expose-gc")
+    const gc = vm.runInNewContext("gc") as () => void
+    const h = await makeHarness()
+    const token = Supersede.make()
+    /** A run given `token` that settles at its first tick: its fiber, weakly. */
+    const settling = (): WeakRef<object> => new WeakRef(h.fork(h.loop.run(counting(1), ignore, { supersede: token })))
+    const settled = settling()
+    let stop: (() => void) | undefined
+    /** A run given `token` that never settles: its fiber, weakly, and its interrupt in `stop`. */
+    const running = (): WeakRef<object> => {
+      const fiber = h.fork(h.loop.run(counting(Infinity), ignore, { supersede: token }))
+      stop = () => fiber.interruptUnsafe()
+      return new WeakRef(fiber)
+    }
+    const stopped = running()
+    await endOfTask()
+    h.frames.fire(1000)
+    stop?.()
+    stop = undefined
+    await nextTimeout()
+    expect(token.runs, "both still in its token").toHaveLength(2)
+    gc()
+    expect(settled.deref(), "the settled run's fiber let go").toBeUndefined()
+    expect(stopped.deref(), "the interrupted run's fiber let go").toBeUndefined()
+  })
+
+  it("RW10: a burst runs under its first run's fiber's context, the Layer's build context laid over it: a tracer merged beside the Environment sees its span and its Clock's", async () => {
+    const frames = makeFrames()
+    const scope = Scope.makeUnsafe()
+    const clock = await Effect.runPromise(Clock.fromRefreshFrames(frames.source).pipe(Scope.provide(scope)))
+    // The loop built with no tracer and no `Spans.layer`; its run given both, as an app merges them beside it.
+    const loop: internal.Shape = await Effect.runPromise(internal.make().pipe(Effect.provideService(Clock.Clock, clock), Scope.provide(scope)))
+    const { spans, tracer } = makeTracer()
+    const fiber = Effect.runFork(loop.run(counting(1), ignore).pipe(Effect.provideService(Tracer.Tracer, tracer), Effect.provide(Spans.layer)))
+    await endOfTask()
+    frames.fire(1000)
+    expect(fiber.pollUnsafe()).toBeDefined()
+    expect(spans.map((span) => span.name)).toEqual(expect.arrayContaining(["wardic.frameloop", "wardic.clock"]))
+  })
+
+  it("RW8: a run's wait makes no AbortController, however it ends", async () => {
+    const h = await makeHarness()
+    const Original = globalThis.AbortController
+    let made = 0
+    globalThis.AbortController = class extends Original {
+      constructor() {
+        super()
+        made++
+      }
+    }
+    try {
+      const token = Supersede.make()
+      h.start(counting(1))
+      const stopped = h.start(counting(Infinity))
+      h.fork(h.loop.run(counting(Infinity), ignore, { supersede: token }))
+      await endOfTask()
+      h.frames.fire(1000)
+      stopped.fiber.interruptUnsafe()
+      Supersede.end(token)
+    } finally {
+      globalThis.AbortController = Original
+    }
+    expect(made).toBe(0)
   })
 })

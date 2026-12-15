@@ -26,7 +26,8 @@
  *   head's minified bytes split by package through its source map.
  * - **Gate:** an app fails when its gzip grows more than 1% over the base's, and the Slim element's
  *   base apps when they pass their budgets (`BUDGETS`). The apps on the main entry's `w.<tag>`, the hooks'
- *   utility, are held by budgets of their own alone (`W_TAG_BUDGETS`, probe: behaviour-runes). An app that names source files it must not ship
+ *   utility, are held by budgets of their own alone (`W_TAG_BUDGETS`, probe: behaviour-runes), and so are the apps
+ *   that make both engines' wards (`BOTH_ENGINES_BUDGETS`, #1124's PR 4, Q15 and Q54). An app that names source files it must not ship
  *   (`notBundled`, #972) fails when the head's holds a byte of one. Sizes are deterministic, so no reps and no
  *   quiet host: it runs in seconds. Exits 1 when an app fails.
  *
@@ -396,24 +397,69 @@ const BUDGETS: Readonly<Record<string, number>> = {
  * and `signal`, which core's variant node takes. 3b's review fixes (the owner's word, Q43), each to the next 0.1 KB
  * above its size: 0.3 to 0.4 for all nine: Solid 2's variant node run on core's, and a leader's `followers` read by
  * core, Solid's copies gone (core +4.6, solid -3.8 KB minified).
+ * #1124's PR 4 (the owner's word at its size study, Q54), after its size work (Q50: each engine's half of the hooks'
+ * glue with the makers of its wards, `WARD_VIEW` pure, a drag site's work with a function rune or a grip, and
+ * `OwnerScope`'s close trimmed), each still over to the next 0.1 KB above its size as it ships: `s2-drag`,
+ * `s2-dom-animation`, `s2-dom-max`, `s2-reorder` and `s2-routes` by 0.3, 0.2, 0.7, 1.4 and 0.2 (157.16, 152.19,
+ * 187.05, 194.93 and 158.39 to two places): what PR 4 adds to every `w.<tag>` app over 3b's (`OwnerScope`'s close of
+ * many, Q46; a drag's quiet start and its feeds' watches, passes 5 and 6; the hooks' glue core's ward and `DomWard`
+ * need), less what Q50 took off. The other four hold, Q50 bringing them back under (`s2-colors` 149.19, `s2-layout`
+ * 167.87, `s2-hover` 150.11, `s2-scroll` 153.30), with `s2-slim` in {@link BUDGETS} (144.64).
  */
+// #1124's PR 4, the tenth speed pass (Q81): a variant node working its name and its orchestration out at a Retarget with
+// its `animate` read once and nothing made, 19 B gzip on `s2-routes` (162,206 B), raised to its size to two places,
+// inside the owner's allowance for the passes (Q79: 158.5).
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 149.8,
   "s2-layout": 168.5,
   "s2-hover": 150.3,
-  "s2-drag": 156.9,
-  "s2-dom-animation": 152.0,
-  "s2-dom-max": 186.4,
+  "s2-drag": 157.2,
+  "s2-dom-animation": 152.2,
+  "s2-dom-max": 187.1,
   "s2-scroll": 153.9,
-  "s2-reorder": 193.6,
-  "s2-routes": 158.2,
+  "s2-reorder": 195.0,
+  "s2-routes": 158.41,
 }
 
-/** Every app's budget: the Slim element's base apps' and the `w.<tag>` apps'. */
-const EVERY_BUDGET: Readonly<Record<string, number>> = { ...BUDGETS, ...W_TAG_BUDGETS }
+/**
+ * The apps that make both engines' wards by design (#1124's PR 4, Q15): a `makeWard` given `elements`
+ * (`h2-ward-elements`), its `w.<tag>` elements' wards `wardWith`'s and its `createWard`'s core's, and a Wardic
+ * instance's (`s2-instance`, `s2-instance-ward`), the same. Each carries both engines, 12.8% over its size on
+ * `origin/solid-next` (cacad0cb), which ran one, and the owner accepted that (Q54): each is held to its size as it
+ * ships after PR 4's size work (Q50), to the next 0.1 KB above it (172.58, 172.79 and 172.88 to two places), in place
+ * of the 1% gate against its base, as the `w.<tag>` apps are (Q15).
+ */
+// #1124's PR 4, Q59, Q60 and Q63: a ward asking by the keys its runes give, and reading what its first need decides on
+// where its attach is tracked, 164 to 213 B gzip; raised by the owner's word (172.79, 172.99 and 173.06 to two places,
+// the budgets set for Q59's first cut, 157 to 207 B, kept).
+// #1124's PR 4, Q65 (b), Q67, Q69 and Q70: a ward's `exit` worked out as it leaves, one given as a function leading its
+// followers from its first need, and a presence's leave reading it where a watch tracks it, 62 to 101 B gzip once
+// trimmed (Q68's wait for a presence's leave, which Q70 dropped, and a variant node's own orchestration made for every
+// node that leads, 230 B minified off each app with one): each set to its size to two places, under the owner's
+// ceilings of 173.0, 173.2 and 173.3 (Q69).
+// #1124's PR 4, Q61 and Q69: a hooks ward's `viewport` read where its attach is tracked, 15 to 17 B gzip: each set to
+// its size again, under the same ceilings.
+// The review of #1124's PR 4, Q75 and Q76: a ward's press tab stop following its look, given and taken off where its
+// watch tracks it, 200 to 220 B gzip: raised by the owner's word to their sizes (Q76).
+// #1124's PR 4, the ninth speed pass (Q78, Q79): a ward's first need taking the start its binding drew, 39 and 41 B
+// gzip on `s2-instance` and `s2-instance-ward` (177,389 and 177,494 B), raised to their sizes to two places, inside the
+// owner's allowance of 0.1 KB over each budget for the pass (Q79: 173.13, 173.3, 173.4 and `s2-routes`' 158.5).
+// The storefront's /layout/browse (owner, 2026-12-14): a ward a leaving row or presence value takes inside it left drawn,
+// 73, 56 and 41 B gzip: raised by the owner's word (Q85) to above their sizes, inside the same allowance.
+// The storefront's /transitions/waiting (owner, 2026-12-15): createWards' row read in flight only as it's made, so a
+// held update takes it out as it lands, 44, 15 and 27 B gzip: raised by the owner's word (Q88) to above their sizes,
+// inside the same allowance, `s2-instance` at its ceiling.
+const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
+  "h2-ward-elements": 173.11,
+  "s2-instance": 173.3,
+  "s2-instance-ward": 173.39,
+}
+
+/** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
+const EVERY_BUDGET: Readonly<Record<string, number>> = { ...BUDGETS, ...W_TAG_BUDGETS, ...BOTH_ENGINES_BUDGETS }
 
 /** The apps held by their budget alone, not by the 1% gate against their base (the size grill's Q15). */
-const BUDGET_GATED: ReadonlySet<string> = new Set(["s2-slim", ...Object.keys(W_TAG_BUDGETS)])
+const BUDGET_GATED: ReadonlySet<string> = new Set(["s2-slim", ...Object.keys(W_TAG_BUDGETS), ...Object.keys(BOTH_ENGINES_BUDGETS)])
 
 const OUT = join(REPO, ".tmp/size-gate")
 
@@ -864,6 +910,33 @@ const SCENE_NOT_BUNDLED: ReadonlyArray<string> = [...PLAIN_OBJECTS_SOURCES, ...P
  */
 const HOOKS_SOURCES: ReadonlyArray<string> = ["packages/solid/src/hooks/ward.ts", "packages/solid/src/hooks/rune.ts"]
 
+/**
+ * What a hooks app that drags nothing must not ship (#1124's PR 4, Q14): the drag's track and its
+ * recognizer, which come with the `drag` Feature, a chunk a ward fetches the first time it drags, as
+ * `wardWith`'s did. Core's ward reads a drag's config from a module of its own.
+ */
+const UNDRAGGED: ReadonlyArray<string> = ["packages/dom/src/unstable/DragTrack.ts", "packages/core/src/DragRecognizer.ts"]
+
+/**
+ * What a hooks app must not ship, beside {@link UNDRAGGED} (#1124's PR 4, Q14): the page's animation from code
+ * (`createAnimate`'s, a sequence's, a Batch's), which no hooks ward is driven by: its layer is
+ * `DomWard.layerUndriven`.
+ */
+const HOOKS_NOT_BUNDLED: ReadonlyArray<string> = [
+  ...UNDRAGGED,
+  "packages/dom/src/unstable/Imperative.ts",
+  "packages/core/src/Sequence.ts",
+  "packages/core/src/Playback.ts",
+  "packages/dom/src/unstable/BatchMembers.ts",
+]
+
+/**
+ * What an app of core's hooks wards alone must not ship, beside {@link HOOKS_NOT_BUNDLED} (#1124's PR 4, Q50): the
+ * members a `wardWith` ward shares, its reads and its runes' `ref`s on it, which come with a maker of `w.<tag>` elements
+ * or Reorder items, as what the hooks do with those wards does.
+ */
+const CORE_HOOKS_NOT_BUNDLED: ReadonlyArray<string> = [...HOOKS_NOT_BUNDLED, "packages/solid/src/hooks/reads.ts", "packages/solid/src/hooks/refs.ts"]
+
 const EVERY_APP: ReadonlyArray<App> = [
   { name: "s1-plain", binding: "solid1", source: plain("solid-js/web") },
   { name: "s1-complete", binding: "solid1", source: complete("solid-js/web", "@wardic/solid/v1", false) },
@@ -895,16 +968,16 @@ const EVERY_APP: ReadonlyArray<App> = [
   { name: "s2-instance", binding: "solid2", source: instance("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
   // The hooks-first probe's apps: today's kept ward, on a `makeWard`'s instance now, then each piece of the hooks.
   { name: "s2-instance-ward", binding: "solid2", source: instanceWard("@solidjs/web", "@wardic/solid", ["domAnimation"]) },
-  { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward") },
-  { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes") },
-  { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow") },
-  { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show") },
-  { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards") },
-  { name: "h2-hover", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover") },
+  { name: "h2-ward", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-runes", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "runes"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-follow", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "follow"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-show", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "show"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-wards", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "wards"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-hover", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover"), notBundled: CORE_HOOKS_NOT_BUNDLED },
   // The same fade and the same hover from a `makeWard` given `domAnimation` at once, then with `elements`: what its `w` adds.
-  { name: "h2-ward-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "made") },
-  { name: "h2-hover-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover", "made") },
-  { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements") },
+  { name: "h2-ward-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "made"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-hover-made", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "hover", "made"), notBundled: CORE_HOOKS_NOT_BUNDLED },
+  { name: "h2-ward-elements", binding: "solid2", source: hooksApp("@solidjs/web", "@wardic/solid", ["domAnimation"], "ward", "elements"), notBundled: HOOKS_NOT_BUNDLED },
   { name: "s2-scroll", binding: "solid2", source: scrollApp("@solidjs/web", "@wardic/solid") },
   { name: "s2-batch", binding: "solid2", source: batch("@solidjs/web", "@wardic/solid"), notBundled: HOOKS_SOURCES },
   { name: "s2-reorder", binding: "solid2", source: reorderList("@solidjs/web", "@wardic/solid") },

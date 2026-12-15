@@ -6,6 +6,8 @@
  * - **One ward a Subject:** a second ward attached to a Subject that has one is told, as
  *   `WARDIC_SUBJECT_HAS_A_WARD`.
  * - **The spine's own checks,** handed on to each Subject's spine (`Spine.SpineDiagnostics`).
+ * - **An exit still loading:** a ward a presence takes that leaves with its `exit` still loading, so with none, is
+ *   told to the binding (`Options.exitStillLoading`), which says so in its own words.
  *
  * Unstable, for Wardic's own packages: public, with no semver promise.
  *
@@ -33,6 +35,10 @@ export interface WardDiagnostics {
   readonly claim: (subject: object, ward: object, report: Report) => () => void
   /** What each Subject's spine is given: none where the binding gives none. */
   readonly spine?: Spine.SpineDiagnostics | undefined
+  /** Told that a ward a presence takes left with its `exit` still loading, so with none: none where the binding says nothing of it. */
+  // #1124's PR 4, Q70; the binding's words since the review's Q74, as `DomWard.LayerOptions.missing` is (ADR-0078
+  // decision 13): core names no framework.
+  readonly exitStillLoading?: (() => void) | undefined
 }
 
 /** What a second ward on a Subject is told. */
@@ -45,6 +51,11 @@ export interface Options {
   readonly report?: Report | undefined
   /** What each Subject's spine is given. */
   readonly spine?: Spine.SpineDiagnostics | undefined
+  /**
+   * Told each time a ward a presence takes leaves with its `exit` still loading, so with none: the binding's to say,
+   * in its own words. Nothing is said where it isn't given.
+   */
+  readonly exitStillLoading?: (() => void) | undefined
 }
 
 /** A ward's checks: told through `report`, else through the Environment's `Diagnostic.Reporter`. */
@@ -53,6 +64,7 @@ export const make = (options: Options = {}): WardDiagnostics => {
   const owners = new WeakMap<object, object>()
   return {
     spine: options.spine,
+    exitStillLoading: options.exitStillLoading,
     claim: (subject, ward, fallback) => {
       const report = UndefinedOr.match(options.report, { onUndefined: () => fallback, onDefined: identity })
       const owner = owners.get(subject)

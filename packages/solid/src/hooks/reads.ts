@@ -13,8 +13,9 @@
  *
  * **Nothing is made until one is first read.** Each is a getter, the same function for every ward. At
  * its first read it makes one signal and listens to the ward's own events, as a sensor given the ward
- * does, so nothing listens to its element twice; and it asks for its gesture's Feature, as a first
- * listener does, so a ward that brings what its config uses reads `hovering()` with no `whileHover`.
+ * does, so nothing listens to its element twice; and each but `dragging()` asks for its gesture's Feature, as
+ * a first listener does, so a ward that brings what its config uses reads `hovering()` with no `whileHover`.
+ * `dragging()` asks for nothing: a ward drags by its `drag` alone, and one that never drags reads `false`.
  * The accessor is kept, so `const over = card.hovering` is the same one read anywhere.
  *
  * On a server each is `false`.

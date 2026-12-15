@@ -12,12 +12,15 @@
  *   computation it's made in (a 1.x root outlived it), and a `style` re-run must not end a Live
  *   value's watch. Nor detached: Solid 2 refuses a root with no owner inside an effect's apply,
  *   where a ward mounts.
+ * - A scoped watch, one that lives as long as its ward, is an effect under the ward's owner itself, with
+ *   no root and no stop: a re-run of the computation it's made in leaves it, as it leaves a root, and it
+ *   ends as the ward's owner does.
  *
  * @module
  */
 import * as Bool from "effect/Boolean"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { createEffect, createMemo, createRoot, createSignal, createTrackedEffect, getOwner, type Owner, runWithOwner, untrack } from "solid-js"
+import { createEffect, createMemo, createRoot, createSignal, createTrackedEffect, getOwner, type Owner, runWithOwner, type Setter, untrack } from "solid-js"
 import type * as Reactivity from "@wardic/core/unstable/Reactivity"
 
 /**
@@ -38,6 +41,15 @@ const ownerOfRoot = (): Owner | null => getOwner()
  * or an effect made under that owner there. Client-only: it takes no hydration id.
  */
 export const firstCallOwnerHere = (): Owner | null => createRoot(ownerOfRoot, CLIENT_ONLY)
+
+/** An owner of {@link firstCallOwnerHere}'s, and what ends it sooner than the owner it's under does. */
+export interface EndableOwner {
+  readonly owner: Owner | null
+  readonly end: () => void
+}
+
+/** {@link firstCallOwnerHere}, with what ends it sooner: a hooks ward's, a `layoutId` twin's, ended by the leaving ward that holds it. */
+export const endableOwnerHere = (): EndableOwner => createRoot((end) => ({ owner: getOwner(), end }), CLIENT_ONLY)
 /** {@link CLIENT_ONLY}, deferred: an effect that skips its first run. */
 export const CLIENT_ONLY_DEFERRED = { transparent: true, defer: true } as const
 
@@ -111,23 +123,56 @@ const signalIn =
     return [read, (value) => void write(() => value)]
   }
 
-/** A trigger: a signal that's never the same. */
-const triggerOf = (): Reactivity.Trigger => {
-  const [track, notify] = createSignal<undefined>(undefined, { equals: false })
-  return { track, notify: () => void notify(undefined) }
+/**
+ * A trigger: a signal that's never the same. Written where a ward's own code tells it, an owned scope among
+ * them, a ward made in a root and attached as its element is made there: so said. Its `notify` is a method,
+ * called on it, so none is made for each trigger.
+ */
+// #1124's PR 4, the third speed pass (Q29): a closure a trigger, four a hooks ward, kept for its life.
+class SolidTrigger implements Reactivity.Trigger {
+  readonly track: () => undefined
+  private readonly write: Setter<undefined>
+  constructor() {
+    const [track, write] = createSignal<undefined>(undefined, { equals: false, ownedWrite: true })
+    this.track = track
+    this.write = write
+  }
+  notify(): void {
+    void this.write(undefined)
+  }
 }
 
-/** A watch in a root of its own under `owner`. */
+const triggerOf = (): Reactivity.Trigger => new SolidTrigger()
+
+/**
+ * A watch in a root of its own under `owner`. What its `onChange` reads isn't followed, as a watch's never
+ * is: read untracked, so said (Solid 2's dev build warns of a reactive read in an effect's apply).
+ */
 const watchIn =
   (owner: Owner | null): Reactivity.Reactivity["watch"] =>
   (accessor, onChange) =>
     runWithOwner(owner, () =>
       createRoot((dispose) => {
         createEffect(accessor, (value) => {
-          onChange(value)
+          untrack(() => onChange(value))
         }, CLIENT_ONLY_DEFERRED)
         return dispose
       }, CLIENT_ONLY))
+
+/**
+ * A watch under `owner` itself, no root of its own, ended with it: a ward's for its life. What its `onChange`
+ * reads isn't followed, read untracked, as a watch's is.
+ */
+// #1124's PR 4, Q24: a root and its dispose a watch, kept for the ward's life, where nothing stops it sooner.
+const watchScopedIn =
+  (owner: Owner | null): Reactivity.ScopedWatch =>
+  (accessor, onChange) => {
+    runWithOwner(owner, () => {
+      createEffect(accessor, (value) => {
+        untrack(() => onChange(value))
+      }, CLIENT_ONLY_DEFERRED)
+    })
+  }
 
 /** Solid 2's reactive primitives, made under `owner`. */
 export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
@@ -136,6 +181,7 @@ export const reactivityIn = (owner: Owner | null): Reactivity.Reactivity => ({
   signal: signalIn(owner),
   trigger: triggerOf,
   watch: watchIn(owner),
+  watchScoped: watchScopedIn(owner),
 })
 
 /**

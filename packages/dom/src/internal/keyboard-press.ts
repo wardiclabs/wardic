@@ -37,9 +37,20 @@ const isHtmlElement = (target: unknown): target is HTMLElement => {
  */
 // #427: a **Keyboard press**.
 export const makeFocusable = (target: unknown): void => {
+  giveTabStop(target)
+}
+
+/** {@link makeFocusable}'s tab stop, given: whether it was, so its giver can take it off ({@link takeTabStop}). */
+// The review of #1124's PR 4, Q75: a ward's tab stop follows its press look, given and taken off by its Environment.
+export const giveTabStop = (target: unknown): boolean => {
   // Per pressable element at mount (#709): statements.
-  if (isHtmlElement(target)) {
-    if (takesFocus(target)) return
-    target.tabIndex = 0
-  }
+  if (!isHtmlElement(target)) return false
+  if (takesFocus(target)) return false
+  target.tabIndex = 0
+  return true
+}
+
+/** The tab stop {@link giveTabStop} gave `element` taken off, where it's still the one given: an app's own stays. */
+export const takeTabStop = (element: HTMLElement): void => {
+  if (element.getAttribute("tabindex") === "0") element.removeAttribute("tabindex")
 }

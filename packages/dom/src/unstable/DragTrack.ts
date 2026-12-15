@@ -71,6 +71,7 @@ import type * as ProjectionSystem from "../ProjectionSystem.ts"
 import * as Report from "../Report.ts"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -80,7 +81,7 @@ import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type * as Scope from "effect/Scope"
+import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as UndefinedOr from "effect/UndefinedOr"
 import type * as DragConstraints from "./DragConstraints.ts"
@@ -90,7 +91,10 @@ import type * as WardConfig from "./WardConfig.ts"
 import * as DragControls from "./DragControls.ts"
 import * as DragTransition from "./DragTransition.ts"
 import * as Failing from "../internal/failing.ts"
+import type { DragTrackConfig } from "../internal/drag-track-config.ts"
 import * as WardicConfigValue from "@wardic/core/unstable/WardicConfigValue"
+import * as DragStart from "@wardic/core/unstable/DragStart"
+import * as WatchStart from "@wardic/core/unstable/WatchStart"
 
 
 /**
@@ -109,63 +113,9 @@ export interface DragSnapshot {
   readonly now: () => number
 }
 
-/** A drag's config, read once as it starts: the `drag` props of a Wardic element. */
-export interface DragTrackConfig {
-  /** `true` = free; `"x"`/`"y"` = axis-locked. */
-  readonly axis: boolean | "x" | "y"
-  /**
-   * `true`: the drag takes no **Drag claim** and is never refused, so a draggable ancestor can
-   * drag with it (Motion's `dragPropagation`). Default `false`.
-   */
-  readonly propagation?: boolean | undefined
-  /**
-   * Optional numeric constraints (per axis) on the element's x/y, whichever gesture moved it there
-   * (Motion's): the drag keeps it within them, and a Fling springs back
-   * to an edge it would cross. A projection node's x/y is its drag offset.
-   */
-  readonly constraints?: Drag.Bounds | undefined
-  /** Rubber-band resistance past `constraints`: 0 a hard clamp. Default {@link DragTransition.DEFAULT_DRAG_ELASTIC}. */
-  readonly elastic?: number | undefined
-  /** Fling on release (default true); `false` releases with no velocity. */
-  readonly momentum?: boolean | undefined
-  /** Spring back to the origin on release: both edges at 0. */
-  readonly snapToOrigin?: boolean | undefined
-  /**
-   * Motion's `dragDirectionLock`: each gesture starts once it passes 10 px on one
-   * axis, and drags, claims and releases on that axis alone (`DragRecognizer.drag`'s `lock`).
-   */
-  readonly directionLock?: boolean | undefined
-  /** What the release runs on: the element's drag transition, resolved ({@link DragTransition.dragTransitionOf}). */
-  readonly transition: ProjectionSystem.DragTransition
-  /**
-   * Motion's `dragListener`: `false`, the element's own presses start no drag and stop no
-   * release; only its **Drag controls**' starts do. Default `true`.
-   */
-  // A predicate, asked of each down (probe: behaviour-runes): an element that drags from part of itself
-  // alone hears a press there, and any press while it doesn't (the hooks' Grips).
-  readonly listen?: boolean | ((down: InputSource.PointerLikeEvent) => boolean) | undefined
-}
-
-/** The drag props a track's config is read from: an element's, its axis and its constraints resolved by the binding. */
-export type DragOptions = Pick<WardConfig.WardDragConfig, "dragElastic" | "dragMomentum" | "dragSnapToOrigin" | "dragPropagation" | "dragDirectionLock" | "dragListener">
-
-/**
- * A track's config from an element's drag props (#793), for every binding: `axis` and `constraints` as
- * the binding resolved them, `transition` the element's drag transition ({@link DragTransition.dragTransitionOf}),
- * which its layout node shares.
- */
-// #793 (PR 2): solid's `create-ward.tsx`'s `trackConfig`, moved to dom for both bindings' tracks.
-export const trackConfigOf = (c: DragOptions, axis: boolean | "x" | "y", constraints: Drag.Bounds | undefined, transition: ProjectionSystem.DragTransition): DragTrackConfig => ({
-  axis,
-  constraints,
-  elastic: c.dragElastic,
-  momentum: c.dragMomentum,
-  snapToOrigin: c.dragSnapToOrigin,
-  propagation: c.dragPropagation,
-  directionLock: c.dragDirectionLock,
-  transition,
-  listen: c.dragListener,
-})
+// #1124's PR 4, Q14: a track's config, in a module of its own, so an element's code that reads it as its drag
+// starts (`DomWard`'s) ships none of the track, which comes with the `drag` Feature.
+export { type DragOptions, type DragTrackConfig, trackConfigOf } from "../internal/drag-track-config.ts"
 
 /** What the track's watches and responses run with: the provider's services and the gestures' input (#511). */
 export type TrackServices = WardicServices.WardicServices | InputSource.InputSource
@@ -178,6 +128,16 @@ export interface DragTrackOptions {
    * from a watch's fold goes to the `onDefect` it's given, at its first (#209: each binding owns the Scope).
    */
   readonly watch: (track: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | TrackServices>) => void
+  /**
+   * Starts the track in the element's watch Scope now, with no Effect run, where its runtime is quiet
+   * (`Quiet.quietOn`): `track` handed the runtime's `context`, the Scope and the gestures' input, its watches
+   * subscribed as `watch` subscribes them, with no span and no log. Whether it did: where it didn't, or none is
+   * given, `watch` runs the track.
+   */
+  // #1124's PR 4, the sixth speed pass (Q39).
+  readonly start?:
+    | ((track: (onDefect: InputFeed.OnDefect, context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope, input: InputSource.InputSource["Service"]) => void) => boolean)
+    | undefined
   /**
    * Runs a response forked on the provider runtime: its fiber starts at once and runs to its
    * end inside the event. A release it forks keeps the runtime's scheduler, a host's if it gave one,
@@ -721,6 +681,51 @@ export interface DragTrack {
 }
 
 /**
+ * A track's watches, as its watch and its start subscribe them: its drag's options and its samples' handlers,
+ * its grabs' feed and handlers, and its Drag controls' subscription as a feed, where it's given them.
+ */
+interface TrackWatches {
+  readonly drag: DragRecognizer.DragOptions
+  readonly samples: InputFeed.Handlers<Drag.Sample>
+  readonly pointer: InputFeed.InputFeed<InputSource.PointerLikeEvent>
+  readonly grabs: InputFeed.Handlers<InputSource.PointerLikeEvent>
+  readonly controls: ((drag: DragRecognizer.AdoptableDrag) => InputFeed.InputFeed<never>) | undefined
+}
+
+/** A watch's handlers that hear nothing: its Drag controls' feed tells nothing. */
+const HEARS_NOTHING: InputFeed.Handlers<never> = { on: constVoid }
+
+/** A fiber handle made in its Scope at its first run, so a track nothing drags or grabs makes none. */
+// #1124's PR 4, the sixth speed pass (Q39): a track's two were made as it started, each an Effect run's steps.
+interface LazyHandle {
+  readonly scope: Scope.Scope
+  made: FiberHandle.FiberHandle<void> | undefined
+}
+
+/** A {@link LazyHandle} in `scope`, none made yet. */
+const handleIn = (scope: Scope.Scope): LazyHandle => ({ scope, made: undefined })
+
+/** `handle`'s running fiber interrupted, where it has one: none before its first run. */
+const cleared = (handle: LazyHandle): Effect.Effect<void> =>
+  Effect.suspend(() => UndefinedOr.match(handle.made, { onUndefined: () => Effect.void, onDefined: FiberHandle.clear }))
+
+/**
+ * `effect` run in `handle`, a fiber of its own, its running one interrupted: the handle made in its Scope at its
+ * first run. In a Scope closed already, it's made closed, and the run is interrupted, as a closed handle's is.
+ */
+const runIn = <R>(handle: LazyHandle, effect: Effect.Effect<void, never, R>): Effect.Effect<void, never, R> =>
+  Effect.suspend(() =>
+    UndefinedOr.match(handle.made, {
+      onDefined: (made) => Effect.asVoid(FiberHandle.run(made, effect)),
+      onUndefined: () =>
+        Effect.flatMap(Scope.provide(FiberHandle.make<void>(), handle.scope), (made) => {
+          handle.made = made
+          return Effect.asVoid(FiberHandle.run(made, effect))
+        }),
+    })
+  )
+
+/**
  * Run the drag track for one element. Recognize `drag(element)` on its axis (read at
  * each gesture's start for a `<Reorder>` item) with its **Drag claim** (none with
  * `propagation`), then consume it, kept within its constraints, and the element's bare
@@ -751,255 +756,254 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
   // The running release's takeover (#340): done by `takeRelease`, from outside the track's responses.
   let taken: Deferred.Deferred<void> = Deferred.makeUnsafe<void>()
 
-  opts.watch((onDefect) =>
-    Effect.gen(function* () {
-      // The running release, if any: the next sample or grab interrupts it.
-      const releasing = yield* FiberHandle.make<void>()
-      const probe = yield* Probe.Probe
+  /**
+   * The track's watches over the page's `probe` and `input`, its responses' fibers held in `scope`: what its watch
+   * and its start share, each starting them its own way. An element constraint's container already there is
+   * watched from now.
+   */
+  const watchesOf = (onDefect: InputFeed.OnDefect, probe: Probe.Probe["Service"], input: InputSource.InputSource["Service"], scope: Scope.Scope): TrackWatches => {
+    // The running release, if any: the next sample or grab interrupts it.
+    const releasing = handleIn(scope)
 
-      // --- An element constraint (#273, ADR-0047) ------------------------------------------------
-      // Measured at each drag's start, and when the element or its container resizes: the observers'
-      // fiber, one container at a time, from the first time the container is there.
-      const watching = yield* FiberHandle.make<void>()
-      let watched: Element | undefined = undefined
-      let warned = false
-      const failing: Failing.Failing<TrackFailure> = { failing: undefined }
-      const setBounds = (bounds: Drag.Bounds | undefined): void => {
-        MutableRef.update(state, (st) => ({ ...st, bounds }))
-      }
-      /** The bounds measured against `container`'s `box`; none, reported, if measuring throws (an app's `onMeasureDragConstraints`). */
-      const measured = (container: DragConstraints.DragContainer, box: Element): Effect.Effect<Drag.Bounds | undefined> =>
-        Effect.sync((): Drag.Bounds | undefined => {
-          const bounds = container.bounds(box)
-          Failing.endRunOf(failing, "measuring")
-          return bounds
-        }).pipe(
-          Effect.catchDefect((defect) => atRunStart(failing, "measuring", Report.failure("wardic.drag: measuring dragConstraints failed", Cause.die(defect))).pipe(Effect.as(undefined))),
-        )
-      /**
-       * A resize of the element or its container: the bounds measured again. The first measure only
-       * records them; a later one that changed them moves an element at rest, or releasing (stopped),
-       * to keep its place within them (Motion's `scalePositionWithinConstraints`). A held drag, or a
-       * layout node (back on its slot at rest), only takes the new bounds.
-       */
-      const resized = (container: DragConstraints.DragContainer, box: Element): Effect.Effect<void> =>
-        measured(container, box).pipe(
-          Effect.flatMap((next) => {
-            const st = MutableRef.get(state)
-            if (Bool.or(Predicate.isUndefined(next), Predicate.isUndefined(st.bounds))) return Effect.sync(() => setBounds(next))
-            const from = st.bounds as Drag.Bounds
-            const to = next as Drag.Bounds
-            if (Drag.sameBounds(from, to)) return Effect.void
-            if (Bool.or(st.held, Predicate.isNotUndefined(opts.projection))) return Effect.sync(() => setBounds(to))
-            return FiberHandle.clear(releasing).pipe(
-              Effect.andThen(Effect.sync(() => {
-                const kept = Drag.keepPlace(restingAt(opts), toDragAxis(config.axis), from, to)
-                MutableRef.update(state, (s) => ({ ...s, bounds: to, position: kept }))
-                directSet(opts, kept)
-                opts.setDragging(false)
-              })),
-            )
-          }),
-        )
-      /** Watch the element and `box` for resizes, from now on: once per container. */
-      const watchResizes = (container: DragConstraints.DragContainer, box: Element): Effect.Effect<void> =>
-        Effect.suspend(() => {
-          if (watched === box) return Effect.void
-          watched = box
-          return FiberHandle.run(
-            watching,
-            Stream.runForEach(Stream.merge(probe.observeResize(element), probe.observeResize(box)), () => resized(container, box)),
-          ).pipe(Effect.asVoid)
-        })
-      /** At a drag's start: the bounds measured against the container, which is watched from then on; none if it isn't there. */
-      const measureAtStart: Effect.Effect<void> = UndefinedOr.match(opts.container, {
-        onUndefined: () => Effect.void,
-        onDefined: (container) =>
-          Effect.suspend(() =>
-            UndefinedOr.match(container.element(), {
-              onUndefined: () =>
-                Effect.sync(() => setBounds(undefined)).pipe(
-                  Effect.andThen(Bool.match(warned, {
-                    onTrue: () => Effect.void,
-                    onFalse: () => {
-                      warned = true
-                      return Diagnostic.report(
-                        "WARDIC_DRAG_CONTAINER_MISSING",
-                        "`dragConstraints`' container isn't on the page at a drag's start, so the element drags unconstrained. Render the container before the element can be dragged, or give `dragConstraints` a box of numbers.",
-                      )
-                    },
-                  })),
-                ),
-              onDefined: (box) => measured(container, box).pipe(Effect.tap((bounds) => Effect.sync(() => setBounds(bounds))), Effect.andThen(watchResizes(container, box))),
-            })
-          ),
-      })
-      // A container already there is watched from the start: its first delivery records the bounds.
-      // Forked, so its fiber runs on the runtime's scheduler, not this setup's `runSync`'s.
-      UndefinedOr.match(opts.container, {
-        onUndefined: constVoid,
-        onDefined: (container) => UndefinedOr.match(container.element(), { onUndefined: constVoid, onDefined: (box) => opts.fork(watchResizes(container, box)) }),
-      })
-
-      const input = yield* InputSource.InputSource
-
-      // The gesture's axis, read by the recognizer at each start: a `<Reorder>` item's group
-      // decides it per gesture (D5). Then the numeric shaping (Probe-free, ADR-0004).
-      const axisAt = opts.axisAt
-      const axis: Drag.Axis | (() => Drag.Axis) = UndefinedOr.match(axisAt, {
-        onUndefined: () => toDragAxis(config.axis),
-        onDefined: (at) => () => toDragAxis(at()),
-      })
-      const { propagation = false } = config
-      const listens = UndefinedOr.match(config.listen, { onUndefined: (): Listen => true, onDefined: identity })
-
-      // --- Drag controls (#431), only for an element given them (#507) ----------------------------
-      const controlled = Predicate.isNotUndefined(opts.controls)
-      // The threshold of the gesture an adopted down claims: its controls' `distanceThreshold`, set for
-      // the length of the start that adopts it. Any other down's is the recognizer's own, and a track
-      // with no controls has none to set.
-      let adoptedThreshold: number | undefined = undefined
-      let threshold: ((down: InputSource.PointerLikeEvent) => Option.Option<number>) | undefined
-      if (controlled) {
-        threshold = (down) => {
-          if (down.adopted === true) return Option.fromUndefinedOr(adoptedThreshold)
-          return Option.none()
-        }
-      }
-
-      /** A free drag's release from `position` with `velocity`, run in `releasing` (#279: recorded as running). */
-      const startRelease = (position: Point.Point, velocity: Point.Point): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
-        Effect.sync(() => {
-          MutableRef.update(state, (s) => ({ ...s, releasing: true, stopped: false }))
-          taken = Deferred.makeUnsafe<void>()
-          return taken
-        }).pipe(
-          Effect.flatMap((ended) => FiberHandle.run(releasing, release(opts, state, position, velocity, ended, failing))),
-          Effect.asVoid,
-        )
-
-      // A free drag's "end" starts its release; a projection node's Release offset already
-      // began in `settleGesture`, so its drag track skips the tail (ADR-0016, Q3c).
-      const releaseFrom = (sample: Drag.Sample): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
-        UndefinedOr.match(opts.projection, {
-          onDefined: () => Effect.void,
-          onUndefined: () => {
-            const { axis, base, bounds } = MutableRef.get(state)
-            const position = constrainedTo({ x: base.x + sample.offset.x, y: base.y + sample.offset.y }, axis, bounds, config)
-            return startRelease(position, sample.velocity)
-          },
-        })
-
-      // Each sample: its bookkeeping, then its response. A "start" or "move" stops a running
-      // release first, as each new event did under `switchMap`.
-      const onSample = (sample: Drag.Sample): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
-        Effect.suspend(() => {
-          settleGesture(sample, state, opts)
-          return Match.value(sample.phase).pipe(
-            // A start measures an element constraint first (#273), so it follows within this drag's bounds.
-            Match.when("start", () =>
-              FiberHandle.clear(releasing).pipe(Effect.andThen(measureAtStart), Effect.andThen(Effect.sync(() => follow(sample, state, opts))))),
-            Match.when("move", () =>
-              FiberHandle.clear(releasing).pipe(Effect.andThen(Effect.sync(() => follow(sample, state, opts))))),
-            // An end drag controls cancelled (#431) stays where it is: no release, `x`/`y` handed back. Any
-            // other is released, a pointer's cancel too, which carries no velocity and so doesn't fling (#1042).
-            Match.when("end", () =>
-              Bool.match(sample.endedBy === "controls", {
-                onTrue: () => Effect.sync(() => UndefinedOr.match(opts.projection, { onUndefined: () => opts.setDragging(false), onDefined: constVoid })),
-                onFalse: () => releaseFrom(sample),
-              }).pipe(Effect.andThen(Effect.sync(() => reportSample(opts, sample))))),
-            Match.exhaustive,
-          )
-        })
-
-      // A grab stops a running release where it is. With no gesture held, the stopped
-      // release (or the one a same-down "end" just started) hands `x`/`y` back to the
-      // spring; a drag that follows takes them again at its "start", where it rebases (a
-      // new down from a pointer whose release was lost also ends the old gesture, a Stale
-      // gesture, ADR-0019). A projection node's Release offset stops where it is too, and a
-      // drag that follows starts from there; a press that ends with no drag lets it go on,
-      // from rest (Motion's `stopAnimation` at the press and `resumeAnimation`, ADR-0016,
-      // *Amendment (velocity family)*). The InputSource is a Shared source, so this shares
-      // the recognizer's single listener-set (CONTEXT.md Shared source contract).
-      const onGrab: Effect.Effect<void> = FiberHandle.clear(releasing).pipe(
-        Effect.andThen(Effect.sync(() => {
-          // A free drag's release this grab stopped, to start again if the press ends with no drag (#279).
-          MutableRef.update(state, (s) => ({ ...s, stopped: s.releasing, releasing: false }))
-          UndefinedOr.match(opts.projection, { onUndefined: constVoid, onDefined: (projection) => projection.stopRelease() })
-          if (!MutableRef.get(state).held) opts.setDragging(false)
-        })),
+    // --- An element constraint (#273, ADR-0047) ------------------------------------------------
+    // Measured at each drag's start, and when the element or its container resizes: the observers'
+    // fiber, one container at a time, from the first time the container is there.
+    const watching = handleIn(scope)
+    let watched: Element | undefined = undefined
+    let warned = false
+    const failing: Failing.Failing<TrackFailure> = { failing: undefined }
+    const setBounds = (bounds: Drag.Bounds | undefined): void => {
+      MutableRef.update(state, (st) => ({ ...st, bounds }))
+    }
+    /** The bounds measured against `container`'s `box`; none, reported, if measuring throws (an app's `onMeasureDragConstraints`). */
+    const measured = (container: DragConstraints.DragContainer, box: Element): Effect.Effect<Drag.Bounds | undefined> =>
+      Effect.sync((): Drag.Bounds | undefined => {
+        const bounds = container.bounds(box)
+        Failing.endRunOf(failing, "measuring")
+        return bounds
+      }).pipe(
+        Effect.catchDefect((defect) => atRunStart(failing, "measuring", Report.failure("wardic.drag: measuring dragConstraints failed", Cause.die(defect))).pipe(Effect.as(undefined))),
       )
-      /**
-       * A free drag's release a grab stopped, started again from rest where it stopped, toward its edges
-       * (#279, Motion's `resumeAnimation`): only with `snapToOrigin` or constraints, which give it
-       * somewhere to go. Motion's starts one at any press that ends with no drag, so a click at rest on
-       * a constrained element tells `onDragTransitionEnd`; this only starts the one the grab stopped, as
-       * a layout node's `resumeRelease` does.
-       */
-      const resumeFree: Effect.Effect<void, never, FrameLoop.FrameLoop> = Effect.suspend(() => {
-        const st = MutableRef.get(state)
-        if (Bool.not(st.stopped)) return Effect.void
-        MutableRef.update(state, (s) => ({ ...s, stopped: false }))
-        if (Bool.and(config.snapToOrigin !== true, Predicate.isUndefined(st.bounds))) return Effect.void
-        return startRelease(st.position, ORIGIN)
+    /**
+     * A resize of the element or its container: the bounds measured again. The first measure only
+     * records them; a later one that changed them moves an element at rest, or releasing (stopped),
+     * to keep its place within them (Motion's `scalePositionWithinConstraints`). A held drag, or a
+     * layout node (back on its slot at rest), only takes the new bounds.
+     */
+    const resized = (container: DragConstraints.DragContainer, box: Element): Effect.Effect<void> =>
+      measured(container, box).pipe(
+        Effect.flatMap((next) => {
+          const st = MutableRef.get(state)
+          if (Bool.or(Predicate.isUndefined(next), Predicate.isUndefined(st.bounds))) return Effect.sync(() => setBounds(next))
+          const from = st.bounds as Drag.Bounds
+          const to = next as Drag.Bounds
+          if (Drag.sameBounds(from, to)) return Effect.void
+          if (Bool.or(st.held, Predicate.isNotUndefined(opts.projection))) return Effect.sync(() => setBounds(to))
+          return cleared(releasing).pipe(
+            Effect.andThen(Effect.sync(() => {
+              const kept = Drag.keepPlace(restingAt(opts), toDragAxis(config.axis), from, to)
+              MutableRef.update(state, (s) => ({ ...s, bounds: to, position: kept }))
+              directSet(opts, kept)
+              opts.setDragging(false)
+            })),
+          )
+        }),
+      )
+    /** Watch the element and `box` for resizes, from now on: once per container. */
+    const watchResizes = (container: DragConstraints.DragContainer, box: Element): Effect.Effect<void> =>
+      Effect.suspend(() => {
+        if (watched === box) return Effect.void
+        watched = box
+        return runIn(
+          watching,
+          Stream.runForEach(Stream.merge(probe.observeResize(element), probe.observeResize(box)), () => resized(container, box)),
+        )
       })
-      // The samples subscribe first, so a drag's own up has ended its gesture by now: only a
-      // press that never dragged finds no gesture held.
-      // A layout node a snap to the cursor moved (#431) goes back to its slot instead.
-      const onPressEnd: Effect.Effect<void, never, FrameLoop.FrameLoop> = Effect.suspend(() => {
-        if (MutableRef.get(state).held) return Effect.void
-        return UndefinedOr.match(opts.projection, {
-          onUndefined: () => resumeFree,
-          onDefined: (projection) =>
-            Effect.sync(() => {
-              if (unsnap(state, projection)) return
-              projection.resumeRelease()
-            }),
-        })
-      })
+    /** At a drag's start: the bounds measured against the container, which is watched from then on; none if it isn't there. */
+    const measureAtStart: Effect.Effect<void> = UndefinedOr.match(opts.container, {
+      onUndefined: () => Effect.void,
+      onDefined: (container) =>
+        Effect.suspend(() =>
+          UndefinedOr.match(container.element(), {
+            onUndefined: () =>
+              Effect.sync(() => setBounds(undefined)).pipe(
+                Effect.andThen(Bool.match(warned, {
+                  onTrue: () => Effect.void,
+                  onFalse: () => {
+                    warned = true
+                    return Diagnostic.report(
+                      "WARDIC_DRAG_CONTAINER_MISSING",
+                      "`dragConstraints`' container isn't on the page at a drag's start, so the element drags unconstrained. Render the container before the element can be dragged, or give `dragConstraints` a box of numbers.",
+                    )
+                  },
+                })),
+              ),
+            onDefined: (box) => measured(container, box).pipe(Effect.tap((bounds) => Effect.sync(() => setBounds(bounds))), Effect.andThen(watchResizes(container, box))),
+          })
+        ),
+    })
+    // A container already there is watched from the start: its first delivery records the bounds.
+    // Forked, so its fiber runs on the runtime's scheduler, not this setup's `runSync`'s.
+    UndefinedOr.match(opts.container, {
+      onUndefined: constVoid,
+      onDefined: (container) => UndefinedOr.match(container.element(), { onUndefined: constVoid, onDefined: (box) => opts.fork(watchResizes(container, box)) }),
+    })
 
-      /**
-       * A response, run inside its event (`opts.fork`): one that fails is reported at the first of a run
-       * of them, and the next event's runs (ADR-0055 *Amendment (#379)*, Q4). A release reports its own (#66).
-       */
-      // Made once a track: a sample's response allocates nothing more than its fold. An interruption
-      // neither starts a run nor ends one.
-      const responded = Effect.sync(() => Failing.endRunOf(failing, "response"))
-      const responseExits = {
-        onSuccess: () => responded,
-        onFailure: (cause: Cause.Cause<never>): Effect.Effect<void> =>
-          Bool.match(Cause.hasInterruptsOnly(cause), {
-            onTrue: () => Effect.void,
-            onFalse: () => atRunStart(failing, "response", Report.failure("wardic.drag: a response failed", cause)),
-          }),
+    // The gesture's axis, read by the recognizer at each start: a `<Reorder>` item's group
+    // decides it per gesture (D5). Then the numeric shaping (Probe-free, ADR-0004).
+    const axisAt = opts.axisAt
+    const axis: Drag.Axis | (() => Drag.Axis) = UndefinedOr.match(axisAt, {
+      onUndefined: () => toDragAxis(config.axis),
+      onDefined: (at) => () => toDragAxis(at()),
+    })
+    const { propagation = false } = config
+    const listens = UndefinedOr.match(config.listen, { onUndefined: (): Listen => true, onDefined: identity })
+
+    // --- Drag controls (#431), only for an element given them (#507) ----------------------------
+    const controlled = Predicate.isNotUndefined(opts.controls)
+    // The threshold of the gesture an adopted down claims: its controls' `distanceThreshold`, set for
+    // the length of the start that adopts it. Any other down's is the recognizer's own, and a track
+    // with no controls has none to set.
+    let adoptedThreshold: number | undefined = undefined
+    let threshold: ((down: InputSource.PointerLikeEvent) => Option.Option<number>) | undefined
+    if (controlled) {
+      threshold = (down) => {
+        if (down.adopted === true) return Option.fromUndefinedOr(adoptedThreshold)
+        return Option.none()
       }
-      const respond = (response: Effect.Effect<void, never, FrameLoop.FrameLoop>): void => opts.fork(Effect.matchCauseEffect(response, responseExits))
+    }
 
-      // Subscribed in this order, so the samples hear an event before the grabs. The constraints
-      // bound the element's x/y, so they're applied where the gesture's offset meets its base, in
+    /** A free drag's release from `position` with `velocity`, run in `releasing` (#279: recorded as running). */
+    const startRelease = (position: Point.Point, velocity: Point.Point): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
+      Effect.sync(() => {
+        MutableRef.update(state, (s) => ({ ...s, releasing: true, stopped: false }))
+        taken = Deferred.makeUnsafe<void>()
+        return taken
+      }).pipe(Effect.flatMap((ended) => runIn(releasing, release(opts, state, position, velocity, ended, failing))))
+
+    // A free drag's "end" starts its release; a projection node's Release offset already
+    // began in `settleGesture`, so its drag track skips the tail (ADR-0016, Q3c).
+    const releaseFrom = (sample: Drag.Sample): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
+      UndefinedOr.match(opts.projection, {
+        onDefined: () => Effect.void,
+        onUndefined: () => {
+          const { axis, base, bounds } = MutableRef.get(state)
+          const position = constrainedTo({ x: base.x + sample.offset.x, y: base.y + sample.offset.y }, axis, bounds, config)
+          return startRelease(position, sample.velocity)
+        },
+      })
+
+    // Each sample: its bookkeeping, then its response. A "start" or "move" stops a running
+    // release first, as each new event did under `switchMap`.
+    const onSample = (sample: Drag.Sample): Effect.Effect<void, never, FrameLoop.FrameLoop> =>
+      Effect.suspend(() => {
+        settleGesture(sample, state, opts)
+        return Match.value(sample.phase).pipe(
+          // A start measures an element constraint first (#273), so it follows within this drag's bounds.
+          Match.when("start", () =>
+            cleared(releasing).pipe(Effect.andThen(measureAtStart), Effect.andThen(Effect.sync(() => follow(sample, state, opts))))),
+          Match.when("move", () =>
+            cleared(releasing).pipe(Effect.andThen(Effect.sync(() => follow(sample, state, opts))))),
+          // An end drag controls cancelled (#431) stays where it is: no release, `x`/`y` handed back. Any
+          // other is released, a pointer's cancel too, which carries no velocity and so doesn't fling (#1042).
+          Match.when("end", () =>
+            Bool.match(sample.endedBy === "controls", {
+              onTrue: () => Effect.sync(() => UndefinedOr.match(opts.projection, { onUndefined: () => opts.setDragging(false), onDefined: constVoid })),
+              onFalse: () => releaseFrom(sample),
+            }).pipe(Effect.andThen(Effect.sync(() => reportSample(opts, sample))))),
+          Match.exhaustive,
+        )
+      })
+
+    // A grab stops a running release where it is. With no gesture held, the stopped
+    // release (or the one a same-down "end" just started) hands `x`/`y` back to the
+    // spring; a drag that follows takes them again at its "start", where it rebases (a
+    // new down from a pointer whose release was lost also ends the old gesture, a Stale
+    // gesture, ADR-0019). A projection node's Release offset stops where it is too, and a
+    // drag that follows starts from there; a press that ends with no drag lets it go on,
+    // from rest (Motion's `stopAnimation` at the press and `resumeAnimation`, ADR-0016,
+    // *Amendment (velocity family)*). The InputSource is a Shared source, so this shares
+    // the recognizer's single listener-set (CONTEXT.md Shared source contract).
+    const onGrab: Effect.Effect<void> = cleared(releasing).pipe(
+      Effect.andThen(Effect.sync(() => {
+        // A free drag's release this grab stopped, to start again if the press ends with no drag (#279).
+        MutableRef.update(state, (s) => ({ ...s, stopped: s.releasing, releasing: false }))
+        UndefinedOr.match(opts.projection, { onUndefined: constVoid, onDefined: (projection) => projection.stopRelease() })
+        if (!MutableRef.get(state).held) opts.setDragging(false)
+      })),
+    )
+    /**
+     * A free drag's release a grab stopped, started again from rest where it stopped, toward its edges
+     * (#279, Motion's `resumeAnimation`): only with `snapToOrigin` or constraints, which give it
+     * somewhere to go. Motion's starts one at any press that ends with no drag, so a click at rest on
+     * a constrained element tells `onDragTransitionEnd`; this only starts the one the grab stopped, as
+     * a layout node's `resumeRelease` does.
+     */
+    const resumeFree: Effect.Effect<void, never, FrameLoop.FrameLoop> = Effect.suspend(() => {
+      const st = MutableRef.get(state)
+      if (Bool.not(st.stopped)) return Effect.void
+      MutableRef.update(state, (s) => ({ ...s, stopped: false }))
+      if (Bool.and(config.snapToOrigin !== true, Predicate.isUndefined(st.bounds))) return Effect.void
+      return startRelease(st.position, ORIGIN)
+    })
+    // The samples subscribe first, so a drag's own up has ended its gesture by now: only a
+    // press that never dragged finds no gesture held.
+    // A layout node a snap to the cursor moved (#431) goes back to its slot instead.
+    const onPressEnd: Effect.Effect<void, never, FrameLoop.FrameLoop> = Effect.suspend(() => {
+      if (MutableRef.get(state).held) return Effect.void
+      return UndefinedOr.match(opts.projection, {
+        onUndefined: () => resumeFree,
+        onDefined: (projection) =>
+          Effect.sync(() => {
+            if (unsnap(state, projection)) return
+            projection.resumeRelease()
+          }),
+      })
+    })
+
+    /**
+     * A response, run inside its event (`opts.fork`): one that fails is reported at the first of a run
+     * of them, and the next event's runs (ADR-0055 *Amendment (#379)*, Q4). A release reports its own (#66).
+     */
+    // Made once a track: a sample's response allocates nothing more than its fold. An interruption
+    // neither starts a run nor ends one.
+    const responded = Effect.sync(() => Failing.endRunOf(failing, "response"))
+    const responseExits = {
+      onSuccess: () => responded,
+      onFailure: (cause: Cause.Cause<never>): Effect.Effect<void> =>
+        Bool.match(Cause.hasInterruptsOnly(cause), {
+          onTrue: () => Effect.void,
+          onFalse: () => atRunStart(failing, "response", Report.failure("wardic.drag: a response failed", cause)),
+        }),
+    }
+    const respond = (response: Effect.Effect<void, never, FrameLoop.FrameLoop>): void => opts.fork(Effect.matchCauseEffect(response, responseExits))
+
+    // A down grabs when the drag listens to it (#431): with `listen: false`, only an adopted one.
+    const grabs = grabsOf(listens)
+    return {
+      // The constraints bound the element's x/y, so they're applied where the gesture's offset meets its base, in
       // `follow` and at the release (ADR-0016, *Amendment (#140)*).
-      const drag = yield* DragRecognizer.watchDrag(element, { axis, claim: Bool.not(propagation), lock: config.directionLock === true, listen: listens, adoptable: controlled, threshold, mapPoint: UndefinedOr.map(opts.mapPoint, WardicConfigValue.pointMapOptionOf) }, {
+      drag: { axis, claim: Bool.not(propagation), lock: config.directionLock === true, listen: listens, adoptable: controlled, threshold, mapPoint: UndefinedOr.map(opts.mapPoint, WardicConfigValue.pointMapOptionOf) },
+      samples: {
         on: (sample) => respond(onSample(sample)),
         onDefect,
-      })
-      // A down grabs when the drag listens to it (#431): with `listen: false`, only an adopted one.
-      const grabs = grabsOf(listens)
+      },
       // The adoptable feed with controls (#507), so a grab hears an adopted down; the plain one without.
-      const pointerFeed = Bool.match(controlled, { onTrue: () => InputSource.adoptablePointerOf(input, element), onFalse: () => input.pointer(element) })
-      yield* InputFeed.watch(pointerFeed, {
+      pointer: Bool.match(controlled, { onTrue: () => InputSource.adoptablePointerOf(input, element), onFalse: () => input.pointer(element) }),
+      grabs: {
         on: (event) => {
           if (grabs(event)) return respond(onGrab)
           if (isPressEnd(event)) respond(onPressEnd)
         },
         onDefect,
-      })
-
-      // Its controls, subscribed until the Scope closes (#431). A start adopts the pointer, whose down
-      // the recognizer claims and the grabs stop a release at, inside the call; then the snap.
-      if (Predicate.isNotUndefined(opts.controls)) {
+      },
+      // Its controls, subscribed until the Scope closes (#431): a feed that tells nothing, its stop their
+      // unsubscribe. A start adopts the pointer, whose down the recognizer claims and the grabs stop a release
+      // at, inside the call; then the snap.
+      controls: UndefinedOr.map(opts.controls, (controls) => (drag: DragRecognizer.AdoptableDrag): InputFeed.InputFeed<never> => () => {
         /** A layout node's snap that no gesture took, ended once its controls end the drag. */
         const unsnapped = (): void => UndefinedOr.match(opts.projection, { onUndefined: constVoid, onDefined: (projection) => void unsnap(state, projection) })
-        const unsubscribe = DragControls.subscribeDragControls(opts.controls, {
+        return DragControls.subscribeDragControls(controls, {
           start: (event, options) => {
             adoptedThreshold = options.distanceThreshold
             const down = input.adoptPointer(element, event)
@@ -1016,10 +1020,36 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
             unsnapped()
           },
         })
-        yield* Effect.addFinalizer(() => Effect.sync(unsubscribe))
-      }
-    }),
-  )
+      }),
+    }
+  }
+
+  // Started with no Effect run where its binding says its runtime is quiet, else run on it (#1124's PR 4, Q39). Its
+  // watches subscribe in this order, so the samples hear an event before the grabs.
+  const started = UndefinedOr.match(opts.start, {
+    onUndefined: constFalse,
+    onDefined: (start) =>
+      start((onDefect, context, scope, input) => {
+        const watches = watchesOf(onDefect, Context.get(context, Probe.Probe), input, scope)
+        const drag = DragStart.startDrag(element, watches.drag, watches.samples, input, context, scope)
+        WatchStart.startFeed(watches.pointer, watches.grabs, context, scope)
+        UndefinedOr.map(watches.controls, (controls) => WatchStart.startFeed(controls(drag), HEARS_NOTHING, context, scope))
+      }),
+  })
+  if (Bool.not(started)) {
+    opts.watch((onDefect) =>
+      Effect.gen(function* () {
+        const scope = yield* Scope.Scope
+        const probe = yield* Probe.Probe
+        const input = yield* InputSource.InputSource
+        const watches = watchesOf(onDefect, probe, input, scope)
+        const drag = yield* DragRecognizer.watchDrag(element, watches.drag, watches.samples)
+        yield* InputFeed.watch(watches.pointer, watches.grabs)
+        const controls = watches.controls
+        if (Predicate.isNotUndefined(controls)) yield* InputFeed.watch(controls(drag), HEARS_NOTHING)
+      })
+    )
+  }
 
   return {
     takeRelease: (retargeted) => {

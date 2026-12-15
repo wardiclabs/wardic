@@ -43,10 +43,28 @@ const SLOW = { type: "tween", duration: 1, ease: "linear" } as const
 /** A task: what the runtime's scheduler starts a run in. */
 const later = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
+/**
+ * A trigger whose members are its methods, each reading the trigger it's called on, as a binding's may be:
+ * one handed on alone and called throws.
+ */
+// #1124's PR 4, the third speed pass (Q29): Solid's `notify` is a method.
+class CountedTrigger implements Reactivity.Trigger {
+  private readonly counted: { notices: number; tracks: number }
+  constructor(counted: { notices: number; tracks: number }) {
+    this.counted = counted
+  }
+  track(): void {
+    this.counted.tracks += 1
+  }
+  notify(): void {
+    this.counted.notices += 1
+  }
+}
+
 /** A Reactivity with no graph: a watch re-reads its accessor at each `recheck`, and a trigger counts its notices. */
 export const testReactivity = () => {
   const watches = new Set<{ readonly accessor: () => unknown; readonly onChange: (value: unknown) => void; last: unknown }>()
-  let notices = 0
+  const counted = { notices: 0, tracks: 0 }
   const recheck = (): void => {
     for (const watch of [...watches]) {
       const now = watch.accessor()
@@ -57,12 +75,7 @@ export const testReactivity = () => {
   }
   const reactivity: Reactivity.Reactivity = {
     untrack: (fn) => fn(),
-    trigger: () => ({
-      track: () => undefined,
-      notify: () => {
-        notices += 1
-      },
-    }),
+    trigger: () => new CountedTrigger(counted),
     watch: (accessor, onChange) => {
       const watch = { accessor, onChange: onChange as (value: unknown) => void, last: accessor() as unknown }
       watches.add(watch)
@@ -71,7 +84,7 @@ export const testReactivity = () => {
       }
     },
   }
-  return { reactivity, recheck, notices: () => notices }
+  return { reactivity, recheck, notices: () => counted.notices }
 }
 
 /** What a binding gives once, for every Environment it runs: its Reactivity, and in development its checks. */
@@ -110,10 +123,10 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
   const { subject, valueOf } = under
 
   /** A runtime, the ward's Environment on it from its layer, frames the test pumps, and `form`'s make and attach. */
-  const harness = (form: Form, checks?: WardDiagnostics.Options) => {
+  const harness = (form: Form, checks?: WardDiagnostics.Options, given: (reactivity: Reactivity.Reactivity) => Reactivity.Reactivity = (reactivity) => reactivity) => {
     const runtime = under.runtime()
     const { reactivity, recheck, notices } = testReactivity()
-    const context = Effect.runSync(Layer.build(runtime.layer.pipe(Layer.provide(bindingOf(reactivity, checks)))).pipe(Scope.provide(Scope.makeUnsafe())))
+    const context = Effect.runSync(Layer.build(runtime.layer.pipe(Layer.provide(bindingOf(given(reactivity), checks)))).pipe(Scope.provide(Scope.makeUnsafe())))
     const frames = async (n: number): Promise<void> => {
       recheck()
       await later()
@@ -123,7 +136,7 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
       }
       await later()
     }
-    return { context, frames, recheck, notices, offShow: runtime.offShow, ...FORMS[form](context) }
+    return { context, frames, recheck, notices, reactivity, offShow: runtime.offShow, ...FORMS[form](context) }
   }
 
   describe.each(["unsafe", "effect"] as const)("through the %s forms", (form) => {
@@ -228,6 +241,26 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         await frames(10)
         expect(valueOf(again, "x")).toBeCloseTo(10)
       })
+
+      it("on a binding whose watch first reads what it watches after it's made, the attach works its first target out itself", async () => {
+        // Each watch's first read held back to the first recheck: a binding that reads late.
+        const late = (reactivity: Reactivity.Reactivity): Reactivity.Reactivity => ({
+          ...reactivity,
+          watch: <A>(accessor: Reactivity.Accessor<A>, onChange: (value: A) => void) => {
+            let read = false
+            return reactivity.watch(() => {
+              if (read) return accessor()
+              read = true
+              return undefined as A
+            }, onChange)
+          },
+        })
+        const { make, attach, frames } = harness(form, undefined, late)
+        const one = subject()
+        attach(make({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }), one)
+        await frames(10)
+        expect(valueOf(one, "x")).toBeCloseTo(10)
+      })
     })
 
     describe("W3: one ward a Subject", () => {
@@ -263,6 +296,24 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         expect(valueOf(one, "x")).toBeCloseTo(20)
       })
 
+      // #1124's PR 4, Q20 (the speed pass, F4): a ward reads its keys by those its parts gave as it was made.
+      it("a part's keys are its own as it's made: one a plain part gains after isn't read, and a getter's value is read as it is now", () => {
+        const { make } = harness(form)
+        const written: Record<string, unknown> = { animate: { x: 10 } }
+        const ward = make(written)
+        written["initial"] = { x: 7 }
+        expect(ward.read("x"), "the key its part gained after the make").not.toBe(7)
+        let start = 4
+        const live = make({
+          animate: { x: 10 },
+          get initial() {
+            return { x: start }
+          },
+        })
+        start = 6
+        expect(live.read("x"), "its getter's value as it is at the read").toBe(6)
+      })
+
       it("a read is noticed as its value changes, and not once it's still", async () => {
         const { make, attach, frames, notices } = harness(form)
         const ward = make({ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR })
@@ -273,6 +324,41 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         expect(moving).toBeGreaterThan(0)
         await frames(5)
         expect(notices()).toBe(moving)
+      })
+
+      // #1124's PR 4, the third speed pass (Q29): Solid's trigger keeps its `notify` on its prototype.
+      it("each trigger is called on itself, a binding's members its methods: its reads, its motion, a fill and its show", async () => {
+        // Each trigger made, with its own count: a notice handed on alone throws, and that trigger counts none.
+        const made: Array<{ notices: number; tracks: number }> = []
+        const counting = (reactivity: Reactivity.Reactivity): Reactivity.Reactivity => ({
+          ...reactivity,
+          trigger: () => {
+            const counted = { notices: 0, tracks: 0 }
+            made.push(counted)
+            return new CountedTrigger(counted)
+          },
+        })
+        const { make, attach, frames, recheck } = harness(form, undefined, counting)
+        const slot = Object.freeze({ [Symbol.for("binding.rune")]: true })
+        let on = true
+        const ward = make(Rune.joinAll([{ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, slot]))
+        expect([ward.read("x"), ward.animating(), ward.shown()]).toEqual([0, false, true])
+        attach(ward, subject())
+        await frames(3)
+        expect(ward.animating()).toBe(true)
+        Ward.fill(ward, slot, { animate: { x: 20 } })
+        await frames(20)
+        on = false
+        recheck()
+        await frames(20)
+        expect([ward.animating(), ward.shown()]).toEqual([false, false])
+        // Its changes, its show, its motion and its read of `x`: each noticed, and each tracked.
+        expect(made.map((counted) => [counted.notices > 0, counted.tracks > 0])).toEqual([
+          [true, true],
+          [true, true],
+          [true, true],
+          [true, true],
+        ])
       })
     })
 
@@ -430,9 +516,50 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         expect([offShow(still), offShow(bare)]).toEqual([true, true])
         expect([stays.mounted(), shows.mounted()]).toEqual([false, false])
       })
+
+      it("its own reactivity giving no scoped watch, its show is watched through `watch`, stopped as it ends", async () => {
+        const { make, attach, frames, recheck, reactivity } = harness(form)
+        let on = true
+        const log: Array<string> = []
+        const ward = make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, { reactivity })
+        Ward.on(ward, "exitStart", () => log.push("exitStart"))
+        attach(ward, subject())
+        await frames(2)
+        on = false
+        await frames(1)
+        expect(log).toEqual(["exitStart"])
+        Ward.endUnsafe(ward)
+        on = true
+        recheck()
+        expect(ward.shown()).toBe(false)
+      })
     })
 
     describe("W7: events, in three forms", () => {
+      it("a listener added as an event is told is told it too, beside the one told or in its place", async () => {
+        const { make, attach, frames } = harness(form)
+        let on = true
+        const log: Array<string> = []
+        const ward = make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR })
+        const later = (): number => log.push("later")
+        const instead = (): number => log.push("instead")
+        // Told `exitStart`, the first adds one beside it; told `exitComplete`, the first goes, one in its place.
+        Ward.on(ward, "exitStart", () => {
+          log.push("first")
+          Ward.on(ward, "exitStart", later)
+        })
+        const stop = Ward.on(ward, "exitComplete", () => {
+          log.push("alone")
+          stop()
+          Ward.on(ward, "exitComplete", instead)
+        })
+        attach(ward, subject())
+        await frames(2)
+        on = false
+        await frames(10)
+        expect(log).toEqual(["first", "later", "alone", "instead"])
+      })
+
       it.effect("on returns a stop; listen ends with its Scope; events is a Stream", () =>
         Effect.gen(function* () {
           const { make, attach, frames } = harness(form)
@@ -535,6 +662,60 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         Ward.attachUnsafe(Ward.makeUnsafe({ animate: { x: 1 } }, first), one)
         Ward.attachUnsafe(Ward.makeUnsafe({ animate: { y: 1 } }, second), one)
         expect(reported).toEqual(["WARDIC_SUBJECT_HAS_A_WARD"])
+      }),
+    )
+
+    it.effect("a ward's watches for its life are its own reactivity's scoped ones: its Environment's, which outlives it, are stopped at its end", () =>
+      Effect.gen(function* () {
+        const { reactivity, recheck } = testReactivity()
+        const scopedWatches: Array<string> = []
+        const scoped: Reactivity.Reactivity = {
+          ...reactivity,
+          watchScoped: (accessor, onChange) => {
+            scopedWatches.push("made")
+            reactivity.watch(accessor, onChange)
+          },
+        }
+        const context = yield* Layer.build(under.runtime().layer.pipe(Layer.provide(bindingOf(scoped))))
+        let on = true
+        const ownWard = Ward.makeUnsafe({ show: () => on }, context, { reactivity: scoped })
+        expect(scopedWatches).toEqual(["made"])
+        const environments = Ward.makeUnsafe({ show: () => on }, context)
+        expect(scopedWatches).toEqual(["made"])
+        Ward.endUnsafe(environments)
+        on = false
+        recheck()
+        expect([ownWard.shown(), environments.shown()]).toEqual([false, true])
+      }),
+    )
+
+    it.effect("a gesture whose code its Environment says is settled is read once, with no watch of it; one not settled is followed as its code arrives", () =>
+      Effect.gen(function* () {
+        const { reactivity, recheck } = testReactivity()
+        const built = yield* Layer.build(under.runtime().layer.pipe(Layer.provide(bindingOf(reactivity))))
+        const environment = Context.get(built, Ward.Environment)
+        const started: Array<string> = []
+        const watcherOf =
+          (name: string): Ward.Watcher =>
+          () => {
+            started.push(`${name} started`)
+            return () => void started.push(`${name} stopped`)
+          }
+        const code: { now: Ward.Watcher | undefined } = { now: watcherOf("first") }
+        const settled = { now: true }
+        const context = Context.add(built, Ward.Environment, { ...environment, gesture: () => () => code.now, gestureSettled: () => settled.now })
+        Ward.attachUnsafe(Ward.makeUnsafe({ whileHover: { x: 1 } }, context), subject())
+        expect(started).toEqual(["first started"])
+        // A change it said can't come: nothing follows it.
+        code.now = watcherOf("second")
+        recheck()
+        expect(started, "settled: read once").toEqual(["first started"])
+        settled.now = false
+        code.now = undefined
+        Ward.attachUnsafe(Ward.makeUnsafe({ whileHover: { x: 1 } }, context), subject())
+        code.now = watcherOf("third")
+        recheck()
+        expect(started, "not settled: followed as it arrives").toEqual(["first started", "third started"])
       }),
     )
 

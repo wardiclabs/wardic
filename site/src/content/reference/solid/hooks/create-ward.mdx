@@ -1,6 +1,6 @@
 ---
 title: createWard
-description: The hooks' ward, made of runes and spread on its Subject with nothing set up; its reads, its exits, and the Features it brings.
+description: The hooks' ward, made of runes and spread on its Subject with nothing set up; its reads, its exits, what waits for a value still loading, and the Features it brings.
 api: [createWard, HookWard, HookWardOf, ExitEvent, ExitEvents, WardReads, FocusingOptions, AutoFeature]
 ---
 
@@ -85,7 +85,7 @@ const card = createWard({ whileHover: { y: -4 } })
 | `focusing(options?)` | Its Subject has the focus, any. `{ within: true }` counts a focus on anything inside it too, a move between two inside staying `true`; `{ visible: true }` only a focus the browser shows, a keyboard's. |
 | `animating()` | An animation of its own is on its way. |
 
-Each gesture's read is what that gesture's sensor reads given the ward (`createHover(card)` and the rest), reached from the ward. Nothing is made until one is first read: then it makes one signal, listens to the ward's own events, and asks for its gesture's Feature, so a ward reads `hovering()` with no `whileHover`. The accessor is kept, so `const over = card.hovering` is the same one read anywhere. On a server each is `false`.
+Each gesture's read is what that gesture's sensor reads given the ward (`createHover(card)` and the rest), reached from the ward. Nothing is made until one is first read: then it makes one signal, listens to the ward's own events, and asks for its gesture's Feature, so a ward reads `hovering()` with no `whileHover`. `dragging()` asks for nothing, as a ward drags by its own `drag` alone: on one that doesn't drag, it's `false`. The accessor is kept, so `const over = card.hovering` is the same one read anywhere. On a server each is `false`.
 
 ## Shown and leaving
 
@@ -170,9 +170,35 @@ card.on("exitStart", () => {
 
 A hold is the leave's it's taken in: one taken while the ward isn't leaving holds nothing, and once it's shown again, a release from before does nothing. Releasing twice is releasing once. Taken in an `on("exitStart")`, it holds under a `<Presence>` too, the component ended by then.
 
+## Values still loading
+
+A key may read an async value: an accessor of a memo still loading, made in the ward's component or above it. Its component renders once whatever the key, and what waits for the value is the key's:
+
+```tsx solid2
+import { createMemo, Loading } from "solid-js"
+import { createWard } from "@wardic/solid/hooks"
+
+function Meter(props: { id: string }) {
+  // `fetchStock` resolves to a number from 0 to 1: the memo is loading until it does.
+  const stock = createMemo(() => fetchStock(props.id))
+  const fill = createWard({ initial: { opacity: 0 }, animate: () => ({ opacity: stock() }) })
+  return <span {...fill} />
+}
+
+<Loading fallback={<p>Counting…</p>}>
+  <Meter id="linen" />
+</Loading>
+```
+
+- **`initial`, `animate`, `variants` and `drag`** are read as the ward is made: where it starts, and how it drags. One still loading holds the nearest `<Loading>`, its fallback showing until the value lands; then the element shows, the ward starts from what landed, and a `drag` drags.
+- **A `while…` key and `viewport`** are read as the ward is first attached to its element. One still loading holds no `<Loading>`: the element shows at once, at its start, and the ward takes it over once the value lands, its entrance, its gestures and its in-view watch starting then, with the `viewport` that landed.
+- **A follower** whose leader names a state through a value still loading, such as `whileHover: () => name()` with `name` a memo still loading, holds its own nearest `<Loading>` until the name lands; then it shows, and takes the name with its leader.
+- **An `exit` given as a function** is read as the ward leaves, so one still loading holds nothing as it enters. A ward with a `show` of its own, or a `createPresence`'s, turned off while its `exit` is still loading, stays shown and on the page until the value lands, then leaves by it; shown again meanwhile, it stays. A ward a `<Presence>` takes can't wait: Solid ends its component as it leaves, and a value made there never lands. So it leaves at once, with no exit, and development says so, `WARDIC_EXIT_STILL_LOADING`: make the value above the component, landed before the ward leaves, or show the ward with `createPresence`, which keeps its component while it leaves.
+- **A state named by a function `exit`**, `exit: () => (swiped() ? "flungAway" : "faded")`, reaches the ward's followers as it leaves, once the name has landed. A ward that names no state of its own and gives its `exit` as a function leads its followers itself: they default to its transition and stagger, and still take its own leader's names through it, but not that leader's gestures.
+
 ## Features it brings
 
-A ward asks for the Features its own config uses, read from its config as it's made. A gesture it only listens to (`card.when("pan")`) is asked for as the listener is made, and a read as it's first read.
+A ward asks for the Features its own config uses, by the keys its runes give as it's made, whatever their values: a `whileHover` given as a signal holding nothing yet asks for `hover` all the same. A gesture it only listens to (`card.when("pan")`) is asked for as the listener is made, and a read as it's first read. A drag is asked for by `drag` alone: `dragging()`, a drag's events and a `whileDrag` ask for nothing, so a ward that doesn't drag loads no drag.
 
 | Feature | Asked for by |
 | --- | --- |
@@ -185,7 +211,7 @@ A ward asks for the Features its own config uses, read from its config as it's m
 | `layout` | `layout`, `layoutId`, `layoutScroll` or `layoutRoot` |
 | `colors` | A colour only that Feature reads (`oklch()`, `oklab()`, `lab()`, `lch()`, `hwb()`, a `color()` not in sRGB) in a target, `style` or a variant; one a `var()` gives, such as a Tailwind 4 theme colour, or one read off the page, such as a class's, as the animation that meets it starts, which holds that colour at its start while `colors` loads: it eases from where the animation has got to once `colors` is there, or switches after 100 ms if it isn't |
 
-Each Feature is a module of its own, fetched the first time a ward on the page asks for it and built as it arrives: the ward's hover, its drag or its layout starts from then on. A ward made before one has arrived does nothing of that Feature's until it has. A page ships the code of what it uses, with nothing to list. A server render has them all at once, and loads nothing.
+Each Feature is a module of its own, fetched the first time a ward on the page asks for it and built as it arrives: the ward's hover, its drag or its layout starts from then on. A ward made before one has arrived does nothing of that Feature's until it has. A page ships the code of what it uses, with nothing to list. A server render has them all at once, and loads nothing. A [`makeWard`](/reference/solid/hooks/make-ward)'s wards fetch none: they have the Features it was given, and a provider's above them, and what needs another does nothing, as development says (`WARDIC_FEATURE_MISSING`).
 
 ### Ready
 

@@ -250,3 +250,29 @@ export const unstacked = (group: HTMLElement, els: ReadonlyArray<HTMLElement>, g
   if (Math.abs(g.bottom - last.bottom) > 0.5) return [...off, `the group ends at ${g.bottom}, its last item at ${last.bottom}`]
   return off
 }
+
+/** A batch of writes to an element's style, as its observer is told them: how many, and the style they leave. */
+export interface StyleWrites {
+  readonly writes: number
+  readonly style: string
+}
+
+/**
+ * Each batch of writes to `el`'s style from now on, as its observer is told them (#1124's PR 4, Q35: a hooks
+ * ward's start is its spread's, so nothing writes over it before its first frame).
+ */
+export const styleWrites = (el: HTMLElement): { readonly batches: ReadonlyArray<StyleWrites>; readonly stop: () => void } => {
+  const batches: Array<StyleWrites> = []
+  const observer = new MutationObserver((records) => {
+    batches.push({ writes: records.length, style: el.getAttribute("style") ?? "" })
+  })
+  observer.observe(el, { attributes: true, attributeFilter: ["style"] })
+  return { batches, stop: () => observer.disconnect() }
+}
+
+/** The opacity and x a style attribute draws. */
+export const drawnByStyle = (style: string): { readonly opacity: number; readonly x: number } => {
+  const probe = document.createElement("div")
+  probe.setAttribute("style", style)
+  return { opacity: Number(probe.style.opacity), x: new DOMMatrix(probe.style.transform || "none").m41 }
+}

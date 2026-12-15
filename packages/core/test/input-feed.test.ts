@@ -22,6 +22,9 @@
 //   reported on Effect's default runtime.
 // - IF11 (#979 group I, row 26; ADR-0074 decision 3): a watch's onDefect, and switched's, hears a run of
 //   throws at its first, and again after a clean call; another watch's run is its own.
+// - IF12 (#1124's PR 4, the fourth speed pass): a watch's start and its finish's place in its Scope are one
+//   step: interrupted from inside its feed's start, its feed still stops as its Scope closes; started in a
+//   Scope closed already, its feed stops at once.
 import * as InputFeed from "@wardic/core/InputFeed"
 import * as InputSource from "@wardic/core/InputSource"
 import * as Outbox from "../src/internal/outbox.ts"
@@ -341,5 +344,34 @@ describe("Input feeds (#318)", () => {
     Arr.forEach([1, 2, 3, 4], (n) => state.emit!(n))
     expect(keysTold, "1 and 2 one run, 3 clean, 4 a new one").toEqual(["told", "told"])
     keys.close()
+  })
+
+  it("IF12: a watch's start and its finish's place in its Scope are one step: interrupted inside its feed's start, its feed stops as its Scope closes", () => {
+    const { state, feed } = controlled<number>()
+    const running = MutableRef.make<Fiber.Fiber<unknown, unknown> | undefined>(undefined)
+    // Its feed's start interrupts the fiber that's watching it: the interrupt waits until the finish is in its Scope.
+    const interrupting: InputFeed.InputFeed<number> = (emit, end) => {
+      MutableRef.get(running)!.interruptUnsafe()
+      return feed(emit, end)
+    }
+    const exit = Effect.runSyncExit(
+      Effect.scoped(
+        Effect.withFiber((fiber) => {
+          MutableRef.set(running, fiber)
+          return InputFeed.watch(interrupting, { on: constVoid })
+        }),
+      ),
+    )
+    expect(Exit.isFailure(exit), "interrupted").toBe(true)
+    if (Exit.isFailure(exit)) expect(Cause.hasInterruptsOnly(exit.cause), "by its interrupt alone").toBe(true)
+    expect(state.starts).toBe(1)
+    expect(state.stops, "its feed stopped as its Scope closed").toBe(1)
+    // Started in a Scope closed already: its feed stopped at once.
+    const late = controlled<number>()
+    const closed = Effect.runSync(Scope.make())
+    Effect.runSync(Scope.close(closed, Exit.void))
+    Effect.runSync(InputFeed.watch(late.feed, { on: constVoid }).pipe(Scope.provide(closed)))
+    expect(late.state.starts).toBe(1)
+    expect(late.state.stops, "stopped at once").toBe(1)
   })
 })

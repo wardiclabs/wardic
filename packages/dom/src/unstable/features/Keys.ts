@@ -25,10 +25,18 @@ import type * as DragTrack from "../DragTrack.ts"
 import type * as LayoutMember from "../LayoutMember.ts"
 import type * as WardicServices from "@wardic/core/unstable/WardicServices"
 
+// Each gesture's service starts its watch with no Effect run too (`start`), in a Scope its caller opened, its
+// services read from `context`, its runtime's: what a binding calls where that runtime is quiet
+// (`Quiet.quietOn`), with no span or log to make (#1124's PR 4, the fifth speed pass, Q33).
+
 /** The `hover` Feature's service: an element's hover watched, over the gestures' input. */
 export class HoverGesture extends /*#__PURE__*/ Context.Service<
   HoverGesture,
-  { readonly watch: (target: unknown, handlers: Recognizer.HoverHandlers) => Effect.Effect<void, never, Scope.Scope> }
+  {
+    readonly watch: (target: unknown, handlers: Recognizer.HoverHandlers) => Effect.Effect<void, never, Scope.Scope>
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startHover` starts it: where `context`, its runtime's, is quiet. */
+    readonly start: (target: unknown, handlers: Recognizer.HoverHandlers, context: Context.Context<never>, scope: Scope.Scope) => void
+  }
 >()("@wardic/dom/unstable/HoverGesture") {}
 
 /** The `press` Feature's service: an element's presses watched (`Press`), over the gestures' input. */
@@ -40,14 +48,29 @@ export class PressGesture extends /*#__PURE__*/ Context.Service<
       handlers: InputFeed.Handlers<Recognizer.PressEvent>,
       keysTaken?: boolean,
       propagates?: LazyArg<boolean>,
+      focusable?: boolean,
     ) => Effect.Effect<void, never, Scope.Scope>
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startPress` starts it: where `context`, its runtime's, is quiet. */
+    readonly start: (
+      element: unknown,
+      handlers: InputFeed.Handlers<Recognizer.PressEvent>,
+      keysTaken: boolean,
+      propagates: LazyArg<boolean>,
+      focusable: boolean,
+      context: Context.Context<never>,
+      scope: Scope.Scope,
+    ) => void
   }
 >()("@wardic/dom/unstable/PressGesture") {}
 
 /** The `focus` Feature's service: an element's focus watched, over the gestures' input. */
 export class FocusGesture extends /*#__PURE__*/ Context.Service<
   FocusGesture,
-  { readonly watch: (target: unknown, options: Recognizer.FocusOptions, handlers: InputFeed.Handlers<boolean>) => Effect.Effect<void, never, Scope.Scope> }
+  {
+    readonly watch: (target: unknown, options: Recognizer.FocusOptions, handlers: InputFeed.Handlers<boolean>) => Effect.Effect<void, never, Scope.Scope>
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startFocus` starts it: where `context`, its runtime's, is quiet. */
+    readonly start: (target: unknown, options: Recognizer.FocusOptions, handlers: InputFeed.Handlers<boolean>, context: Context.Context<never>, scope: Scope.Scope) => void
+  }
 >()("@wardic/dom/unstable/FocusGesture") {}
 
 /** The `inView` Feature's service: an element's intersections watched, over the Environment's Probe. */
@@ -59,6 +82,14 @@ export class InViewGesture extends /*#__PURE__*/ Context.Service<
       options: Recognizer.InViewOptions,
       handlers: InputFeed.Handlers<Recognizer.ViewEdge>,
     ) => Effect.Effect<void, never, Scope.Scope | Probe.Probe>
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `WatchStart.startInView` starts it: where `context`, its runtime's, is quiet. */
+    readonly start: (
+      target: unknown,
+      options: Recognizer.InViewOptions,
+      handlers: InputFeed.Handlers<Recognizer.ViewEdge>,
+      context: Context.Context<Probe.Probe>,
+      scope: Scope.Scope,
+    ) => void
   }
 >()("@wardic/dom/unstable/InViewGesture") {}
 
@@ -71,12 +102,26 @@ export class PanGesture extends /*#__PURE__*/ Context.Service<
       handlers: InputFeed.Handlers<DragRecognizer.PanSample>,
       options?: DragRecognizer.PanOptions,
     ) => Effect.Effect<void, never, Scope.Scope>
+    /** `watch`'s watch started now in `scope`, with no Effect run, as `DragStart.startPan` starts it: where `context`, its runtime's, is quiet. */
+    readonly start: (
+      target: unknown,
+      options: DragRecognizer.PanOptions | undefined,
+      handlers: InputFeed.Handlers<DragRecognizer.PanSample>,
+      context: Context.Context<never>,
+      scope: Scope.Scope,
+    ) => void
   }
 >()("@wardic/dom/unstable/PanGesture") {}
 
 /** What an element hands the drag Feature: the track's options, its watches and responses run on its provider. */
-export interface DragRun extends Omit<DragTrack.DragTrackOptions, "watch" | "fork"> {
+export interface DragRun extends Omit<DragTrack.DragTrackOptions, "watch" | "start" | "fork"> {
   readonly watch: (track: (onDefect: InputFeed.OnDefect) => Effect.Effect<void, never, Scope.Scope | WardicServices.WardicServices>) => void
+  /**
+   * Starts the track with no Effect run where the element's runtime is quiet: `track` handed its context and
+   * the Scope, the Feature adding the gestures' input. Whether it did; else `watch` runs it.
+   */
+  // #1124's PR 4, the sixth speed pass (Q39).
+  readonly start?: ((track: (onDefect: InputFeed.OnDefect, context: Context.Context<WardicServices.WardicServices>, scope: Scope.Scope) => void) => boolean) | undefined
   readonly fork: (response: Effect.Effect<void, never, WardicServices.WardicServices>) => void
 }
 

@@ -25,7 +25,7 @@ On Solid 1, each brings its props' callbacks too, such as `onHoverStart` and `on
 
 ## Loaded as it's used
 
-On Solid 2's hooks, a ward loads each Feature its config uses the first time it needs one, a chunk of its own, once for the page. There's nothing to set up: a page that never drags never loads `drag`, and a ward that reads `hovering()` asks for `hover` as it reads. Here the ball's ward is made on the press, and fetches `drag` then:
+On Solid 2's hooks, a ward loads each Feature its config uses the first time it needs one, a chunk of its own, once for the page. There's nothing to set up: a page that never drags never loads `drag`, and a ward that reads `hovering()` asks for `hover` as it reads. Only a `drag` that's on brings `drag`: `dragging()`, a listener of a drag's events and a `whileDrag` ask for nothing, so a look shared by cards that don't drag loads none. Here the ball's ward is made on the press, and fetches `drag` then:
 
 <Demo sample="shipping" />
 
@@ -52,7 +52,7 @@ export const wardic = makeWard({ features: domAnimation })
 export const { createWard, createWards } = wardic
 ```
 
-Its wards and rows bring those Features, wherever they're made. The module ships them to every page that imports it, so give a page's Features a module only its pages import: `wardic.with(drag)`, in a module only the pages that drag import, gives the same hooks with `drag` beside them, and the pages that don't drag never load it.
+Its wards and rows bring those Features, wherever they're made, and load no other: see [A Feature left out](#a-feature-left-out). The module ships them to every page that imports it, so give a page's Features a module only its pages import: `wardic.with(drag)`, in a module only the pages that drag import, gives the same hooks with `drag` beside them, and the pages that don't drag never load it.
 
 ```tsx solid2
 // src/lib/wardic-drag.ts: for the pages that drag
@@ -81,6 +81,8 @@ An instance's Features are named where its module is written. On Solid 1, a sect
 On an instance's element, a prop of a Feature the instance hasn't got is a type error that names the Feature, and so is listening for its event on the instance's ward.
 
 On Solid 1's `w`, or Solid 2's under a provider that chose its Features, the prop does nothing: `whileHover` without `hover` doesn't play, `drag` without `drag` doesn't drag, and an `oklch()` colour without `colors` isn't read as a colour, written out, given by a `var()` or read off the page as an animation starts. In development, Wardic warns once for each Feature, `[WARDIC_FEATURE_MISSING]`, naming it and where to add it.
+
+A `makeWard`'s wards and rows are the same: they have the Features it was given, and a provider's above them, and load nothing else. What needs a Feature they lack does nothing, and nothing is fetched for it: `drag`, `layout` or `layoutId`, a gesture's `while` key, read or listener, a wide-gamut colour written out or given by a `var()`. In development, Wardic warns once for each Feature, `[WARDIC_FEATURE_MISSING]`, naming it and `makeWard({ features })`. So an app whose wards all come from a `makeWard` ships no loader. The hooks' own `createWard`, with nothing set up, still loads each Feature the first time it uses it.
 
 ## Every Feature at once
 

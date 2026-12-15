@@ -284,20 +284,64 @@ const readOne = (words: Words, rune: object, key: string): unknown => {
  * Whether `rune` gives `key`: one of its own enumerable keys, as a ward lists a rune's keys, so a member
  * of its prototype (`pipe`) or of an API it carries is none.
  */
-const gives = (rune: object, key: string): boolean => Object.prototype.propertyIsEnumerable.call(rune, key)
+// #1124's PR 4, the eighth speed pass: `propertyIsEnumerable` is a call into V8's runtime, asked of every part for
+// every key read across them, and `Object.hasOwn` none, so it's asked first and the other only of an own key.
+// Per Subject at mount (#540): statements.
+const gives = (rune: object, key: string): boolean => {
+  if (!Object.hasOwn(rune, key)) return false
+  return Object.prototype.propertyIsEnumerable.call(rune, key)
+}
 
 /**
  * `key` across `runes`, read and joined by `words`: each rune that gives it, in order, a later one's
  * value joined over what came before. What a ward reads of a key its runes give.
  */
+// Per read, each of a ward's keys at its make and at each Retarget (#1124's PR 4, the speed pass, F4).
+// Per Subject at mount (#540): a loop.
 export const across = (words: Words, runes: ReadonlyArray<object>, key: string): unknown => {
   const rule = ruleOf(words, key)
-  return Arr.reduce(runes, undefined as unknown, (value, rune) => {
-    if (!gives(rune, key)) return value
-    const next = readOne(words, rune, key)
-    if (Predicate.isUndefined(next)) return value
-    return rule.join(value, next)
-  })
+  const accessor = rule.read === "accessor"
+  let value: unknown = undefined
+  for (const rune of runes) {
+    if (!gives(rune, key)) continue
+    let next = (rune as Readonly<Record<string, unknown>>)[key]
+    if (accessor) {
+      if (Predicate.isFunction(next)) next = (next as () => unknown)()
+    }
+    if (Predicate.isUndefined(next)) continue
+    value = rule.join(value, next)
+  }
+  return value
+}
+
+/**
+ * The keys `runes` give a ward, read once: each one's own, as {@link across} finds them. A part's keys are its
+ * own as it's made, each value read live (an accessor's, a getter's, a store's): what a ward that holds its
+ * runes reads a key by, reading none that none of them gives.
+ */
+// #1124's PR 4, the speed pass (F4, Q20): a ward's key set, read once a list of its parts, a binding's config of
+// the same list sharing it, at its make.
+// Per Subject at mount (#540): a loop.
+export const keysGiven = (runes: ReadonlyArray<object>): ReadonlySet<string> => {
+  const known = KEYS_GIVEN.get(runes)
+  if (Predicate.isNotUndefined(known)) return known
+  const keys = new Set<string>()
+  for (const rune of runes) {
+    for (const key of Object.keys(rune)) keys.add(key)
+  }
+  KEYS_GIVEN.set(runes, keys)
+  return keys
+}
+
+/** The keys each list of runes gives, read once a list. */
+// Module state (#460, Q7): a cache keyed by the list it's read of, held weakly.
+const KEYS_GIVEN = new WeakMap<ReadonlyArray<object>, ReadonlySet<string>>()
+
+/** Whether `keys`, those runes give ({@link keysGiven}), give a config's `key`: `transition` given by `followers` too ({@link acrossConfig}). */
+export const configGives = (keys: ReadonlySet<string>, key: string): boolean => {
+  if (keys.has(key)) return true
+  if (key !== "transition") return false
+  return keys.has("followers")
 }
 
 /** `rune`'s value for `key` as a ward reads it by `words`: a joined rune's across its parts. */
@@ -427,6 +471,15 @@ const joinedAll = (runes: Iterable<object>): Rune<object, unknown> => joinedOf(A
  */
 export const joinAll = <const Runes extends ReadonlyArray<object>>(runes: Runes): Rune<JoinedAll<Runes>, RequirementsOf<Runes[number]>> =>
   joinedAll(runes) as Rune<JoinedAll<Runes>, RequirementsOf<Runes[number]>>
+
+/**
+ * `runes` as one a ward is made of, and nothing else: their parts, flattened, in order, with none of their keys
+ * a field of its own. A ward reads each key across them as {@link joinAll}'s would; nothing else reads it. A
+ * binding's form, which hands a ward its runes as they're given with no getter made for each key.
+ */
+// #1124's PR 4, the speed pass (F2): the hooks' ward. A joined rune's getters, one a key on a frozen object,
+// were made for each ward and never read.
+export const partsOnly = (runes: ReadonlyArray<object>): object => ({ [PARTS]: Arr.flatMap(runes, partsOf) })
 
 /** The join as Effect's `Reducer`: {@link join}, starting from {@link empty}. A rune of the keys it's given. */
 // `ReducerModule`: the module's own name is this export's, as `Ordering.Reducer`'s is effect's.

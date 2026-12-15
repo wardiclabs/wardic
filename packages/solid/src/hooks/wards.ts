@@ -51,15 +51,14 @@ import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, runWithOwner, untrack } from "solid-js"
+import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, latest, runWithOwner, untrack } from "solid-js"
 import { makePresenceHandle } from "../presence-handle.ts"
-import { lifecycleOf, sensedOf } from "../ward.tsx"
-import { serverWhen, type Waitable, whenOf } from "../waiters.ts"
 import { misuse } from "../diagnostics.ts"
 import { isStageWard, PRESENCE_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { type DragIn, type FitRune, type FitTaggedRune, isFunctionRune, type OnThePage, type AnyRune, type RuneIn, type RunesTaken, type TagIn } from "./rune.ts"
 import type { Drags } from "./drag.ts"
-import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, tellingExits, whenLeft } from "./ward.ts"
+import { coreAttached, coreElementOf, coreExitsWhen, coreLeftAtOnce, isCoreHookWard } from "./core-ward.ts"
+import { type ExitEvent, type ExitEvents, exitsNow, type HookWard, type HookWardOf, leaveCommitted, leavesNow, letGo, popAnchorsFor, rowInLayout, type TaggedWard, takenOf, whenLeft } from "./ward.ts"
 
 /** A list for `createWards`, with how its items match. */
 export interface WardsSource<T> {
@@ -363,7 +362,17 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           return true
         }
         const given = runes.map((rune) => runeFor(rune, row))
-        const made = makerOf(first)({ show: () => shownFor(present().has(key)) }, ...given, listRune(inFirstList, popped))
+        // Its item in the list. As its ward is made, as it is in flight (`latest`): a ward core's ward runs reads its
+        // `show` as it's made, in the flush that brought the item, where the list's settled answer is still the last.
+        // From then on as it's settled, so an update held by what it waits for, a navigation waiting on its page's
+        // data, takes a row out only as it lands: the row stays shown, not leaving, until then (#1124).
+        let making = true
+        const show = (): boolean => {
+          if (making) return shownFor(latest(present).has(key))
+          return shownFor(present().has(key))
+        }
+        const made = makerOf(first)({ show }, ...given, listRune(inFirstList, popped))
+        making = false
         ward = made
         // A row that comes later pushes what's after it; the first are laid out with the page.
         const affects = keeping.affectsLayout !== false
@@ -372,6 +381,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         // Whether a function rune is among its runes: what it made of its own is under this root, and
         // hears its row's end only if the root outlasts the flush that end is told in (below).
         const listens = Arr.some(given, isFunctionRune)
+        const core = isCoreHookWard(made)
         committed = () => leaveCommitted(made)
         release = () => letGo(made)
         Object.defineProperty(made, "item", { get: item })
@@ -393,9 +403,10 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
           // Its exit's end is told while it can still be heard: its ward ends with this root. Where a
           // function rune is among its runes, the root ends once this flush is done, not in it: what
           // the rune made of its own, an effect over `ward.mounted()`, is under this root too, and ended
-          // here it never ran for the end it was made to hear.
+          // here it never ran for the end it was made to hear. One core's ward runs is told it's gone as its
+          // `exitComplete` is told, which every listener of its own hears first (#1124).
           exitsNow(made)
-          Bool.match(listens, { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
+          Bool.match(Bool.or(listens, core), { onTrue: () => queueMicrotask(dispose), onFalse: dispose })
           if (!already) drop(1)
         }
         // Told by its ward, in the effect that ward has already for whether it's mounted: a row had
@@ -434,6 +445,17 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     entry.fate.gone = true
     if (kept.get(entry.key) === entry) kept.delete(entry.key)
     goneAtOnceCount += 1
+    // One core's ward runs that's on no element, its item gone before it was on the page (#1124's Q13 (b)): its
+    // leave begins and lands at once, as a ward's with nothing to move, and its ward ends with its root, out of
+    // the read that took its item out.
+    if (isCoreHookWard(entry.ward)) {
+      if (!coreAttached(entry.ward)) {
+        queueMicrotask(() => {
+          coreLeftAtOnce(entry.ward)
+          entry.dispose()
+        })
+      }
+    }
   }
 
   /** Whether `entry` is on its way out: its item out of the list, or back in it with a row of its own. */
@@ -543,7 +565,7 @@ const keyOf = <T>(key: ((item: T) => unknown) | undefined): ((item: T) => unknow
 
 /** Where `ward`'s element is now, pinned by `anchors`, as a list on the page measures a row that pops: nowhere for one on none. */
 export const popBoxNow: PopMeasure = (ward, anchors) => {
-  const el = untrack(() => UndefinedOr.map(sensedOf(ward), (sensed) => sensed.element()))
+  const el = untrack(() => UndefinedOr.map(coreElementOf(ward), (element) => element()))
   if (Predicate.isUndefined(el)) return undefined
   return popBoxOf(el, anchors, undefined)
 }
@@ -677,8 +699,6 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
   state.mounted = () => Predicate.isNotUndefined(on())
   // What's on the page is the value itself: one that takes another's place leaves `mounted` as it was.
   state.onPage = on
-  // Its exits, told by the presence's own word and value: after both are the state's.
-  tellingExits(given, state)
   const onThePage = createMemo(() => {
     const now = on()
     if (Predicate.isUndefined(now)) return undefined
@@ -698,14 +718,11 @@ export const hookPresence: HookPresenceOf = <T>(given: HookWard, source: Accesso
 }
 
 /**
- * A presence's `when` of its ward's exits: told to that ward's lifecycle as its values leave, read there,
- * since the ward's own `when` takes no exits. Its effect is the presence's, made where the presence is,
- * whose component the leaving value doesn't end. Pending on a server, where nothing leaves.
+ * A presence's `when` of its ward's exits: heard on its ward's own, since the ward's own `when` takes no exits.
+ * Its effect is the presence's, made where the presence is, whose component the leaving value doesn't end.
+ * Pending on a server, where nothing leaves.
  */
 const exitsWhenOf =
   (given: HookWard) =>
-  <E extends ExitEvent>(name: E): Accessor<ExitEvents[E]> => {
-    const lifecycle = lifecycleOf(given)
-    if (Predicate.isUndefined(lifecycle)) return serverWhen<ExitEvents[E]>()
-    return whenOf<ExitEvents, E>(lifecycle as unknown as Waitable<ExitEvents>, name)
-  }
+  <E extends ExitEvent>(name: E): Accessor<ExitEvents[E]> =>
+    coreExitsWhen(given)(name) as Accessor<ExitEvents[E]>

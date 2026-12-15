@@ -13,7 +13,7 @@ Each gesture has a target that applies while it's on: `whileHover`, `whileTap`, 
 
 ## Press
 
-`whileTap` applies while the pointer is down on the element, and a tap is a press released over it. The keyboard presses too: Enter, and Space as a button takes it. An element that can't take focus gets `tabIndex = 0`, so a keyboard can reach it.
+`whileTap` applies while the pointer is down on the element, and a tap is a press released over it. The keyboard presses too: Enter, and Space as a button takes it. An element that can't take focus gets `tabIndex = 0`, so a keyboard can reach it. On the hooks it follows the look: it gets one while its `whileTap` or `whilePress` gives a look, and loses it once neither does, so a card whose press look is `undefined` isn't a tab stop. An element's own `tabindex` always wins.
 
 A press inside a pressable element presses both, as in Motion. `propagate: { tap: false }` keeps an element's press from reaching its ancestors.
 
@@ -53,7 +53,7 @@ const section = createWard(fadesInOnView)
 
 ## Gestures as state
 
-A ward reads its own gestures as state, for what isn't an animation, such as text that says what's under the pointer: `hovering()`, `pressing()`, `focusing()`, `viewing()` and `dragging()`, each `true` while its gesture is on. A read asks for its gesture's Feature, so a ward reads `hovering()` with no `whileHover`.
+A ward reads its own gestures as state, for what isn't an animation, such as text that says what's under the pointer: `hovering()`, `pressing()`, `focusing()`, `viewing()` and `dragging()`, each `true` while its gesture is on. A read asks for its gesture's Feature, so a ward reads `hovering()` with no `whileHover`. `dragging()` asks for nothing: a ward drags by its own `drag` alone, so on one that doesn't drag it stays `false`, and no drag is loaded for it.
 
 A sensor reads a gesture as a signal too, and more than whether it's on: a value a drag sets, or an element with no ward. `createHover`, `createPress`, `createFocus` and `createDrag` each take what they read first:
 
@@ -77,12 +77,12 @@ Solid 2's `ref` takes a list, so one element goes to several sensors at once: `r
 
 ## Hearing a gesture
 
-- **On Solid 2,** the element's ward gives them: `await button.next("tap")`, or an effect over `button.when("tap")`, as the button above counts its taps.
+- **On Solid 2,** the element's ward gives them: `await button.next("tap")`, or an effect over `button.when("tap")`, as the button above counts its taps. A listener asks for its gesture's Feature as a read does, so `when("pan")` turns pan on. A drag's events (`dragStart`, `drag`, `dragEnd` and the rest) ask for nothing: they hear the drag its `drag` starts, so `createPress(card)`, which listens for a drag taking its press over, brings no drag to a card that doesn't drag.
 - **On Solid 1,** an element takes Motion's callbacks: `onHoverStart`, `onHoverEnd`, `onTapStart`, `onTap`, `onTapCancel`, `onViewportEnter`, `onViewportLeave` and the drag and pan ones, each `(event, info)`, with `info.point` in the viewport's coordinates.
 
 ## The Features they need
 
-Each gesture is a Feature of its own (`hover`, `press`, `focus`, `inView`). On Solid 2's hooks, a ward loads each one its config uses the first time it needs it, with nothing to set up. `domAnimation` has all four, for an app that gives its Features at once (`makeWard`) or a Solid 1 app's Wardic instance.
+Each gesture is a Feature of its own (`hover`, `press`, `focus`, `inView`). On Solid 2's hooks, a ward loads each one its config uses the first time it needs it, with nothing to set up. `domAnimation` has all four, for an app that gives its Features at once (`makeWard`, whose wards load none they weren't given: see [A Feature left out](/guides/features#a-feature-left-out)) or a Solid 1 app's Wardic instance.
 
 ## In the storefront
 

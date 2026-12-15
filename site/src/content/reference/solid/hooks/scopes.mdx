@@ -141,7 +141,7 @@ Its options, a `WardicScopeOptions`:
 | Option | |
 | --- | --- |
 | `env` | The Environment Wardic runs in: the DOM's, `DomLive`, unless given. Read once, and built at once: a Layer that waits as it builds fails it. |
-| `features` | The Features every `w.*` element in it has: at once (`[domAnimation]`), or loaded with a function (`() => import("./features").then((m) => m.drag)`). Read once. A hook ward brings its own. |
+| `features` | The Features every `w.*` element in it has: at once (`[domAnimation]`), or loaded with a function (`() => import("./features").then((m) => m.drag)`). Read once. A hook ward has them too, and brings any other it uses itself; a `makeWard`'s has them and its own alone. |
 | `reducedMotion` | How animations honour the visitor's reduced-motion setting: `"user"` follows it (the default), `"always"` reduces motion, `"never"` doesn't. Read as each animation starts, so a getter given for it is followed. |
 | `appear` | On a server-rendered page, entrances play from the first paint, before the JavaScript has loaded (the default, `true`). `false` makes them wait for the JavaScript; `"explain"` plays them, and logs on the server why each one that can't play waits. |
 | `nonce` | The nonce your page's Content Security Policy gives inline styles: the `<style>` a server render writes for its entrances carries it. |

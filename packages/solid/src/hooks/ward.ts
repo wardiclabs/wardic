@@ -38,10 +38,11 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
 import * as Report from "@wardic/dom/Report"
+import * as DomWard from "@wardic/dom/unstable/DomWard"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
-import { useBuiltProjection, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
+import { useBuiltProjection, useElementFeatures, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
 import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
@@ -54,9 +55,10 @@ import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
 import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
-import { asking, type AutoFeature, colorsOnceLoaded, featureOfEvent, wantedBy } from "./auto.ts"
-import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
-import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
+import { type AutoFeature, featureOfEvent } from "./auto.ts"
+import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakeInside, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
+import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, siteWork, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlain, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
 import { addedTo, carrying, isOneOf, type PropKeys, propKeysOf, runePropsOf, settingOn, withCarrying } from "./props.ts"
@@ -177,8 +179,6 @@ export type HookWardOf = <P extends ReadonlyArray<object>>(...runes: PageRunesGi
 export type WardMaker = <P extends ReadonlyArray<object>>(...runes: PageRunesGiven<P>) => HookWard
 
 const NO_CONFIG: WardConfig = {}
-/** What a behaviour that reads `ward.drag` asks for (probe: behaviour-runes, Q5). */
-const DRAG_WANTED: ReadonlyArray<AutoFeature> = ["drag"]
 
 /**
  * Whether a ward drags, and so has grips (probe: behaviour-runes, Q14): a `drag` given as an accessor,
@@ -195,8 +195,6 @@ const NO_TURN = (): number => 0
 /** A hold with nothing to hold: a ward no hook shows, or one not leaving. */
 const NO_HOLD = (): (() => void) => constVoid
 const NAME = "createWard(...runes)"
-
-const isPlain = (value: unknown): value is Readonly<Record<string, unknown>> => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
 /**
  * `ward` with `mounted`, `shown` and `exiting`, and its reads (`reads.ts`). A client's ward shares
@@ -912,8 +910,10 @@ const followsOf = (leader: object, follower: Follower): void => {
 /** Whether any of a ward's configs gives it a `layoutId`: a twin, which a leaving ward that holds it hands to its other. */
 const hasLayoutId = (configs: ReadonlyArray<RuneConfig>): boolean => Arr.some(configs, (config) => "layoutId" in config)
 
-/** The element `ward` is on now, read once and not followed. */
+/** The element `ward` is on now, read once and not followed: core's ward's own, for one that runs on it. */
 const elementOf = (ward: Ward): HTMLElement | undefined => {
+  const onCore = coreElementOf(ward)
+  if (Predicate.isNotUndefined(onCore)) return untrack(onCore)
   const sensed = sensedOf(ward)
   if (Predicate.isUndefined(sensed)) return undefined
   return untrack(() => sensed.element())
@@ -1049,6 +1049,14 @@ const twinOf = (make: () => Ward): Ward => {
     dispose = end
     return make()
   })
+  return twinFor(ward, () => dispose())
+}
+
+/**
+ * `ward` kept among the twins, a leaving ward that holds it ending it by `end` while its element stays, and
+ * dropped as the owner it's made under ends, if not sooner. Kept in a browser alone: nothing leaves on a server.
+ */
+const twinFor = (ward: Ward, end: () => void): Ward => {
   // Handed home as a leaving ward starts to leave: not one a leaving row takes as well (Q20).
   TWIN_WARDS.add(ward)
   let ended = false
@@ -1058,7 +1066,7 @@ const twinOf = (make: () => Ward): Ward => {
       if (ended) return
       ended = true
       TWINS.delete(twin)
-      dispose()
+      end()
     },
   }
   if (!isServer) TWINS.add(twin)
@@ -1513,7 +1521,7 @@ const knownBeforeFunctionRunes = <K extends "follow" | "show">(runes: ReadonlyAr
  * Read untracked, as the ward's made.
  */
 const taggedOf = (internal: WardInternals, configs: ReadonlyArray<RuneConfig>): WardInternals => {
-  const tag = untrack(() => Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.isNotUndefined(config.tag)), (config) => config.tag)))
+  const tag = lastGiven(configs, "tag")
   if (Predicate.isUndefined(tag)) return internal
   return { ...internal, tag }
 }
@@ -1567,14 +1575,18 @@ export interface Begun {
   /** Told its config before it's made, as its keys read then: asked for only by one whose Features are found by it. */
   readonly config: (config: () => ReadByKey) => void
   readonly made: (ward: Ward) => Ward
-  /** Asks for more Features before its ward is made: a behaviour's drag, where its Features are found by its config. */
-  readonly want?: ((names: ReadonlyArray<AutoFeature>) => void) | undefined
   /**
    * What makes the binding's ward of a config, where it isn't a plain ward: a Reorder group's item
    * (`reorder.ts`). Left out, `wardWith`. Handed the names its runes' `props` set too (`props.ts`),
    * for one whose binding sets some of them itself and takes its own config's for those.
    */
   readonly make?: ((config: WardConfig, internal: WardInternals, propKeys: PropKeys) => Ward) | undefined
+  /**
+   * The loads a ward of it on core's ward brings a Feature its runes use by, where the page doesn't give it:
+   * {@link auto}'s. Left out, as a `makeWard`'s, it has the Features it's given alone.
+   */
+  // #1124's PR 4, Q16 (b).
+  readonly loads?: DomWard.Loads | undefined
 }
 
 /** The binding's ward of `config`: `begun`'s own maker's, else a plain ward. */
@@ -1662,7 +1674,11 @@ type ListeningMember = "when" | "next" | "each" | "on"
 const takesReady = (member: ListeningMember): member is "when" | "next" => Bool.or(member === "when", member === "next")
 
 /** The members every ward shares as they were, before the hooks' own took their place: what a ward the hooks didn't make still reads, and what theirs listen through. */
-const SHARED_BEFORE = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each"), on: sharedMember("on") }
+type SharedBefore = Readonly<Record<ListeningMember, ReturnType<typeof sharedMember>>>
+
+// Module state (#460, Q7): the members every ward shares as they were, read as the hooks' take their place
+// ({@link wardWithWards}), once. Not as this module loads (#1124's PR 4, Q50): an app with no `wardWith` ward reads none.
+let sharedBefore: SharedBefore | undefined
 
 /**
  * One of a hooks ward's `when`, `next`, `each` and `on`, for `kept`'s ward: `shared` with a gesture's
@@ -1785,7 +1801,8 @@ const earlyListening = (member: ListeningMember, holder: object, own: Listening)
 const sharedListening = (member: ListeningMember): PropertyDescriptor => ({
   configurable: true,
   get(this: object): Listening {
-    const shared = SHARED_BEFORE[member].call(this)
+    // Read before the hooks' own took their place (`wardWithWards`), which put this getter there.
+    const shared = UndefinedOr.getOrThrow(sharedBefore)[member].call(this)
     // #1098: a function rune's ward listens as the ward it's part of, which under a presence hears its exits.
     const on = onOf(this as Ward)
     const kept = keptFor(on)
@@ -1831,8 +1848,9 @@ const finishing = (holder: object | undefined, made: HookWard): HookWard => {
 }
 
 /**
- * What the hooks give every client ward to share (`shareMembers`, `ward.tsx`), once, as they load:
- * whether it's mounted, shown and leaving, its six reads, and their own `when`, `next` and `each`.
+ * What the hooks give every client ward to share (`shareMembers`, `ward.tsx`), once, as a maker of
+ * `wardWith`'s wards is made ({@link wardWithWards}): whether it's mounted, shown and leaving, its six
+ * reads, and their own `when`, `next` and `each`.
  * Each reads what the hooks keep of the ward it's read on (`kept.ts`), so a ward carries nothing
  * for them. A ward the hooks didn't make reads as one with no `show`: on the page, shown, not leaving.
  */
@@ -1936,14 +1954,12 @@ const holdOn =
       state.released()
     }
   }
-// Module state (#460, Q7): the one prototype every client ward shares has the hooks' members added
-// to it, once, as this module loads. Nothing a ward made before it reads differently: the members
-// here are the hooks' own, and the three that take a base member's place answer as it did for a
-// ward the hooks keep nothing of.
-shareMembers(SHARED)
 
-/** A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. */
-export const fixed = (kind: WardInternals): (() => Begun) => {
+/**
+ * A ward's Features from `kind`, the same for every ward: a `makeWard` given its Features. With `loads`, a
+ * ward on core's ward brings by them a Feature it uses that the page doesn't give: {@link auto}'s.
+ */
+export const fixed = (kind: WardInternals, loads?: DomWard.Loads): (() => Begun) => {
   const instance = kind.instance
   // A server's ward hears nothing, and one with no Features of its own (a Reorder's row) is left as it is.
   const made = (ward: Ward): Ward => {
@@ -1952,28 +1968,8 @@ export const fixed = (kind: WardInternals): (() => Begun) => {
     return withOwnEvents(ward, constVoid, instance)
   }
   // Once for every ward made with them: whether an element enters afresh is asked of the ward itself.
-  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh, leaving: saidLeaving }, config: constVoid, made }
+  const begun: Begun = { kind: { ...kind, ...HOOK_TOLD, entersFresh: saidFresh, leaving: saidLeaving }, config: constVoid, made, loads }
   return () => begun
-}
-
-/** A ward's Features read from its own config (`auto.ts`): each loaded the first time one is asked for. */
-export const auto = (): Begun => {
-  const features = asking()
-  return {
-    kind: { ...SLIM, ...HOOK_TOLD, instance: features.instance, entersFresh: saidFresh, leaving: saidLeaving, targeted: features.targeted },
-    config: (config) => {
-      // A key still loading as the ward is made is left out, and followed until it lands (`auto.ts`).
-      const pending: Array<string> = []
-      features.want(wantedBy(config(), pending))
-      if (pending.length > 0) colorsOnceLoaded(config, pending, features.ask)
-    },
-    want: (names) => void features.want(names),
-    // A server's ward hears nothing: its `when` is left as it is.
-    made: (ward) => {
-      if (isServer) return ward
-      return withOwnEvents(ward, features.ask, features.instance)
-    },
-  }
 }
 
 /**
@@ -2004,6 +2000,14 @@ const saidLeaving = (ward: object): boolean => {
 }
 
 /**
+ * The Features of a hooks ward that brings its own (`createWard`'s, `createWards`'): none given, since core's ward
+ * asks for each as its config does (`DomWard`), by dom's loads.
+ */
+// #1124's PR 4, step 6: every hooks ward is core's ward's, which brings its own; `auto.ts`'s asking went with them.
+// Q16 (b): the loads are `auto`'s alone, so an app that makes its wards with a `makeWard` ships none of them.
+export const auto: () => Begun = /*#__PURE__*/ fixed(SLIM, DomWard.LOADS)
+
+/**
  * What a presence takes a ward by (`createPresence(ward, value)`): how it gives the ward its word on
  * whether its value is on the page, and the ward's state as a `show` ward's. The ward is the one
  * `createWard` made, driven where it is: a sensor or a listener made on it hears every value's element.
@@ -2020,9 +2024,6 @@ export interface Taken {
   /** Says that the next element it's given enters from its `initial`: its value came after the page opened. */
   readonly fresh: () => void
 }
-
-/** Where a ward `createWard` made keeps how a presence takes it. */
-const TAKE = Symbol("wardic.hooks.take")
 
 const TAKEN_TWICE = "createPresence(ward, value): this ward already has a presence. Make a ward for each."
 
@@ -2046,12 +2047,64 @@ export interface Takeable {
  * Takes `ward` for a presence, once: `undefined` for a ward that isn't one `createWard` handed out (a
  * row's, another library's), or that has a `show` of its own and comes and goes by that.
  */
+// #1124's PR 4, step 6: every ward `createWard` hands out is core's ward's.
 export const takenOf = (ward: object): Taken | undefined => {
-  const take = keptElse(ward, (kept) => kept.take, () => (ward as { readonly [TAKE]?: Takeable })[TAKE])
-  if (Predicate.isUndefined(take)) return undefined
-  if (take.taken) throw misuse("WARDIC_PRESENCE_WARD_TAKEN", TAKEN_TWICE)
-  take.taken = true
-  return takenBy(take)
+  if (!isCoreHookWard(ward)) return undefined
+  return coreTakenOf(ward)
+}
+
+/**
+ * Takes `ward`, a hooks ward core's ward runs, for `createPresence`, once: its `show` the presence's word from its
+ * `drive`, and its reads the presence's. It's gone once its leave has landed, its followers' and what it took
+ * inside it with it, and it waits for that only while it's on an element. None for one with a `show` of its own.
+ */
+// #1124's PR 4, step 2: core's ward lays its exit over where it was shown, and lands after its followers (Q27).
+const coreTakenOf = (ward: object): Taken | undefined => {
+  if (!coreTakeable(ward)) {
+    if (Predicate.isNotUndefined(coreTakenBy(ward))) throw misuse("WARDIC_PRESENCE_WARD_TAKEN", TAKEN_TWICE)
+    return undefined
+  }
+  const state = showState()
+  state.awaited = false
+  state.sweeps = true
+  // On an element, it stays to leave by an exit of its own, or for what's inside it or following it that
+  // leaves by theirs, asked of the page as it's hidden. With neither, it's gone at once.
+  state.leaves = () => {
+    if (!coreAttached(ward)) return false
+    if (coreExits(ward)) return true
+    return untrack(() => coreWaits(ward))
+  }
+  return {
+    drive: (shown) => void coreTake(ward, shown, state, true),
+    state,
+    fresh: () => coreFresh(ward),
+  }
+}
+
+/** Whether `ward`, a hooks ward core's ward runs, waits as it leaves with no exit of its own: for its followers with one, or what's inside it. */
+const coreWaits = (ward: object): boolean => {
+  if (followerWithExit(ward)) return true
+  return UndefinedOr.match(coreElementOf(ward), {
+    onUndefined: constFalse,
+    onDefined: (element) => UndefinedOr.match(element(), { onUndefined: constFalse, onDefined: (el) => leavesInside(el, ward as Ward) }),
+  })
+}
+
+/**
+ * `found`, a hooks ward core's ward runs inside a leaving row or presence value (Q20), taken by it as it first
+ * leaves: its `show` is whether that one is `shown`, so it leaves and comes back with it, its element going with
+ * that one's: drawn where its own exit left it, never off show. Its leaving state,
+ * which holds what took it where it has somewhere to leave by; none where it isn't the row's to take.
+ */
+const coreTakenInside = (found: object, shown: Accessor<boolean>): ShowState | undefined => {
+  if (!coreTakeable(found)) return undefined
+  const state = showState()
+  state.awaited = false
+  state.shown = shown
+  state.sweeps = true
+  state.leaves = Bool.match(coreLeaves(found), { onTrue: () => ALWAYS, onFalse: () => NEVER })
+  coreTakeInside(found, shown, state)
+  return state
 }
 
 /** How `take`'s ward is taken: at once, with nowhere to leave to, else by its runes. Its refs go by its presence's word from then. */
@@ -2126,9 +2179,9 @@ const followersLeaving = (leader: Ward, shown: Accessor<boolean>, took: WeakMap<
       into.push(before)
       return
     }
-    const kept = keptFor(follower.ward)
-    if (Predicate.isUndefined(kept)) return
-    const taken = takenLate(follower.ward, kept, shown)
+    const engine = engineOf(follower.ward)
+    if (Predicate.isUndefined(engine)) return
+    const taken = engine.follows(follower.ward, shown)
     if (Predicate.isUndefined(taken)) return
     took.set(follower.ward, taken)
     into.push(taken)
@@ -2139,24 +2192,129 @@ const followersLeaving = (leader: Ward, shown: Accessor<boolean>, took: WeakMap<
  * What `self`, a leaving row or presence value, takes inside `el` (Q20), depth first, each one's
  * leaving state added to `into`. A ward with a leave of its own (a row, a `show` ward, a presence's)
  * keeps what's inside it, and so does a twin, its handback's; one it takes sweeps its own inside as it
- * leaves; past any other element it looks further in.
+ * leaves; past any other element it looks further in. Each ward is its engine's to take ({@link Engine.sweep}).
  */
 const sweepInside = (el: Element, self: Ward, shown: Accessor<boolean>, into: Array<ShowState>): void =>
   Iter.forEach(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
-      const kept = keptFor(found)
-      if (Predicate.isNotUndefined(kept)) {
-        if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return
-        const taken = takenInside(found, kept, shown)
-        if (Predicate.isNotUndefined(taken)) {
-          into.push(taken)
-          return
-        }
+      const engine = engineOf(found)
+      if (Predicate.isNotUndefined(engine)) {
+        if (engine.sweep(found, shown, into)) return
       }
     }
     sweepInside(child, self, shown, into)
   })
+
+/**
+ * What the hooks do with the wards one engine runs, core's ward or `wardWith` (#1124's Q10 (b)), where a ward of either
+ * leaves with a row, presence value or leader of either's: inside a leaving row or value, or following a leader that
+ * leaves. Each engine answers for its own wards.
+ */
+// #1124's PR 4, Q50: both halves were in every app that made a hooks ward, inline: `wardWith`'s, with the members its wards
+// share, 4.8 to 5.1 KB gzip of an app of `createWard`s alone, and core's 0.1 of one of `w.<tag>` elements alone. Each is
+// given now by the makers of its wards, as each is made ({@link coreWards}, {@link wardWithWards}), so an app that makes
+// wards of one alone ships nothing of the other's.
+interface Engine {
+  /**
+   * `found`, inside a leaving row or presence value, taken by it where it's to be taken, its leaving state added to
+   * `into`: whether the walk stops at it, what's inside it its own.
+   */
+  readonly sweep: (found: Ward, shown: Accessor<boolean>, into: Array<ShowState>) => boolean
+  /**
+   * Whether a leaving row or presence value would take `found` and wait for it ({@link leavesInside}): none where the walk
+   * looks inside it.
+   */
+  readonly leaves: (found: Ward) => boolean | undefined
+  /** `follower`, with an exit of its own, taken by its leader as it leaves (Q12): its leaving state, none where it can't be taken. */
+  readonly follows: (follower: Ward, shown: Accessor<boolean>) => ShowState | undefined
+}
+
+/** What the hooks do with a ward core's ward runs (#1124's PR 4): every ward `createWard` hands out, and every list's row. */
+const CORE_ENGINE: Engine = {
+  // Taken where a presence may take it; else it has a leave of its own, a `show` or a presence's, and keeps what's
+  // inside it. One that follows leaves with its leader, and is looked past, as `wardWith`'s is.
+  sweep: (found, shown, into) => {
+    if (FOLLOWING.has(found)) return false
+    if (TWIN_WARDS.has(found)) return true
+    const taken = coreTakenInside(found, shown)
+    if (Predicate.isNotUndefined(taken)) into.push(taken)
+    return true
+  },
+  // Taken where a presence may take it, it holds the leave where it has somewhere to leave by.
+  leaves: (found) => {
+    if (FOLLOWING.has(found)) return undefined
+    if (TWIN_WARDS.has(found)) return false
+    return coreLeaves(found)
+  },
+  // Taken as one inside a leaving row is (step 6).
+  follows: (follower, shown) => coreTakenInside(follower, shown),
+}
+
+/** What the hooks do with a ward `wardWith` runs (#1124's Q10 (b)): a `w.<tag>` element's, a Reorder item's. */
+const WARD_WITH_ENGINE: Engine = {
+  // One with a leave of its own, or a twin, keeps what's inside it; one a presence may take is taken late.
+  sweep: (found, shown, into) => {
+    const kept = keptFor(found)
+    if (Predicate.isUndefined(kept)) return false
+    if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return true
+    const taken = takenInside(found, kept, shown)
+    if (Predicate.isUndefined(taken)) return false
+    into.push(taken)
+    return true
+  },
+  leaves: (found) => {
+    const kept = keptFor(found)
+    if (Predicate.isUndefined(kept)) return undefined
+    if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
+    if (takesInside(found, kept)) return true
+    return undefined
+  },
+  follows: (follower, shown) => {
+    const kept = keptFor(follower)
+    if (Predicate.isUndefined(kept)) return undefined
+    return takenLate(follower, kept, shown)
+  },
+}
+
+// Module state (#460, Q7): core's half, given once a maker of its wards is made: the page's, for every provider.
+let coreEngine: Engine | undefined
+// Module state (#460, Q7): `wardWith`'s half, the same.
+let wardWithEngine: Engine | undefined
+// Module state (#460, Q7): what a list reads of its rows core's ward runs, given once a maker of rows is.
+let coreRows: ((ward: object) => ShowState) | undefined
+// Module state (#460, Q7): what a list would read of a row `wardWith` runs, given with `wardWith`'s half.
+let wardWithRows: ((ward: object) => ShowState | undefined) | undefined
+
+/** Gives the hooks what they do with wards core's ward runs ({@link CORE_ENGINE}): as a maker of them is made ({@link wardOf}). */
+const coreWards = (): void => {
+  coreEngine = CORE_ENGINE
+}
+
+/**
+ * Gives the hooks what they do with wards `wardWith` runs ({@link WARD_WITH_ENGINE}), once: as a maker of them is made
+ * ({@link wardOf}), before it makes any. With it, the members those wards share ({@link SHARED}), and their `show` state as a list
+ * would read a row's: a client's kept of it, a server's in `SHOWN`.
+ */
+const wardWithWards = (): void => {
+  if (Predicate.isNotUndefined(wardWithEngine)) return
+  wardWithEngine = WARD_WITH_ENGINE
+  wardWithRows = (ward) => keptElse(ward, (kept) => kept.show, () => SHOWN.get(ward))
+  sharedBefore = { when: sharedMember("when"), next: sharedMember("next"), each: sharedMember("each"), on: sharedMember("on") }
+  // The one prototype every client ward shares has the hooks' members added to it, once. Nothing a ward made before it
+  // reads differently: the members here are the hooks' own, and the three that take a base member's place answer as it
+  // did for a ward the hooks keep nothing of.
+  shareMembers(SHARED)
+}
+
+/**
+ * The engine that runs `ward`, as it's given: core's for one core's ward runs, else `wardWith`'s, which answers none for a
+ * ward the hooks keep nothing of. None where it isn't given: no maker of that engine's wards is made.
+ */
+const engineOf = (ward: object): Engine | undefined => {
+  if (isCoreHookWard(ward)) return coreEngine
+  return wardWithEngine
+}
 
 /**
  * What a ward made under a presence hears of its child's leave ({@link watchedUnder}), kept past its
@@ -2249,10 +2407,10 @@ const leavesInside = (el: Element, self: Ward): boolean =>
   Iter.some(el.children, (child) => {
     const found = wardOn(child)
     if (Predicate.isNotUndefined(found) && found !== self) {
-      const kept = keptFor(found)
-      if (Predicate.isNotUndefined(kept)) {
-        if (ownsItsLeave(kept) || TWIN_WARDS.has(found)) return false
-        if (takesInside(found, kept)) return true
+      const engine = engineOf(found)
+      if (Predicate.isNotUndefined(engine)) {
+        const said = engine.leaves(found)
+        if (Predicate.isNotUndefined(said)) return said
       }
     }
     return leavesInside(child, self)
@@ -2293,7 +2451,7 @@ export const leavesNow = (ward: object): boolean => {
  */
 const takeable = (made: HookWard, ward: Ward, state: ShowState, runes: (() => Joined) | undefined, refs: MountedRefs | undefined): HookWard => {
   const take: Takeable = { ward, state, runes, refs, taken: false }
-  if (!keepsState(made)) return Object.defineProperty(made, TAKE, { value: take })
+  if (!keepsState(made)) return made
   const kept = keptOf(made)
   kept.take = take
   // Where a leaving row takes it later (Q20), its wiring made under the owner it was made under.
@@ -2318,10 +2476,10 @@ const takenAtOnce = (state: ShowState) => (): Taken => {
 }
 
 /** What `ward` hands the wards that follow it, where it leads any: whether they've all landed is read of it. */
-const providedBy = (ward: Ward): NonNullable<ReturnType<typeof shareOf>>["provided"] => {
+const providedBy = (ward: Ward): ReturnType<NonNullable<ReturnType<typeof shareOf>>["provided"]> => {
   const share = shareOf(ward)
   if (Predicate.isUndefined(share)) return undefined
-  return share.provided
+  return share.provided()
 }
 
 /**
@@ -2421,8 +2579,44 @@ const takenLater =
 // server's), held weakly by the ward, for the list that made it to read. A client's is kept of the ward (`kept.ts`).
 const SHOWN = new WeakMap<object, ShowState>()
 
-/** `ward`'s `show` state, where it has one: what the list that made it reads. */
-const showOf = (ward: object): ShowState | undefined => keptElse(ward, (kept) => kept.show, () => SHOWN.get(ward))
+/**
+ * `ward`'s `show` state, where it has one: what the list that made it reads, as its engine keeps it, given with a maker
+ * of rows ({@link rawWardOf}) or of `wardWith`'s wards ({@link wardWithWards}). A ward core's ward runs is given one as
+ * a list first asks.
+ */
+const showOf = (ward: object): ShowState | undefined => {
+  const rows = coreRows
+  if (Predicate.isNotUndefined(rows)) {
+    if (isCoreHookWard(ward)) return rows(ward)
+  }
+  const other = wardWithRows
+  if (Predicate.isUndefined(other)) return undefined
+  return other(ward)
+}
+
+/**
+ * The `show` state of `ward`, a list's row core's ward runs, made as its list first asks and kept: its leave told
+ * to it as to a presence that took it, its `gone` the list's word that it has gone ({@link ShowState.left}). It
+ * stays to leave, on an element, by an exit of its own or for what it waits for.
+ */
+// #1124's PR 4, Q4's step 4: `createWards`' rows on core's ward.
+const coreRowOf = (ward: object): ShowState => {
+  const known = SHOWN.get(ward)
+  if (Predicate.isNotUndefined(known)) return known
+  const state = showState()
+  state.awaited = false
+  state.sweeps = true
+  state.leaves = () => {
+    if (!coreAttached(ward)) return false
+    if (coreExits(ward)) return true
+    return untrack(() => coreWaits(ward))
+  }
+  state.letGo = () => coreLetGo(ward)
+  state.gone = () => state.left()
+  SHOWN.set(ward, state)
+  coreRow(ward, state)
+  return state
+}
 
 /** Keeps `state` as `ward`'s `show` state. */
 const showIs = (ward: object, state: ShowState): void => {
@@ -2617,8 +2811,413 @@ const groupedIn = (internal: WardInternals, group: WardInternals["layoutGroup"])
   return { ...internal, layoutGroup: group }
 }
 
-/** `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take. */
-const wardOf = (begin: () => Begun, open: boolean): WardMaker => ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open)))
+/** Told each element a ward core's ward runs is handed: what a leaving row finds inside its own, as {@link HOOK_TOLD}'s. */
+const handedOnCore = (element: HTMLElement, ward: object): void => {
+  WARD_ON.set(element, ward as Ward)
+  if (DEV) HANDED.add(ward)
+}
+
+/** Told, in development, that an element's props read the `style` of a ward core's ward runs. */
+const styledOnCore = (ward: object): void => void STYLE_READ.add(ward)
+
+/**
+ * In development, a ward core's ward runs that starts to leave by an `exit` of its own written in another form
+ * than its `animate`, a values map under a name or the other way round: `WARDIC_EXIT_FORM_MIXED`, once a leave,
+ * as a `show` ward's. None in a production build.
+ */
+const mixedExitCheck = (exit: unknown, animate: unknown): void => {
+  if (!DEV) return
+  if (Predicate.isUndefined(exit) || exit === false) return
+  if (Predicate.isUndefined(animate)) return
+  if (Option.isSome(VariantTarget.exitOver(exit as VariantTarget.Leave, animate as VariantTarget.Shown))) return
+  report("WARDIC_EXIT_FORM_MIXED", EXIT_FORM_MIXED)
+}
+
+/**
+ * The `layoutId` twins inside `el`, the element a ward core's ward runs leaves from, handed to their other twins
+ * as it starts to leave, as a `show` ward's are (`poppedOf`'s `handBack`): each twin's ward ended, its element
+ * kept, and the projection bringing them home as leaving Followers of their Leads. `hold` keeps its leave on
+ * until every handover has ended, and while a twin that comes later takes what it still holds. Nothing where
+ * the page has built no layout, and nothing handed for a leave it's shown again from before it's asked.
+ */
+// #1124's PR 4: `poppedOf`'s, for core's wards, whose leave `Ward.hold` holds; it goes with `poppedOf`.
+const handedBack = (system: ReturnType<ReturnType<typeof useBuiltProjection>>, el: HTMLElement, shown: Accessor<boolean>, hold: () => () => void): Leaving => {
+  if (Predicate.isUndefined(system)) return HANDED_NOTHING
+  let live = true
+  let drop: (() => void) | undefined
+  let kept: (() => void) | undefined
+  // A twin ended ends those inside it with its root, each leaving the set: they're passed by, ended already.
+  const inside = within(el)
+  Iter.forEach(TWINS, (twin) => {
+    if (inside(twin)) twin.end()
+  })
+  // Held until it's asked: a twin that may come later in this update is asked about at the task's end (#482).
+  const asking = hold()
+  // Its leave still under way: not let go of, and not shown again.
+  const stillLeaving = (): boolean => {
+    if (!live) return false
+    return !untrack(shown)
+  }
+  const handOver = (): void => {
+    let done = false
+    let release: (() => void) | undefined
+    const handed = system.handBackWithin(
+      el,
+      () => {
+        done = true
+        UndefinedOr.map(release, (free) => free())
+      },
+      true,
+    )
+    if (Bool.and(Option.isSome(handed), !done)) {
+      release = hold()
+      drop = Option.getOrUndefined(handed)
+    }
+    // What it still holds with no other to take it stays a later twin's to take while it's on the page
+    // (ADR-0010 *Amendment (#402)*), and one that does holds it for that handover.
+    kept = system.keepLeaving(el, () => {
+      if (!live) return constVoid
+      return hold()
+    })
+  }
+  const ask = (): void => {
+    if (stillLeaving()) handOver()
+    asking()
+  }
+  Bool.match(system.awaitsTwin(el), { onTrue: () => queueMicrotask(ask), onFalse: ask })
+  return {
+    forget: () => {
+      live = false
+      const end = kept
+      kept = undefined
+      if (Predicate.isNotUndefined(end)) end()
+    },
+    drop: () => {
+      const end = drop
+      drop = undefined
+      if (Predicate.isNotUndefined(end)) end()
+    },
+    // A twin that comes later isn't its to wait for: its holds are let go of by its ward.
+    letGo: () => {
+      live = false
+      const end = kept
+      kept = undefined
+      if (Predicate.isNotUndefined(end)) end()
+    },
+  }
+}
+
+/**
+ * What leaves with a ward core's ward runs as it starts to leave, from `el`: its followers with an exit of their
+ * own ({@link followersLeaveWith}) and the twins inside it ({@link handedBack}), the page's layout read from
+ * `projection`.
+ */
+const leavingOnCore =
+  (projection: ReturnType<typeof useBuiltProjection>) =>
+  (leader: object, shown: Accessor<boolean>, hold: () => () => void, el: HTMLElement | undefined, by: TakenState | undefined): Leaving => {
+    followersLeaveWith(leader, shown, hold)
+    if (Predicate.isUndefined(el)) return HANDED_NOTHING
+    // With twins of its own ended, there's no turning round: a presence has its value come back afresh.
+    if (Predicate.isNotUndefined(by)) {
+      if (Iter.some(TWINS, within(el))) by.committed = true
+    }
+    // The projection reads each twin's options as it hands it over, once, as at a mount: untracked, so said.
+    const handed = untrack(() => handedBack(projection(), el, shown, hold))
+    if (Predicate.isUndefined(by)) return handed
+    return presenceLeaving(projection, leader, el, shown, hold, by, handed)
+  }
+
+// Module state (#460, Q7): what each ward core's ward runs that a presence took swept inside the element it
+// last left from, held weakly by the ward: a leave turned round and begun again holds by what it took already. Not a
+// field of the ward's own record (the review of #1124's PR 4, Q72): every ward would keep one, where only a ward that
+// has swept as it left has an entry here, gone with it.
+const SWEPT = new WeakMap<object, { readonly el: HTMLElement; readonly took: Array<ShowState> }>()
+
+/** What `leader` took inside `el`: kept from a leave there before, else none yet. */
+const sweptFrom = (leader: object, el: HTMLElement): Array<ShowState> => {
+  const known = SWEPT.get(leader)
+  if (Predicate.isNotUndefined(known)) {
+    if (known.el === el) return known.took
+  }
+  const took: Array<ShowState> = []
+  SWEPT.set(leader, { el, took })
+  return took
+}
+
+/**
+ * What else leaves with a ward core's ward runs that a presence took (`createPresence`, a leaving row or value),
+ * from `el` (`poppedOf`'s, for core's wards): it's inert while it leaves where its presence says so, the layout
+ * projection told as it goes and comes back where its presence lets it, and the wards inside its element taken
+ * to leave by their own exits (Q20), each holding it until it has landed. Taken a microtask on, out of the effect
+ * phase its leave starts in, where Solid makes nothing; held until then.
+ */
+// #1124's PR 4, step 2: `poppedOf`'s inert (#1109), `told` (the gap grill's Q14) and `leaveWithIt`; it goes with them.
+const presenceLeaving = (
+  projection: ReturnType<typeof useBuiltProjection>,
+  leader: object,
+  el: HTMLElement,
+  shown: Accessor<boolean>,
+  hold: () => () => void,
+  by: TakenState,
+  handed: Leaving,
+): Leaving => {
+  let live = true
+  let ended = false
+  const told = (): void => {
+    if (!by.affectsLayout) return
+    UndefinedOr.map(projection(), notified)
+  }
+  const inertWas = el.hasAttribute("inert")
+  if (by.inert) el.toggleAttribute("inert", true)
+  told()
+  if (by.sweeps) {
+    const holding = hold()
+    queueMicrotask(() => {
+      if (!untrack(shown)) {
+        const took = sweptFrom(leader, el)
+        sweepInside(el, leader as Ward, shown, took)
+        Arr.forEach(took, (inner) => {
+          if (!untrack(inner.leaves)) return
+          inner.gone = hold()
+        })
+      }
+      holding()
+    })
+  }
+  return {
+    // Shown again, gone, or ended: an element it made inert is as it was, and the projection is told, but as its ward ends.
+    forget: () => {
+      handed.forget()
+      if (!live) return
+      live = false
+      by.committed = false
+      if (by.inert) el.toggleAttribute("inert", inertWas)
+      if (!ended) told()
+    },
+    drop: () => {
+      ended = true
+      handed.drop()
+    },
+    letGo: () => handed.letGo(),
+  }
+}
+
+// Module state (#460, Q7): the followers each leader core's ward runs has taken, each once, held weakly by the leader.
+// Not a field of the leader's own record (the review of #1124's PR 4, Q72): every ward would keep one, where only a
+// leader whose followers have left with it has an entry here, gone with it.
+const TOOK = new WeakMap<object, WeakMap<Ward, ShowState>>()
+
+/**
+ * `leader`'s followers with an `exit` of their own, taken as it starts to leave (Q12), as a `show` ward's are:
+ * its leave held from now, and each one it takes holding it until its own exit has landed. Taken a microtask
+ * on, out of the effect phase its leave starts in, where Solid makes nothing.
+ */
+// #1124's PR 4: a leader core's ward runs, its followers `wardWith`'s or core's (step 6).
+const followersLeaveWith = (leader: object, shown: Accessor<boolean>, hold: () => () => void): void => {
+  const all = FOLLOWERS.get(leader)
+  if (Predicate.isUndefined(all)) return
+  if (!Iter.some(all, (follower) => follower.exits)) return
+  const holding = hold()
+  queueMicrotask(() => {
+    if (!untrack(shown)) {
+      let took = TOOK.get(leader)
+      if (Predicate.isUndefined(took)) {
+        took = new WeakMap()
+        TOOK.set(leader, took)
+      }
+      const into: Array<ShowState> = []
+      followersLeaving(leader as Ward, shown, took, into)
+      Arr.forEach(into, (inner) => {
+        if (!untrack(inner.leaves)) return
+        inner.gone = hold()
+      })
+    }
+    holding()
+  })
+}
+
+/** Whether a rune gives the ward its own `show`. */
+const givesShow = (rune: AnyRune): boolean => Predicate.isNotUndefined((rune as RuneConfig).show)
+
+/** The last of `configs` to give `key`, read untracked, as the ward's made: none where none gives it. */
+const lastGiven = <K extends "tag" | "subject" | "pop">(configs: ReadonlyArray<RuneConfig>, key: K): RuneConfig[K] | undefined =>
+  untrack(() => Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.isNotUndefined(config[key])), (config) => config[key])))
+
+/** The tag its Subject's attribute keys render by: a given SVG element's own, else the one its runes name. */
+const tagOn = (onto: WardElement | undefined, configs: ReadonlyArray<RuneConfig>): string | undefined => {
+  if (Predicate.isNotUndefined(onto)) {
+    if (onto instanceof SVGElement) return onto.localName
+  }
+  return lastGiven(configs, "tag")
+}
+
+/** The `drag` the last of `configs` to give one gives, read where it's read: a getter's followed. */
+const lastDragOf =
+  (configs: ReadonlyArray<RuneConfig>) =>
+  (): unknown =>
+    Option.getOrUndefined(Option.map(Arr.findLast(configs, (config) => Predicate.hasProperty(config, "drag")), (config) => (config as { readonly drag?: unknown }).drag))
+
+/**
+ * What a ward core's ward runs that drags is given of its grips (Q14, Q15), from `site`: its samples, its
+ * layout node and its input heard, a press starting its drag from a grip alone while one's in use, its
+ * `touch-action` none then, and its axis read at each gesture's start where a rune gives it as an accessor.
+ */
+const coreDragOf = (site: ReturnType<typeof makeSite>, axisAt: Accessor<unknown> | undefined, runtime: ReturnType<typeof useWardicRuntime>): CoreDrag => {
+  const internal = siteInternalsOf(site)
+  return {
+    given: {
+      onDragSample: internal.onDragSample,
+      onLayoutHandle: internal.onLayoutHandle,
+      onInput: UndefinedOr.map(internal.onInput, (heard): CoreDrag["given"]["onInput"] => (element, input, watch, fork) => heard(element, input, watch, fork, runtime)),
+      dragListen: internal.dragListen,
+      dragAxis: UndefinedOr.map(axisAt, dragAxisAt),
+    },
+    base: internal.baseStyle,
+  }
+}
+
+/**
+ * A ward core's ward runs (Q4's steps 1 and 3), made of `runes`: each function rune an empty slot in its place,
+ * called with the ward as soon as it's made and filling its slot (`finish`), with `ward.drag` its own. Then,
+ * of its runes filled: given its Subject, the one element that is, found as it's made and routed by its own tag
+ * (Q23); its runes' `props` carried on it, its spread and its `with` (`props.ts`), and set on a given Subject by
+ * the hooks themselves; in the layout group a rune gives it, where one does (`group`); and, where it drags, with
+ * grips (Q14), its site kept for `createGrip(ward)`.
+ */
+const onCore = (begin: () => Begun, runes: ReadonlyArray<AnyRune>, group: CoreWardOptions["group"]): HookWard => {
+  const runtime = useWardicRuntime()
+  // Each function rune's slot, in its place: filled with its config once the ward is made.
+  const parts = Arr.map(runes, (rune): object => Bool.match(isFunctionRune(rune), { onTrue: () => ({}), onFalse: () => rune }))
+  // Its runes as configs, a function rune's once it has run; where it's given one, its Subject; and its grips' site.
+  let configs = runes as ReadonlyArray<RuneConfig>
+  let onto: WardElement | undefined
+  let site: ReturnType<typeof makeSite> | undefined
+  const finish: CoreWardOptions["finish"] = (ward, fill) => {
+    // What its function runes heard of its drag, a behaviour's (probe: behaviour-runes): its keys make it a tab
+    // stop, by a rune after its own that reads theirs, so an app's own `tabindex` wins and its ids come first.
+    const behaviour = functionRunesOn(ward, runes, parts, fill, (filled) => {
+      configs = filled
+    })
+    if (Predicate.isNotUndefined(behaviour)) {
+      // A site a function rune read: its work given as that rune was made (`drag.ts`'s `siteWorks`, Q50).
+      const work = UndefinedOr.getOrThrow(siteWork())
+      const keys = work.keysRune(behaviour, configs)
+      if (Predicate.isNotUndefined(keys)) configs = [...configs, keys]
+      // At its first settle (Q19), so a listener its runes add later is counted too. In a browser alone: a
+      // server's settled effect takes a hydration id the client's doesn't (KH9).
+      if (DEV && !isServer) {
+        const given = configs
+        onSettledClientOnly(() => work.undragged(behaviour, Arr.some(given, (config) => "drag" in config)))
+      }
+    }
+    // Given its Subject, in a browser alone: a server's markup is whoever rendered it.
+    if (!isServer) onto = UndefinedOr.map(lastGiven(configs, "subject"), subjectElementOf)
+    // Its `drag` given as an accessor, read at each gesture's start (Q6), and its grips' site where it drags.
+    const axisAt = dragAccessorOf(configs)
+    const dragRead = UndefinedOr.match(axisAt, { onUndefined: () => lastDragOf(configs), onDefined: identity })
+    site = behaviour
+    if (drags(axisAt, dragRead)) {
+      if (Predicate.isUndefined(site)) site = makeSite()
+      withGrips(site, dragAxisOf(dragRead))
+    }
+    return {
+      tag: tagOn(onto, configs),
+      drag: UndefinedOr.map(site, (made) => coreDragOf(made, axisAt, runtime)),
+      takeable: Bool.not(Arr.some(configs, givesShow)),
+    }
+  }
+  const projection = useBuiltProjection()
+  const options: CoreWardOptions = {
+    features: ownFeaturesOf(begin),
+    loads: begin().loads,
+    handed: handedOnCore,
+    styled: styledOnCore,
+    leaving: leavingOnCore(projection),
+    moved: () => void UndefinedOr.map(projection(), notified),
+    exitChecked: mixedExitCheck,
+    group,
+    // With no `show` of its own as its runes are written, a presence may take it.
+    takeable: Bool.not(Arr.some(runes, givesShow)),
+    finish,
+  }
+  // A `layoutId` twin's under a root of its own, so a leaving ward that holds it can end it, its element kept.
+  // On a server, its look alone (step 5).
+  const written = configs
+  const ward = wardFor(written, () => {
+    if (isServer) return coreServerWardOf(parts, options) as Ward
+    return coreWardOf(parts, options) as Ward
+  })
+  // One whose `layoutId` a function rune gives is a twin once its runes have filled: its own owner is what a
+  // leaving ward that holds it ends, its element kept, as a written one's root is.
+  if (!hasLayoutId(written)) {
+    if (hasLayoutId(configs)) twinFor(ward, () => coreEnd(ward))
+  }
+  // Its site kept by the ward it hands back, for `createGrip(ward)` (probe: behaviour-runes).
+  if (Predicate.isNotUndefined(site)) siteKeptFor(ward, site)
+  // The edges it pops by, where it pops: what a list measures its row by as the row starts to leave.
+  UndefinedOr.map(popAnchorsOf(lastGiven(configs, "pop")), (anchors) => void POPS.set(ward, anchors))
+  const given = propKeysOf(runePropsOf(configs))
+  const propKeys = addedTo(ward, given)
+  withCarrying(carrying(ward, propKeys), propKeys)
+  if (Predicate.isNotUndefined(onto)) putOn(ward, onto, propKeys)
+  // One a presence may take that follows a ward leaves with it, and isn't one a leaving row takes as well
+  // (Q20); one with an `exit` of its own is taken by its leader as it leaves, to run it (Q12). One with a `show`
+  // of its own, its function runes' among them, comes and goes by it, and keeps what's inside it.
+  if (coreTakeable(ward)) followingOnCore(ward, runes)
+  return checked(ward) as HookWard
+}
+
+/** `ward`, one core's ward runs that a presence may take, noted as its leader's follower where a written rune of `runes` names one. */
+// #1124's PR 4, step 6: `wardWith`'s `plain` notes its followers the same.
+const followingOnCore = (ward: Ward, runes: ReadonlyArray<AnyRune>): void => {
+  const leader = knownBeforeFunctionRunes(runes, "follow")
+  if (Predicate.isUndefined(leader)) return
+  FOLLOWING.add(ward)
+  followsOf(leader, { ward, exits: Arr.some(runes, ownExit) })
+}
+
+/**
+ * Each of `runes` that's a function rune called with `ward`, through a ward of its own that gives it `ward.drag`
+ * and hands every other member as `ward`'s, its config fixed as a written rune's is and filling its slot among
+ * `parts`; `told` the runes as configs. The site its runes heard `ward.drag` through, where one read it.
+ */
+// #1124's PR 4, step 3: `wardWith`'s holder and stand-in (the ward split's Q6, Q12) are core's ward itself here.
+const functionRunesOn = (
+  ward: HookWard,
+  runes: ReadonlyArray<AnyRune>,
+  parts: ReadonlyArray<object>,
+  fill: (slot: object, rune: object) => void,
+  told: (configs: ReadonlyArray<RuneConfig>) => void,
+): ReturnType<typeof makeSite> | undefined => {
+  if (!Arr.some(runes, isFunctionRune)) return undefined
+  // A function rune is made by `createRune(fn)`, which gave the site's work its ward's `drag` is (Q50).
+  const work = UndefinedOr.getOrThrow(siteWork())
+  const handle = work.handle(() => ward)
+  told(
+    Arr.map(runes, (rune, at) => {
+      if (!isFunctionRune(rune)) return rune
+      // Its config fixed once it's made, as a rune written as one is.
+      const config = fixedRunes([functionOf(rune)(handle)])[0] as RuneConfig
+      fill(parts[at] as object, config)
+      return config
+    }),
+  )
+  return work.siteIfAny(handle)
+}
+
+/** A `makeWard`'s Features, which its wards read first: none for `createWard`'s, whose ward brings its own. */
+const ownFeaturesOf = (begin: () => Begun): Feature.FeatureSection | undefined => UndefinedOr.map(begin().kind.instance, (instance) => useElementFeatures({ instance }))
+
+/**
+ * `createWard(...runes)`, each ward's Features from `begin`; `open` for one a presence may take; `onCore` for
+ * one core's ward may run, as it's made: not a `w.<tag>` element's (#1124's Q10 (b)). What the hooks do with
+ * its engine's wards is given as it's made ({@link Engine}).
+ */
+const wardOf = (begin: () => Begun, open: boolean, onCore: boolean): WardMaker => {
+  if (onCore) coreWards()
+  if (!onCore) wardWithWards()
+  return ownerChecked(warnsFollowingNothing(wardMakerOf(begin, open, onCore)))
+}
 
 /**
  * `make`, refusing in development a ward made with no owner, outside a component or a root (step 2 of the
@@ -2657,7 +3256,7 @@ const WITHOUT_OWNER =
 
 /** {@link wardOf}'s maker, without development's word on a ward following one that names nothing. */
 const wardMakerOf =
-  (begin: () => Begun, open: boolean): WardMaker =>
+  (begin: () => Begun, open: boolean, core: boolean): WardMaker =>
   (...written) => {
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
     // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
@@ -2668,6 +3267,9 @@ const wardMakerOf =
     // The Layout group it's in, where a rune is one (the scopes round's Q44): found among its runes as
     // they're written, as fixing one copies it, and joined to the group around it here, where it's made.
     const group = layoutGroupIn(writtenParts)
+    // Every hooks ward is core's ward's (#1124's PR 4): a `w.<tag>` element's and the components' Reorder's go on
+    // through `wardWith` below (Q10 (b)).
+    if (core) return onCore(begin, runes, group)
     const begun = begin()
     const kind = begun.kind
     const state = showState()
@@ -2800,8 +3402,6 @@ const wardMakerOf =
     // Wired for its own `show` alone. A ward a presence takes is wired as it's taken (`takenLater`).
     const made = madeBy(readThrough, configs, showing(state))
     begun.config(made.asRead)
-    // A behaviour that reads `ward.drag` asks for the drag Feature, whose input its keys are heard by (Q5).
-    if (Predicate.isNotUndefined(behaviour)) UndefinedOr.map(begun.want, (want) => want(DRAG_WANTED))
     let internal = internalsOf(options, kind)
     // Driving its function runes' holder, where it has one: that holder's lifecycle is this one's.
     if (Predicate.isNotUndefined(holder)) internal = { ...kind, name: NAME, share: shareOf(holder) }
@@ -2913,7 +3513,17 @@ const wardMakerOf =
   }
 
 /** `createWard(...runes)` as a list's rows are made, each ward's Features from `begin`: {@link fixed}'s, or {@link auto}. */
-export const rawWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false) as HookWardOf
+export const rawWardOf = (begin: () => Begun): HookWardOf => {
+  // What a list reads of its rows, given with the maker of them (#1124's PR 4, Q50).
+  coreRows = coreRowOf
+  return wardOf(begin, false, true) as HookWardOf
+}
+
+/** `createWard(...runes)` as the components' Reorder makes its items' and grips' wards: none a presence takes, which `wardWith` runs (#1124's Q10 (b)). */
+export const rawElementWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false, false) as HookWardOf
 
 /** `createWard(...runes)` as an app calls it: a ward a `createPresence` may be given. */
-export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true) as HookWardOf
+export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true, true) as HookWardOf
+
+/** `createWard(...runes)` as a `w.<tag>` element makes its ward: one a presence may take, which `wardWith` runs (#1124's Q10 (b)). */
+export const elementWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true, false) as HookWardOf

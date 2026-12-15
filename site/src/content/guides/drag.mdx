@@ -27,7 +27,7 @@ Dragging is the `drag` Feature. On Solid 2's hooks, a ward loads it the first ti
 
 ## While dragging
 
-`whileDrag` applies while it's dragged, as `whileTap` does while it's pressed.
+`whileDrag` applies while it's dragged, as `whileTap` does while it's pressed. It turns no drag on, and nor does `dragging()` or a listener of a drag's events: only `drag` does. So a look shared by cards that don't all drag, `createRune({ whileHover: { y: -4 }, whileDrag: { scale: 1.05 } })`, loads `drag` for none of those that don't, and one whose `drag` turns on later drags from then on.
 
 ## One axis, decided by the gesture
 
@@ -54,7 +54,7 @@ const handle = createWard(createGrip(sheet))
 </div>
 ```
 
-On Solid 1, `createDragControls()` starts a drag from another element: `controls.start(event)` in its `onPointerDown`, with `dragControls={controls}` and `dragListener={false}` on the dragged one.
+The hooks take no `dragControls` or `dragListener`: a grip is their way. On Solid 1, `createDragControls()` starts a drag from another element: `controls.start(event)` in its `onPointerDown`, with `dragControls={controls}` and `dragListener={false}` on the dragged one. On Solid 2 it's deprecated, for a `w.*` element, a `ward(config)` or a `Reorder.Item` alone, and goes at 3.0.
 
 ## Inside a zoomed parent
 

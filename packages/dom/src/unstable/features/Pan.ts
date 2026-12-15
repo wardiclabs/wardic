@@ -9,6 +9,7 @@
 // Unstable: ADR-0071, decision 5. #672 (PR6-Q1): solid's `features/pan.ts`, moved to dom with the Features, for
 // every DOM binding.
 import * as DragRecognizer from "@wardic/core/DragRecognizer"
+import * as DragStart from "@wardic/core/unstable/DragStart"
 import type * as Feature from "../Feature.ts"
 import * as Keys from "./Keys.ts"
 import * as Input from "./Input.ts"
@@ -17,5 +18,8 @@ import * as Input from "./Input.ts"
 export const pan: Feature.Feature<Keys.PanGesture, Keys.PanGesture["Service"], "pan"> = {
   name: "pan",
   key: Keys.PanGesture,
-  layer: /*#__PURE__*/ Input.gestureLayer(Keys.PanGesture, (source) => ({ watch: Input.withInput(source, DragRecognizer.watchPan) })),
+  layer: /*#__PURE__*/ Input.gestureLayer(Keys.PanGesture, (source) => ({
+    watch: Input.withInput(source, DragRecognizer.watchPan),
+    start: (target, options, handlers, context, scope) => DragStart.startPan(target, options, handlers, source, context, scope),
+  })),
 }

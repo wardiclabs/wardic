@@ -17,5 +17,8 @@ import * as Input from "./Input.ts"
 export const press: Feature.Feature<Keys.PressGesture, Keys.PressGesture["Service"], "press"> = {
   name: "press",
   key: Keys.PressGesture,
-  layer: /*#__PURE__*/ Input.gestureLayer(Keys.PressGesture, (source) => ({ watch: Input.withInput(source, Press.watchPressOn) })),
+  layer: /*#__PURE__*/ Input.gestureLayer(Keys.PressGesture, (source) => ({
+    watch: Input.withInput(source, Press.watchPressOn),
+    start: (element, handlers, keysTaken, propagates, focusable, context, scope) => Press.startPressOn(element, handlers, keysTaken, propagates, focusable, source, context, scope),
+  })),
 }

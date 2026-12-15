@@ -5,9 +5,9 @@
  * release. Its options are read as it starts (Q6): a changed one wants a new key. Its defaults are
  * written then (Q10; ADR-0019 *Amendment (Reorder)*), under the element's own inline style, and it
  * drives the layout node the element has then (ADR-0016). What the spine reads of it (its axis, its
- * track, whether it drives a projection) sits on the spine's options, written as the track starts: the
- * spine reads each where it uses it. A drag wanted without its Feature is inert, and warned once in
- * development.
+ * track, whether it drives a projection) sits in a record of the element's, written as the track starts:
+ * the spine reads each through its options' functions where it uses it. A drag wanted without its
+ * Feature is inert, and warned once in development.
  *
  * @module
  */
@@ -32,7 +32,7 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import type { View } from "./element.ts"
 import { featureIn, type Provider, reporterOf, warnMissing } from "./services.ts"
 
-/** What the spine reads of an element's drag (ADR-0004, #340): on its options, written as the track starts. */
+/** What the spine reads of an element's drag (ADR-0004, #340): through its options' functions, written as the track starts. */
 export interface SpineDragOptions {
   dragAxis: boolean | "x" | "y" | undefined
   drag: Spine.SpineDrag | undefined
@@ -51,7 +51,7 @@ export interface DragOptions {
   readonly snapshot: Spine.Snapshot
   readonly recordFrame: (value: Values.Values) => void
   readonly live: LiveStyle.LiveStyle
-  /** The element's spine options: what the spine reads of the drag. */
+  /** What the element's spine reads of the drag. */
   readonly spine: SpineDragOptions
   /** The element's layout node now: the track's projection as it starts (ADR-0016). */
   readonly layoutNode: () => ProjectionSystem.DragHandle | undefined

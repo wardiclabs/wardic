@@ -6,6 +6,8 @@ api: [createDragControls, WardicDragControls, WardicDragControlsOptions]
 
 # createDragControls
 
+> **Deprecated on Solid 2,** and gone at 3.0. The hooks take no `dragControls`: a grip, [`createGrip(ward)`](/reference/solid/hooks/reorder), drags a ward from another element. Drag controls for the hooks are tracked in [#1129](https://github.com/wardiclabs/wardic/issues/1129).
+
 Makes drag controls, which start an element's drag from somewhere else, such as a handle or a track. Give them to each element they drive as `dragControls`, then call `start` from a pointer's `pointerdown`.
 
 ```tsx
@@ -20,7 +22,7 @@ const controls = createDragControls()
 <w.div drag="x" dragControls={controls} dragListener={false} />
 ```
 
-`dragListener={false}` keeps a press on the element itself from dragging it, so only the handle does. Give the handle `touch-action: none`, or a touch on it scrolls the page. The controls go to a `w.*` element, a ward's config or a `Reorder.Item`, and need no owner.
+`dragListener={false}` keeps a press on the element itself from dragging it, so only the handle does. Give the handle `touch-action: none`, or a touch on it scrolls the page. The controls go to a `w.*` element, a `ward(config)`'s config or a `Reorder.Item`, never a hooks ward, and need no owner.
 
 ## Members
 

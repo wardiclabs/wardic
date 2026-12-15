@@ -463,8 +463,6 @@ const wardOn = (environment: StageWardEnvironment, given: unknown, config: Stage
         styleNow: undefined,
         live: undefined,
         presence: undefined,
-        projected: false,
-        dragAxis: undefined,
         handoff: undefined,
         animation: lifecycle,
         diagnostics: devStageDiagnostics(),

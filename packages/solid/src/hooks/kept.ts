@@ -15,7 +15,7 @@
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import * as Predicate from "effect/Predicate"
 import type { Accessor, Owner } from "solid-js"
-import { hooksOf, keepForHooks } from "../ward.tsx"
+import { hooksOf, keepForHooks, keepsState } from "../ward.tsx"
 import type { AutoFeature } from "./auto.ts"
 import type { Ready, ShowState, Takeable, Watched } from "./ward.ts"
 
@@ -60,8 +60,15 @@ export interface Kept {
   watched: Watched | undefined
 }
 
-/** What the hooks keep of `ward`, one with a state of its own: none for a ward they didn't make. */
-export const keptFor = (ward: object): Kept | undefined => hooksOf(ward) as Kept | undefined
+/**
+ * What the hooks keep of `ward`, one with a state of its own: none for a ward they didn't make, or for one
+ * core's ward runs, which keeps its own.
+ */
+// #1124's PR 4: a hooks ward on core's ward has no `wardWith` state to keep this by.
+export const keptFor = (ward: object): Kept | undefined => {
+  if (!keepsState(ward)) return undefined
+  return hooksOf(ward) as Kept | undefined
+}
 
 /** What the hooks keep of `ward`, one with a state of its own: begun here the first time, for a ward they're making. */
 export const keptOf = (ward: object): Kept => {

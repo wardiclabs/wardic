@@ -20,7 +20,8 @@ import { report } from "./diagnostics.ts"
 import { flightsOf } from "./flights.ts"
 import { isSceneSubject, isStageWard, RUN_ON_THE_PAGE } from "./stage-on-the-page.ts"
 import type { HookWard } from "./hooks/ward.ts"
-import { type Sensed, sensedOf } from "./ward.tsx"
+import { sensedOf } from "./ward.tsx"
+import { coreSensedOf } from "./hooks/core-sensed.ts"
 
 /**
  * What `animate` animates on Solid 2: an element, a selector looked up inside the scope, a list of
@@ -106,7 +107,20 @@ const leaving = (ward: object): boolean =>
  * The element a ward is on, while it's on the page: none before it's rendered, while its `show` hides it,
  * or once it's gone, though a ward keeps the last element it was given.
  */
-const onThePage = (sensed: Sensed): Option.Option<HTMLElement> => Option.filter(Option.fromUndefinedOr(untrack(sensed.element)), (element) => element.isConnected)
+const onThePage = (sensed: OnElement): Option.Option<HTMLElement> => Option.filter(Option.fromUndefinedOr(untrack(sensed.element)), (element) => element.isConnected)
+
+/** What a run reads of a ward: the element it's on. */
+interface OnElement {
+  readonly element: () => HTMLElement | undefined
+}
+
+/** What a run reads of `given`, a ward: a `wardWith` ward's, or a hooks ward's core's ward runs. None for anything else. */
+// #1124's PR 4: a hooks ward on core's ward has no `wardWith` state.
+const onElementOf = (given: unknown): OnElement | undefined =>
+  UndefinedOr.match(sensedOf(given), {
+    onDefined: (sensed): OnElement | undefined => sensed,
+    onUndefined: () => UndefinedOr.map(coreSensedOf(given), (core) => ({ element: core.element })),
+  })
 
 /**
  * The element a ward is on as a run starts (the 3.0 bar's Q4): what `animate` takes a ward for. None while
@@ -132,7 +146,7 @@ const reportStageRun = (given: unknown): void => {
 
 /** {@link wardSubjectsOf}'s elements. */
 const wardElementsOf = (given: unknown): ReadonlyArray<Element> | undefined =>
-  UndefinedOr.map(sensedOf(given), (sensed): ReadonlyArray<Element> =>
+  UndefinedOr.map(onElementOf(given), (sensed): ReadonlyArray<Element> =>
     Bool.match(leaving(given as object), {
       onTrue: () => [],
       onFalse: () =>

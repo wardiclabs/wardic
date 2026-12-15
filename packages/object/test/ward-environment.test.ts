@@ -2,7 +2,9 @@ import * as ObjectWard from "@wardic/object/ObjectWard"
 import * as WardicObject from "@wardic/object/WardicObject"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
+import * as Reactivity from "@wardic/core/unstable/Reactivity"
 import * as Rune from "@wardic/core/unstable/Rune"
+import type * as Spine from "@wardic/core/unstable/Spine"
 import * as Ward from "@wardic/core/unstable/Ward"
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Context from "effect/Context"
@@ -40,8 +42,20 @@ interface Takes {
   readonly events: object
 }
 
-/** An Environment over object's runtime whose watchers the test drives, and whose code arrives as the test says. */
-const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word> } = {}) => {
+/** `setup` handing each Subject's spine `drag`, where one is given: its release a Retarget may take `x` and `y` from. */
+const draggedBy = (setup: Ward.EnvironmentShape["setup"], drag: Spine.SpineDrag | undefined): Ward.EnvironmentShape["setup"] => {
+  if (drag === undefined) return setup
+  return (subject, at) => {
+    const made = setup(subject, at)
+    return { ...made, spine: { ...made.spine, drag: () => drag } }
+  }
+}
+
+/**
+ * An Environment over object's runtime whose watchers the test drives, and whose code arrives as the test says: a
+ * drag given, each Subject's spine is handed it.
+ */
+const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word>; readonly drag?: Spine.SpineDrag } = {}) => {
   const wardic = WardicObject.make()
   const { reactivity, recheck } = testReactivity()
   const base = ObjectWard.make(wardic, { reactivity })
@@ -67,6 +81,7 @@ const environment = (options: { readonly loaded?: ReadonlyArray<Ward.Word> } = {
   const watchers = new Map<Ward.Word, Ward.Watcher>()
   const shape: Ward.EnvironmentShape = {
     ...base,
+    setup: draggedBy(base.setup, options.drag),
     gesture: (word) => () => {
       if (!loaded.has(word)) return undefined
       const known = watchers.get(word)
@@ -705,6 +720,80 @@ describe("G22: under a presence that holds its first render at `animate`", () =>
   })
 })
 
+describe("G30: a ward with no entrance", () => {
+  it("made with `enter: false`, its first Subject starts where its `animate` is, with nothing to animate; one made without starts from its `initial`, and so does a fresh attach", async () => {
+    const { make, box, frames } = environment()
+    const rune = { initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }
+    const ward = make(rune, { enter: false })
+    const first = box("a")
+    Ward.attachUnsafe(ward, first)
+    const entering = box("b")
+    Ward.attachUnsafe(make(rune), entering)
+    await frames(1)
+    expect(first.x).toBe(10)
+    expect(entering.x).toBeLessThan(10)
+    const next = box("c")
+    Ward.attachUnsafe(ward, next, { fresh: true })
+    await frames(1)
+    expect(next.x).toBeLessThan(10)
+  })
+
+  it("its `initial` is still where it leaves to, and where it enters from as it's shown again", async () => {
+    const { make, box, frames } = environment()
+    let on = true
+    const subject = box("a")
+    Ward.attachUnsafe(make({ show: () => on, initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, { enter: false }), subject)
+    await frames(1)
+    expect(subject.x).toBe(10)
+    on = false
+    await frames(10)
+    expect(subject.x).toBe(0)
+    on = true
+    await frames(1)
+    expect(subject.x).toBeGreaterThan(0)
+    expect(subject.x).toBeLessThan(10)
+  })
+})
+
+describe("G35: an entrance its maker gives at its first need", () => {
+  it("`enter` is read as its start is worked out: one given false after the make, from what filled its slots, starts at its `animate`", async () => {
+    const { make, box, frames } = environment()
+    const slot = Object.freeze({ [Symbol.for("binding.rune")]: true })
+    const rune = Rune.joinAll([{ initial: { x: 0 }, animate: { x: 10 }, transition: LINEAR }, slot])
+    let enter: boolean | undefined
+    const ward = make(rune, {
+      get enter() {
+        return enter
+      },
+    })
+    Ward.fill(ward, slot, { enter: false })
+    enter = false
+    const first = box("a")
+    Ward.attachUnsafe(ward, first)
+    await frames(1)
+    expect(first.x).toBe(10)
+  })
+})
+
+describe("G31: a presence told a ward's `key`", () => {
+  it("its attach tells its presence the `key` its runes give, read as it's attached, and whether it's a twin", () => {
+    const { make, box } = environment()
+    const told: Array<readonly [unknown, boolean]> = []
+    const presence: PresenceRecord.PresenceContextValue = {
+      register: () => constVoid,
+      made: (_subject, key, twin) => told.push([key, twin]),
+    }
+    Ward.attachUnsafe(make({ key: "a", animate: { x: 10 } }, { presence }), box("a"))
+    Ward.attachUnsafe(make({ animate: { x: 10 } }, { presence }), box("b"))
+    Ward.attachUnsafe(make({ key: 2, layoutId: "twin" }, { presence }), box("c"))
+    expect(told).toEqual([
+      ["a", false],
+      [undefined, false],
+      [2, true],
+    ])
+  })
+})
+
 describe("G23: a callback that throws", () => {
   it("one whose read throws is reported as a callback's throw, and the callbacks after it are still called", async () => {
     const { reactivity } = testReactivity()
@@ -824,6 +913,121 @@ describe("G26: a leader's `followers`", () => {
   })
 })
 
+describe("G27: a ward's own reactivity", () => {
+  it("its watches are its own reactivity's: its `show` heard as that rechecks, not as its Environment's does, and its setup is handed it", async () => {
+    const { reactivity, recheck } = testReactivity()
+    const wardic = WardicObject.make()
+    const base = ObjectWard.make(wardic, { reactivity })
+    const handed: Array<unknown> = []
+    const shape: Ward.EnvironmentShape = {
+      ...base,
+      setup: (subject, at) => {
+        handed.push(at.reactivity)
+        return base.setup(subject, at)
+      },
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const own = testReactivity()
+    let on = true
+    const rune = { show: () => on, initial: { x: 0 }, animate: { x: 10 }, exit: { x: -5 }, transition: LINEAR }
+    const ward = Ward.makeUnsafe(rune, context, { reactivity: own.reactivity })
+    const plain = Ward.makeUnsafe({ animate: { x: 1 } }, context)
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    Ward.attachUnsafe(plain, { x: 0, y: 0 })
+    expect(handed).toEqual([own.reactivity, reactivity])
+    on = false
+    recheck()
+    expect(ward.exiting(), "its Environment's recheck").toBe(false)
+    own.recheck()
+    expect(ward.exiting(), "its own").toBe(true)
+  })
+
+  it("its variant node's memos are its own reactivity's", () => {
+    const context = Context.make(Ward.Environment, ObjectWard.make(WardicObject.make(), { reactivity: testReactivity().reactivity }))
+    const own = testReactivity()
+    let memos = 0
+    const counting: Reactivity.Reactivity = {
+      ...own.reactivity,
+      memo: (compute, options) => {
+        memos += 1
+        return Reactivity.memoOf(own.reactivity)(compute, options)
+      },
+    }
+    const leader = Ward.makeUnsafe({ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open" }, context, { reactivity: counting })
+    Ward.attachUnsafe(leader, { x: 0, y: 0 })
+    expect(memos).toBeGreaterThan(0)
+  })
+})
+
+describe("G28: a read at rest", () => {
+  it("before anything is drawn, a key with no `initial` reads what its Environment gives at rest, else its identity", () => {
+    const base = ObjectWard.make(WardicObject.make(), { reactivity: testReactivity().reactivity })
+    const shape: Ward.EnvironmentShape = {
+      ...base,
+      restOf: (key, config) => (config as { readonly rest?: Readonly<Record<string, number>> }).rest?.[key],
+    }
+    const context = Context.make(Ward.Environment, shape)
+    const ward = Ward.makeUnsafe({ initial: { x: 4 }, rest: { x: 9, y: 7 } }, context)
+    expect([ward.read("x"), ward.read("y"), ward.read("scale"), ward.read("opacity")]).toEqual([4, 7, 1, undefined])
+  })
+})
+
+describe("G29: what fills a ward's slots before its first need", () => {
+  const slotOf = () => Object.freeze({ [Symbol.for("binding.rune")]: true })
+
+  it("a slot filled after the make and before the attach, naming variants, leads the ward's followers", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const leader = make(Rune.joinAll([{ transition: LINEAR }, slot]))
+    Ward.fill(leader, slot, { variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open" })
+    const follower = make({ variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }, { follow: leader })
+    const [led, following] = [box("a"), box("b")]
+    Ward.attachUnsafe(leader, led)
+    Ward.attachUnsafe(follower, following)
+    await frames(10)
+    expect([led.x, following.y]).toEqual([10, 5])
+    expect(Ward.provided(leader)?.variant()).toBe("open")
+  })
+
+  it("Animation controls a slot is filled with before the attach drive the ward", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const controls = AnimationControls.createAnimationControls()
+    const ward = make(Rune.joinAll([{ variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", transition: LINEAR }, slot]))
+    Ward.fill(ward, slot, { animate: controls })
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    expect(one.x).toBe(0)
+    void controls.start("open")
+    await frames(12)
+    expect(one.x).toBe(10)
+  })
+
+  it("an `initial` a slot is filled with before the attach is where it starts", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const ward = make(Rune.joinAll([{ animate: { x: 20 }, transition: LINEAR }, slot]))
+    Ward.fill(ward, slot, { initial: { x: 20 } })
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(1)
+    expect(one.x).toBe(20)
+  })
+
+  it("past its first need, a read among them, a slot filled names no start: the limit stays", async () => {
+    const { make, box, frames } = environment()
+    const slot = slotOf()
+    const ward = make(Rune.joinAll([{ animate: { x: 20 }, transition: LINEAR }, slot]))
+    expect(ward.read("x")).toBe(0)
+    Ward.fill(ward, slot, { initial: { x: 20 } })
+    const one = box("a")
+    Ward.attachUnsafe(ward, one)
+    await frames(1)
+    expect(one.x).toBeLessThan(20)
+  })
+})
+
 describe("types", () => {
   it("a ward has the reads and events its Environment takes, and none it doesn't", () => {
     const { make, context } = environment()
@@ -859,5 +1063,258 @@ describe("types", () => {
       ward.hovering()
       return Effect.succeed(Rune.empty)
     })
+  })
+})
+
+describe("G32: its own focus beside a focus within", () => {
+  it("turns its `whileFocus` entry as its Environment tells it, and no listener hears it", async () => {
+    const { make, box, feed, frames } = environment({ loaded: ["focus"] })
+    const one = box("a")
+    const ward = make({ initial: { x: 0 }, whileFocusWithin: { x: 5 }, whileFocus: { x: 10 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "focusStart", () => heard.push("start"))
+    Ward.on(ward, "focusEnd", () => heard.push("end"))
+    Ward.attachUnsafe(ward, one)
+    const focus = feed("focus", "a")
+    // Its own focus, then its look's start within: `whileFocus` wins.
+    focus.tell(Ward.OWN_FOCUS, { subject: one, on: true })
+    focus.tell("focusStart", { subject: one, focusedWithin: true, focused: one })
+    await frames(10)
+    expect(one.x).toBeCloseTo(10)
+    // The focus moves inside it: its own goes, its look stays on, and nothing is told.
+    focus.tell(Ward.OWN_FOCUS, { subject: one, on: false })
+    await frames(10)
+    expect(one.x).toBeCloseTo(5)
+    expect(heard).toEqual(["start"])
+  })
+})
+
+describe("G33: what an attach reads", () => {
+  it("what's its own is read untracked, and its `ref`s run as its binding's reactivity finds them, theirs to say", () => {
+    const base = testReactivity().reactivity
+    let depth = 0
+    const counting: Reactivity.Reactivity = {
+      ...base,
+      untrack: (fn) => {
+        depth += 1
+        try {
+          return fn()
+        } finally {
+          depth -= 1
+        }
+      },
+    }
+    const context = Context.make(Ward.Environment, ObjectWard.make(WardicObject.make(), { reactivity: counting }))
+    const reads: Array<string> = []
+    const ward = Ward.makeUnsafe(
+      {
+        animate: () => {
+          reads.push(`animate ${depth > 0}`)
+          return { x: 10 }
+        },
+        ref: () => {
+          reads.push(`ref ${depth > 0}`)
+        },
+      },
+      context,
+    )
+    Ward.attachUnsafe(ward, { x: 0, y: 0 })
+    const animates = reads.filter((read) => read.startsWith("animate"))
+    expect(animates.length, "its `animate` read as it's attached").toBeGreaterThan(0)
+    expect(animates.every((read) => read === "animate true"), "its own, untracked").toBe(true)
+    expect(
+      reads.filter((read) => read.startsWith("ref")),
+      "its ref's, as found",
+    ).toEqual(["ref false"])
+  })
+})
+
+describe("G34: a leader with no entrance", () => {
+  it("hands its followers none: they start where its `animate` names, where one that enters hands its `initial`", async () => {
+    const { make, box, frames } = environment()
+    const leads = { variants: { open: { x: 10 }, closed: { x: 0 } }, initial: "closed", animate: "open", transition: LINEAR }
+    const follows = { variants: { open: { y: 5 }, closed: { y: 0 } }, transition: LINEAR }
+    const still = make(leads, { enter: false })
+    const entering = make(leads)
+    const stillFollower = make(follows, { follow: still })
+    const enteringFollower = make(follows, { follow: entering })
+    const [a, b, c, d] = [box("a"), box("b"), box("c"), box("d")]
+    Ward.attachUnsafe(still, a)
+    Ward.attachUnsafe(stillFollower, b)
+    Ward.attachUnsafe(entering, c)
+    Ward.attachUnsafe(enteringFollower, d)
+    await frames(1)
+    expect(b.y, "at its leader's `animate` from the first frame").toBe(5)
+    expect(d.y, "its leader's `initial`, then on its way").toBeLessThan(5)
+  })
+})
+
+describe("G36: a drag's hold through its release", () => {
+  /** A drag whose release a Retarget takes: each takeover kept. */
+  const releasing = () => {
+    const taken: Array<{ readonly x: boolean; readonly y: boolean }> = []
+    const drag: Spine.SpineDrag = {
+      takeRelease: (retargeted) => {
+        taken.push(retargeted)
+        return true
+      },
+    }
+    return { taken, drag }
+  }
+  const moved = (subject: object) => ({ ...pointer(subject), offset: { x: 50, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } })
+
+  it("its translate keys are its drag's from its start until its Environment hands them back, past its end: a new target for one then takes them from its release", async () => {
+    const { taken, drag } = releasing()
+    const { make, box, feed, frames } = environment({ loaded: ["drag"], drag })
+    const one = Object.assign(box("a"), { opacity: 1 })
+    let to = 0
+    const ward = make({ initial: { opacity: 1 }, animate: () => ({ x: to }), whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    feed("drag", "a").tell(Ward.DRAG_HELD, { subject: one, on: true })
+    feed("drag", "a").tell("dragStart", moved(one))
+    await frames(10)
+    expect([ward.dragging(), one.opacity]).toEqual([true, expect.closeTo(0.5)])
+    // Let go: its drag is over, its `whileDrag` with it, and its release holds `x` on.
+    feed("drag", "a").tell("dragEnd", { ...moved(one), endedBy: "release" })
+    expect(ward.dragging(), "its read is its pointer's drag").toBe(false)
+    await frames(10)
+    expect(one.opacity).toBeCloseTo(1)
+    expect(taken, "its `whileDrag` going off gave `x` no new target").toEqual([])
+    // A new target for `x` while its release holds it takes `x` from the release, on its axis alone.
+    to = 100
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    expect(one.x).toBeCloseTo(100)
+    // Handed back: a new target is the ward's own, with no release to take it from.
+    feed("drag", "a").tell(Ward.DRAG_HELD, { subject: one, on: false })
+    to = 200
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    expect(one.x).toBeCloseTo(200)
+  })
+
+  it("where its Environment tells no hold, its translate keys are the ward's again at its end", async () => {
+    const { taken, drag } = releasing()
+    const { make, box, feed, frames } = environment({ loaded: ["drag"], drag })
+    const one = Object.assign(box("a"), { opacity: 1 })
+    let to = 0
+    const ward = make({ initial: { opacity: 1 }, animate: () => ({ x: to }), whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    feed("drag", "a").tell("dragStart", moved(one))
+    await frames(2)
+    feed("drag", "a").tell("dragEnd", { ...moved(one), endedBy: "release" })
+    to = 100
+    await frames(10)
+    expect(taken).toEqual([])
+    expect(one.x).toBeCloseTo(100)
+  })
+})
+
+// #1124's PR 4, Q45: a drag its controls cancel is over with no end told, as Motion's `cancel` tells no `onDragEnd`
+// and turns `whileDrag` off. Core's ward turned `whileDrag` and `dragging()` off only at a `dragEnd`.
+describe("G37: a drag its controls cancel", () => {
+  const releasing = () => {
+    const taken: Array<{ readonly x: boolean; readonly y: boolean }> = []
+    const drag: Spine.SpineDrag = {
+      takeRelease: (retargeted) => {
+        taken.push(retargeted)
+        return true
+      },
+    }
+    return { taken, drag }
+  }
+  const moved = (subject: object) => ({ ...pointer(subject), offset: { x: 50, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } })
+  /** A ward with `whileDrag`, dragged: what its drag's listeners hear. */
+  const dragged = async (options: { readonly held: boolean }) => {
+    const { taken, drag } = releasing()
+    const { make, box, feed, frames } = environment({ loaded: ["drag"], drag })
+    const one = Object.assign(box("a"), { opacity: 1 })
+    const to = { x: 0 }
+    const ward = make({ initial: { opacity: 1 }, animate: () => ({ x: to.x }), whileDrag: { opacity: 0.5 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "dragEnd", () => heard.push("dragEnd"))
+    Ward.attachUnsafe(ward, one)
+    await frames(2)
+    if (options.held) feed("drag", "a").tell(Ward.DRAG_HELD, { subject: one, on: true })
+    feed("drag", "a").tell("dragStart", moved(one))
+    await frames(10)
+    expect([ward.dragging(), one.opacity]).toEqual([true, expect.closeTo(0.5)])
+    return { taken, ward, one, to, heard, tell: feed("drag", "a").tell, frames }
+  }
+
+  it("told its cancel, its `whileDrag` goes off and `dragging()` is false, no listener told, its translate keys left to the hold its Environment tells", async () => {
+    const { taken, ward, one, to, heard, tell, frames } = await dragged({ held: true })
+    tell(Ward.DRAG_CANCELLED, { subject: one })
+    expect(ward.dragging(), "its drag over").toBe(false)
+    await frames(10)
+    expect(one.opacity, "its `whileDrag` off").toBeCloseTo(1)
+    expect(heard, "no end told").toEqual([])
+    // Still held: a new target for `x` takes it from its drag, as a release's would be.
+    to.x = 100
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    // Handed back: a new target is the ward's own.
+    tell(Ward.DRAG_HELD, { subject: one, on: false })
+    to.x = 200
+    await frames(10)
+    expect(taken).toEqual([{ x: true, y: false }])
+    expect(one.x).toBeCloseTo(200)
+  })
+
+  it("where its Environment tells no hold, its translate keys are the ward's again at its cancel", async () => {
+    const { taken, ward, one, to, heard, tell, frames } = await dragged({ held: false })
+    tell(Ward.DRAG_CANCELLED, { subject: one })
+    expect(ward.dragging(), "its drag over").toBe(false)
+    to.x = 100
+    await frames(10)
+    expect(one.opacity, "its `whileDrag` off").toBeCloseTo(1)
+    expect(heard, "no end told").toEqual([])
+    expect(taken, "nothing taken from its drag").toEqual([])
+    expect(one.x).toBeCloseTo(100)
+  })
+})
+
+describe("G38: a drag's events ask for nothing", () => {
+  /** Each of a drag's events. */
+  const DRAG_EVENTS = ["dragStart", "drag", "dragEnd", "directionLock", "dragTransitionEnd"] as const
+
+  it("a listener of each starts no drag watcher on a ward whose keys don't drag: a ward drags by its own keys", () => {
+    const { make, box, log } = environment({ loaded: ["press", "drag"] })
+    const ward = make({ animate: { x: 1 } })
+    Ward.attachUnsafe(ward, box("a"))
+    DRAG_EVENTS.forEach((name) => Ward.on(ward, name, constVoid))
+    expect(log, "no watcher").toEqual([])
+    // A press's listeners, and a drag's start to hear a drag take the press over, as `createPress(ward)` listens.
+    Ward.on(ward, "pressStart", constVoid)
+    Ward.on(ward, "dragStart", constVoid)
+    expect(log, "its press's alone").toEqual(["press on a"])
+  })
+
+  it("listened before an attach, they start none with the Subject either", () => {
+    const { make, box, log } = environment({ loaded: ["drag"] })
+    const ward = make({ animate: { x: 1 } })
+    DRAG_EVENTS.forEach((name) => Ward.on(ward, name, constVoid))
+    Ward.attachUnsafe(ward, box("a"))
+    expect(log).toEqual([])
+  })
+
+  it("a ward whose keys drag hears its drag's start and end", async () => {
+    const { make, box, feed, frames, log } = environment({ loaded: ["drag"] })
+    const one = box("a")
+    const ward = make({ animate: { x: 1 }, whileDrag: { x: 2 }, transition: LINEAR })
+    const heard: Array<string> = []
+    Ward.on(ward, "dragStart", () => heard.push("dragStart"))
+    Ward.on(ward, "dragEnd", () => heard.push("dragEnd"))
+    Ward.attachUnsafe(ward, one)
+    expect(log, "its `whileDrag` asks").toEqual(["drag on a"])
+    const moved = { ...pointer(one), offset: { x: 0, y: 0 }, delta: { x: 0, y: 0 }, velocity: { x: 0, y: 0 } }
+    feed("drag", "a").tell("dragStart", moved)
+    await frames(2)
+    expect(ward.dragging()).toBe(true)
+    feed("drag", "a").tell("dragEnd", { ...moved, endedBy: "release" })
+    expect(heard).toEqual(["dragStart", "dragEnd"])
+    expect(ward.dragging()).toBe(false)
   })
 })

@@ -29,9 +29,10 @@
 import { DomLive } from "@wardic/dom"
 import { createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
+import { constVoid } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
-import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
+import { type Accessor, children, createEffect, createMemo, createSignal, flush, For, Loading, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type AnyRune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
@@ -2830,6 +2831,262 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
     flush()
     await until(() => heard.order.length === 4, 3000, "both told both exits")
     expectTakenHeard(heard)
+    unmount()
+  })
+
+  // The storefront's /layout/browse (owner, 2026-12-14): a filter's leaving cards faded with nothing in them
+  // drawn, their photo, name, price and tagline wards off show (`display: none`) as the card began to leave.
+  // What a leaving row or value takes inside it goes with it: it stays drawn, where its own exit left it.
+
+  /** How `el` is drawn now: its `display`, and its transform. */
+  const drawnOf = (el: Element): string => {
+    const style = getComputedStyle(el)
+    return `display ${style.display}, transform ${style.transform}`
+  }
+
+  /** A ward with no exit of its own: a `layout` one, as the storefront's card's pieces are, or a bare one. */
+  const NoExit = (props: { readonly name: string; readonly layout: boolean }): JSX.Element => {
+    const ward = Bool.match(untrack(() => props.layout), { onTrue: () => createWard({ layout: "position" }), onFalse: () => createWard() })
+    return (
+      <span data-no-exit={untrack(() => props.name)} {...ward}>
+        !
+      </span>
+    )
+  }
+
+  /** A row's or value's exit: a linear fade over 0.4 s, long enough to look inside it as it goes. */
+  const FADE_SLOWLY = { exit: { opacity: 0 }, transition: { type: "tween", duration: 0.4, ease: "linear" } } as const
+
+  /** Each `[data-no-exit]` element inside `host`, drawn as it is now. */
+  const noExitDrawn = (host: HTMLElement): Array<string> =>
+    [...host.querySelectorAll("[data-no-exit]")].map((el) => `${el.getAttribute("data-no-exit")}: ${getComputedStyle(el).display}`)
+
+  it("HP71: the wards with no exit inside a leaving row stay drawn while it fades, a `layout` one and a bare one", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    const List = (): JSX.Element => {
+      const rows = createWards(list, FADE_SLOWLY)
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <NoExit name="layout" layout={true} />
+                <NoExit name="bare" layout={false} />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-no-exit="bare"]') !== null, 2000, "the row on the page")
+    const row = host.querySelector<HTMLElement>('[data-row="b"]')!
+    setList([])
+    flush()
+    await until(() => Number(getComputedStyle(row).opacity) < 0.8, 2000, "the row fading")
+    expect(row.isConnected, "the row still leaving").toBe(true)
+    expect(noExitDrawn(host), "each drawn inside it as it fades").toEqual(["layout: inline", "bare: inline"])
+    unmount()
+  })
+
+  it("HP72: a ward inside a leaving row whose own exit lands first stays where its exit left it until the row has gone", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    let landed = false
+    const Shrinks = (): JSX.Element => {
+      const ward = createWard({ exit: { scale: 0.5 }, transition: { type: "tween", duration: 0.05 } })
+      ward.next("exitComplete").then(() => void (landed = true), constVoid)
+      return (
+        <div data-shrinks {...ward}>
+          !
+        </div>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list, FADE_SLOWLY)
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Shrinks />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector("[data-shrinks]") !== null, 2000, "the row on the page")
+    const row = host.querySelector<HTMLElement>('[data-row="b"]')!
+    const shrinks = host.querySelector<HTMLElement>("[data-shrinks]")!
+    setList([])
+    flush()
+    await until(() => landed, 2000, "its own exit landed")
+    await raf()
+    expect(row.isConnected, "the row still leaving").toBe(true)
+    expect(drawnOf(shrinks), "drawn where its exit left it").toBe("display block, transform matrix(0.5, 0, 0, 0.5, 0, 0)")
+    unmount()
+  })
+
+  it("HP73: the wards with no exit inside a presence's leaving value stay drawn while it fades", async () => {
+    const [tab, setTab] = createSignal<string | undefined>("a")
+    const Tabs = (): JSX.Element => {
+      const panel = createWard(FADE_SLOWLY)
+      const shown = createPresence(panel, tab)
+      return (
+        <section>
+          <Show when={shown()} keyed>
+            {(name) => (
+              <p data-tab={name} {...panel}>
+                <NoExit name="layout" layout={true} />
+                <NoExit name="bare" layout={false} />
+              </p>
+            )}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <Tabs />)
+    await until(() => host.querySelector('[data-no-exit="bare"]') !== null, 2000, "the value on the page")
+    const value = host.querySelector<HTMLElement>('[data-tab="a"]')!
+    setTab(undefined)
+    flush()
+    await until(() => Number(getComputedStyle(value).opacity) < 0.8, 2000, "the value fading")
+    expect(value.isConnected, "the value still leaving").toBe(true)
+    expect(noExitDrawn(host), "each drawn inside it as it fades").toEqual(["layout: inline", "bare: inline"])
+    unmount()
+  })
+
+  it("HP74: a leaving row that comes back has what it took inside it drawn throughout: as it leaves, and back", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    const List = (): JSX.Element => {
+      const rows = createWards(list, FADE_SLOWLY)
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <NoExit name="layout" layout={true} />
+                <NoExit name="bare" layout={false} />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector('[data-no-exit="bare"]') !== null, 2000, "the row on the page")
+    const row = host.querySelector<HTMLElement>('[data-row="b"]')!
+    const inside = [...host.querySelectorAll("[data-no-exit]")]
+    setList([])
+    flush()
+    await until(() => Number(getComputedStyle(row).opacity) < 0.8, 2000, "the row fading")
+    expect(noExitDrawn(host), "each drawn as it leaves").toEqual(["layout: inline", "bare: inline"])
+    setList(["b"])
+    flush()
+    await until(() => Number(getComputedStyle(row).opacity) > 0.95, 2000, "the row back")
+    expect(inside.every((el) => el.isConnected), "the same elements, back").toBe(true)
+    expect(noExitDrawn(host), "each drawn, back").toEqual(["layout: inline", "bare: inline"])
+    unmount()
+  })
+
+  it("HP75: a leaving row that comes back leaves the `display` its rune's `style` gives what it took inside it", async () => {
+    const [list, setList] = createSignal<ReadonlyArray<string>>(["b"])
+    const Flex = (): JSX.Element => {
+      const ward = createWard({ style: { display: "flex" } })
+      return (
+        <div data-flex {...ward}>
+          !
+        </div>
+      )
+    }
+    const List = (): JSX.Element => {
+      const rows = createWards(list, FADE_SLOWLY)
+      return (
+        <ul>
+          <For each={rows()}>
+            {(row) => (
+              <li data-row={row.item} {...row}>
+                <Flex />
+              </li>
+            )}
+          </For>
+        </ul>
+      )
+    }
+    const { host, unmount } = mount(() => <List />)
+    await until(() => host.querySelector("[data-flex]") !== null, 2000, "the row on the page")
+    const row = host.querySelector<HTMLElement>('[data-row="b"]')!
+    const flex = host.querySelector<HTMLElement>("[data-flex]")!
+    expect(getComputedStyle(flex).display, "its rune's display").toBe("flex")
+    setList([])
+    flush()
+    await until(() => Number(getComputedStyle(row).opacity) < 0.8, 2000, "the row fading")
+    setList(["b"])
+    flush()
+    await until(() => Number(getComputedStyle(row).opacity) > 0.95, 2000, "the row back")
+    expect(getComputedStyle(flex).display, "its rune's display, back").toBe("flex")
+    unmount()
+  })
+
+  // The storefront's /transitions/waiting with "Keep the catalogue" (owner, 2026-12-15): the piece's page
+  // reads its details with no `Loading` of its own, so the navigation waits for them. The catalogue faded out
+  // as the wait began, and was gone before the piece came: its photo had no card to fly from.
+  it("HP76: an update held by what its next value waits for takes createWards' row out only as it lands: the old value stays shown until then, and its twin flies to the new one's", async () => {
+    const [page, setPage] = createSignal<"list" | "piece">("list")
+    let resolve: ((details: string) => void) | undefined
+    const fade = createRune({ initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.25 } })
+    const Photo = (props: { readonly at: string; readonly size: number }): JSX.Element => {
+      const size = untrack(() => props.size)
+      const twin = createWard({ layoutId: "photo", style: { display: "block", width: `${size}px`, height: `${size}px` } })
+      return <div data-at={props.at} {...twin} />
+    }
+    const List = (): JSX.Element => (
+      <section data-page="list">
+        <Photo at="card" size={80} />
+      </section>
+    )
+    const Piece = (): JSX.Element => {
+      const details = createMemo(() => new Promise<string>((done) => (resolve = done)))
+      return (
+        <section data-page="piece">
+          <Photo at="hero" size={240} />
+          <p>{details()}</p>
+        </section>
+      )
+    }
+    const Pages = (props: { readonly children?: JSX.Element }): JSX.Element => {
+      const value = children(() => props.children)
+      const pages = createWards({ value, initial: false }, (row) => ({ subject: row.item as HTMLElement }), fade, createRune({ pop: true }))
+      return <For each={pages()}>{(row) => <>{row.item}</>}</For>
+    }
+    const { host, unmount } = mount(() => (
+      <Loading>
+        <Pages>
+          <Show when={page() === "piece"} fallback={<List />}>
+            <Piece />
+          </Show>
+        </Pages>
+      </Loading>
+    ))
+    const at = (name: string): HTMLElement | null => host.querySelector<HTMLElement>(`[data-at="${name}"]`)
+    await until(() => at("card") !== null, 2000, "the list on the page")
+    for (let i = 0; i < 5; i++) await raf()
+    const list = host.querySelector<HTMLElement>('[data-page="list"]')!
+    setPage("piece")
+    // Longer than the list's 0.25 s fade: it would have gone by now had it begun to leave.
+    await new Promise((done) => setTimeout(done, 300))
+    expect(at("hero"), "the piece waits for its details").toBeNull()
+    expect(list.isConnected, "the list stays on the page meanwhile").toBe(true)
+    expect(opacityOf(list), "shown, not leaving").toBeCloseTo(1, 3)
+    resolve!("details")
+    await until(() => at("hero") !== null, 2000, "the piece on the page")
+    await raf()
+    const hero = at("hero")!
+    expect(hero.getBoundingClientRect().width, "the hero starts at the card's size, not its own 240").toBeLessThan(120)
+    await until(() => opacityOf(list) < 0.9, 2000, "the list leaving now")
+    await until(() => Math.abs(hero.getBoundingClientRect().width - 240) < 0.5, 2000, "the hero landed")
+    await until(() => !list.isConnected, 2000, "the list gone")
     unmount()
   })
 })

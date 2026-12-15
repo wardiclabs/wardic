@@ -7,6 +7,8 @@ import * as Rune from "@wardic/core/unstable/Rune"
 import * as Spine from "@wardic/core/unstable/Spine"
 import * as VariantTree from "@wardic/core/unstable/VariantTree"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
+import type * as Values from "@wardic/core/Values"
+import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import * as Style from "../Style.ts"
 import * as AppearAnimations from "../unstable/AppearAnimations.ts"
@@ -27,6 +29,8 @@ export interface StartingOptions {
   readonly parent?: VariantTree.WardicVariantContextValue | undefined
   /** The presence it's under, from the binding's tree: one holding its first render's elements at their `animate` starts it there. */
   readonly presence?: PresenceRecord.PresenceContextValue | undefined
+  /** `false` for an element with no entrance, as a ward made with `enter: false`: it starts at its `animate`. */
+  readonly enter?: boolean | undefined
   /** The page's `noscript`: its starting look behind the page's switch. */
   readonly noscript?: Style.Noscript | undefined
   /** The server render's Appear animations: its entry among them, none without. */
@@ -41,6 +45,10 @@ export interface StartingOptions {
 /** An element's start on a server: its Starting style, and its entry in the render's Appear animations. */
 export interface Starting {
   readonly style: Readonly<Record<string, unknown>>
+  /** An SVG element's attribute keys, by its tag, which it starts with as attributes: none for any other. */
+  readonly attrs: Readonly<Record<string, unknown>>
+  /** The values it starts at: what a read of one of its keys gives before anything moves. */
+  readonly values: Values.Values
   readonly appear: ElementSetup.ServerAppearOf
 }
 
@@ -67,15 +75,16 @@ export const starting = (rune: object, tag: string | undefined, options: Startin
       },
     },
   ) as StartingConfig
-  const blocked = PresenceRecord.presenceBlocksInitial(options.presence)
-  const begun = Spine.startOf(config, options.parent, blocked, untracked)
+  const blocked = Bool.or(options.enter === false, PresenceRecord.presenceBlocksInitial(options.presence))
+  // Its place among its leader's followers (#50): a follower that names its own states takes none of its leader's.
+  const node = VariantTree.serverVariantNode(config, options.parent)
+  const begun = Spine.startOf(config, node.inherited, blocked, untracked)
   const layoutNode = Spine.isLayoutNode(config)
   const seed = Style.starting(tag, ElementSetup.drawnAtRest(begun.initialValues, layoutNode, config.transformTemplate))
   const routed = LiveStyle.split(config.style, DomValues.ownValues).routed
   const style = Style.forNoscript(ElementSetup.serverStartingStyle(tag, seed.style, begun.initialValues, routed, layoutNode, untracked, config.transformTemplate), options.noscript)
   // Its Appear animation (#48, ADR-0044): its slot in the render's, and the group its followers join when it leads one.
-  const node = VariantTree.serverVariantNode(config, options.parent)
   const quiet = VariantTree.startsQuiet(config, node.inherited, blocked, untracked)
   const appear = ElementSetup.appearEntryOf(options.appear, config, tag, begun.initialValues, node, quiet, options.reducedMotion, options.skipAnimations, options.slot)
-  return { style, appear }
+  return { style, attrs: seed.attrs, values: begun.initialValues, appear }
 }

@@ -12,6 +12,7 @@
 // every DOM binding.
 import * as InputSource from "@wardic/core/InputSource"
 import * as Effect from "effect/Effect"
+import * as UndefinedOr from "effect/UndefinedOr"
 import * as DragConstraints from "../DragConstraints.ts"
 import * as DragTrack from "../DragTrack.ts"
 import type * as Feature from "../Feature.ts"
@@ -27,6 +28,7 @@ export const drag: Feature.Feature<Keys.DragGesture, Keys.DragGesture["Service"]
       DragTrack.driveDragTrack({
         ...run,
         watch: (track) => run.watch((onDefect) => Effect.provideService(track(onDefect), InputSource.InputSource, source)),
+        start: UndefinedOr.map(run.start, (start) => (track) => start((onDefect, context, scope) => track(onDefect, context, scope, source))),
         fork: (response) => run.fork(Effect.provideService(response, InputSource.InputSource, source)),
       }),
     constraintsOf: DragConstraints.trackConstraintsOf,

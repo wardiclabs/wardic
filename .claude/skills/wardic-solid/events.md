@@ -14,7 +14,7 @@ A ward says what happens to its Subject through reads and events on the ward its
 | `animating()` | An animation of its own is on its way. |
 | `shown()`, `mounted()`, `exiting()` | It's shown; it belongs on the page (until its exit has landed); it's leaving. |
 
-Read them where they're followed: in JSX, a memo, an effect, a target's accessor. A read asks for its gesture's Feature as it's first read, so a ward reads `hovering()` with no `whileHover`.
+Read them where they're followed: in JSX, a memo, an effect, a target's accessor. A read asks for its gesture's Feature as it's first read, so a ward reads `hovering()` with no `whileHover`. `dragging()` asks for nothing: only `drag` makes a ward drag, so on one without it, `dragging()` stays `false`.
 
 ```tsx solid2
 import { createWard } from "@wardic/solid/hooks"
@@ -60,6 +60,8 @@ function Thumb() {
 | `layoutStart`, `layoutComplete` | A layout animation starts, and lands. |
 | `exitStart`, `exitComplete` | A ward starts to leave, and has gone: heard by `on`, `next` and `each`, not a ward's `when`. |
 | `ready` | Every Feature its config uses is on the page: once, and kept. |
+
+A listener asks for its gesture's Feature as a read does (`when("pan")` turns pan on), but a drag's events, which ask for nothing: they hear the drag `drag` starts. `whileDrag` asks for nothing either.
 
 `isPending(() => card.settled())` is "animating"; `ward.read(key)` is a value it draws.
 

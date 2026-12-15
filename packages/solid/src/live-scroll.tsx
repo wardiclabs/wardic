@@ -24,6 +24,7 @@ import * as OwnerScope from "@wardic/dom/unstable/OwnerScope"
 import { followScroll, letGoScroll, scrollAtomsOf } from "./scroll-values.ts"
 import type { HookWard } from "./hooks/ward.ts"
 import { sensedOf } from "./ward.tsx"
+import { coreSensedOf } from "./hooks/core-sensed.ts"
 import * as Timelines from "@wardic/core/unstable/Timelines"
 import { followAtom } from "./bridge.tsx"
 import { CLOSE_FAILED, SERVER_ZERO } from "./live-value.tsx"
@@ -77,13 +78,20 @@ const SERVER_SCROLL: ScrollValues = { scrollX: SERVER_ZERO, scrollY: SERVER_ZERO
  * A ward's is followed (the 3.0 bar's Q4), so the scroll moves with it to another element.
  */
 const elementOf = (source: ElementSource | HookWard | undefined): Option.Option<Element | undefined> =>
-  UndefinedOr.match(sensedOf(source), {
-    onDefined: (sensed) => Option.fromUndefinedOr(sensed.element()),
+  UndefinedOr.match(wardElementOf(source), {
+    onDefined: (element) => Option.fromUndefinedOr(element()),
     onUndefined: () =>
       Bool.match(Predicate.isFunction(source), {
         onTrue: () => Option.fromUndefinedOr((source as Accessor<Element | undefined>)()),
         onFalse: () => Option.some(source as Element | undefined),
       }),
+  })
+
+/** The element `source` is on, followed, where it's a ward: `wardWith`'s, or one core's ward runs (#1124's PR 4). */
+const wardElementOf = (source: unknown): Accessor<HTMLElement | undefined> | undefined =>
+  UndefinedOr.match(sensedOf(source), {
+    onDefined: (sensed) => sensed.element,
+    onUndefined: () => UndefinedOr.map(coreSensedOf(source), (core) => core.element),
   })
 
 /**

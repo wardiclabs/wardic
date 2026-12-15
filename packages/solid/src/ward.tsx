@@ -165,8 +165,11 @@ const missingMessage = (feature: string, what: string): string =>
     `which this element's WardicProvider doesn't have. Add it: \`import { ${feature} } from "${ENTRY}"\`, then \`<WardicProvider features={[${feature}]}>\`, or give it to \`makeWard({ features })\`.`,
   )
 
-/** Development's word on a missing Feature, once a provider, as its coded diagnostic (solid-next). */
-const warnMissing = (registry: Feature.FeatureRegistry, feature: string, what: string): void =>
+/**
+ * Development's word on a missing Feature, once a provider, as its coded diagnostic (solid-next). Internal:
+ * what a `makeWard`'s ward on core's ward says too (`ward-context.ts`).
+ */
+export const warnMissing = (registry: Feature.FeatureRegistry, feature: string, what: string): void =>
   registry.warnOnce(feature, missingMessage(feature, what), "WARDIC_FEATURE_MISSING")
 
 /** A ward's config values: the element's motion, and its `style`. */
@@ -266,7 +269,8 @@ export const sameTarget = (a: Spine.Resolution | undefined, b: Spine.Resolution 
 }
 
 /** A ward's config read per key (#259). */
-export const WARD_VIEW = configView<WardConfigValues>(WARD_KEYS, ["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure"])
+// #1124's PR 4, Q50: pure, so an app whose wards are all core's, which reads no `wardWith` config, ships none of it.
+export const WARD_VIEW = /*#__PURE__*/ configView<WardConfigValues>(WARD_KEYS, ["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure"])
 
 /** `config` read per key (#259), for a read outside a ward: a `wardic.<tag>`'s props at setup. Internal. */
 export const wardConfigView = (config: WardConfig): WardConfigValues => WARD_VIEW.of(config)
@@ -904,8 +908,11 @@ export interface WardShare {
    * props, where it renders or under the chosen parent.
    */
   readonly carries: boolean
-  /** What its `.Provider` hands down: a child's `parent` given as this ward. */
-  readonly provided: VariantTree.WardicVariantContextValue | undefined
+  /**
+   * What its `.Provider` hands down: a child's `parent` given as this ward. A function, so a hooks ward's is
+   * worked out at its first need with no getter on its share (#1124's PR 4, the speed pass).
+   */
+  readonly provided: () => VariantTree.WardicVariantContextValue | undefined
   /** The **Layout group** it was made in (#432): its `layoutId`'s namespace, on whatever element it's given to. */
   readonly layoutGroup: string | undefined
   /** Its variant node, on the client: a driving ward's. */
@@ -936,7 +943,7 @@ export const shareOf = (value: unknown): WardShare | undefined => {
 }
 
 /** A ward driving an element while another is: a ward drives one element at a time (#349's Q5). */
-const secondElement = (name: string): string =>
+export const secondElement = (name: string): string =>
   `${name}: this ward is already on another element. A ward drives one element at a time: make one for each element, ` +
   "in the <For> callback or a component of its own, rather than giving or spreading the same one twice."
 
@@ -1018,7 +1025,7 @@ const devSpineDiagnostics = (): Spine.SpineDiagnostics | undefined => {
 }
 
 /** In development alone (#746), what warns once that a `transform` string gave way to `style`'s transform keys. */
-const droppedTransformWarning = (runtime: WardicRuntime, id: string): (() => void) | undefined => {
+export const droppedTransformWarning = (runtime: WardicRuntime, id: string): (() => void) | undefined => {
   if (DEV) return () => ElementSetup.warnDroppedTransform(runtime, id)
   return undefined
 }
@@ -1119,7 +1126,7 @@ const variantParentOf = (internal: WardInternals): VariantTree.WardicVariantCont
   const parent = shareOf(internal.parent)
   if (Predicate.isNotUndefined(parent)) {
     if (Bool.not(parent.carries)) throw misuse("WARDIC_PARENT_WITHOUT_VARIANTS", LISTENING_PARENT)
-    return parent.provided
+    return parent.provided()
   }
   return useVariantContext()
 }
@@ -2012,6 +2019,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     // config asks, `drag` before `layout` as often as not, and a node made after the track was left out
     // of it (#582), so a behaviour's `measured()` never saw the drag.
     let dragTrack = Bool.match(holdsForNode(wantsNode, layout), { onTrue: constUndefined, onFalse: () => UndefinedOr.map(dragGesture, driveDrag) })
+    // A `drag` on its way as it mounted (#551): its track starts as the Feature arrives (`startDrag`), and
+    // the spine reads it, and whether it drives the layout node (#582), where it uses them from then on. An
+    // element that has it at mount, or never wants it, has both fixed as it's made.
+    const lateDrag = Predicate.isNotUndefined(dragAxis) && Predicate.isUndefined(dragTrack) && untrack(features.pending)
     const spineOptions: Spine.SubjectSpineOptions = {
       runtime,
       gate,
@@ -2041,23 +2052,19 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       // Every Feature its provider has built: where its spine finds its Timeline values (#240).
       builtFeatures: featureRegistry.built,
       presence: presenceRecord,
-      projected: Predicate.isNotUndefined(layout),
-      dragAxis,
-      drag: dragTrack,
+      // Whether that track drives the layout node (#582): until it starts, whether the element has one.
+      projected: Bool.match(lateDrag, {
+        onTrue: () => () => UndefinedOr.match(dragTrack, { onUndefined: () => Predicate.isNotUndefined(layout), onDefined: () => dragProjected }),
+        onFalse: () => Spine.fixedRead(Predicate.isNotUndefined(layout)),
+      }),
+      dragAxis: Spine.fixedRead(dragAxis),
+      drag: Bool.match(lateDrag, { onTrue: () => () => dragTrack, onFalse: () => Spine.fixedRead(dragTrack) }),
       handoff,
       animation: lifecycle,
       diagnostics: devSpineDiagnostics(),
     }
-    // A `drag` on its way as it mounted (#551): its track starts as the Feature arrives (`startDrag`),
-    // and the spine reads it at each Retarget from then on. Only then is `drag` a getter, so an
-    // element that has it at mount, or never wants it, pays nothing.
     let startDrag: ((gesture: Keys.DragGesture["Service"]) => void) | undefined
-    if (Predicate.isNotUndefined(dragAxis) && Predicate.isUndefined(dragTrack) && untrack(features.pending)) {
-      Object.defineProperty(spineOptions, "drag", { get: () => dragTrack })
-      // Whether that track drives the layout node (#582): until it starts, whether the element has one.
-      Object.defineProperty(spineOptions, "projected", {
-        get: () => UndefinedOr.match(dragTrack, { onUndefined: () => Predicate.isNotUndefined(layout), onDefined: () => dragProjected }),
-      })
+    if (lateDrag) {
       startDrag = (gesture) => {
         if (Predicate.isUndefined(dragTrack)) dragTrack = driveDrag(gesture)
       }
@@ -2384,7 +2391,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       parent,
       chosen: Predicate.isNotUndefined(internal.parent),
       carries: carriesFor(internal, initialConfig),
-      provided: node.provided,
+      provided: Spine.fixedRead(node.provided),
       layoutGroup,
       node,
       lifecycle,
@@ -2515,7 +2522,7 @@ const withRef = (user: WardWithProps["ref"], self: Ward): ((element: HTMLElement
  * The Starting style's attributes, and a drag element's default ones when it `drags`, as a ward's own
  * keys: enumerable, so a spread applies them. Made once a ward (#460), into one map.
  */
-const attributeKeysOf = (attrs: Readonly<Record<string, unknown>>, drags: boolean): PropertyDescriptorMap => {
+export const attributeKeysOf = (attrs: Readonly<Record<string, unknown>>, drags: boolean): PropertyDescriptorMap => {
   const keys: PropertyDescriptorMap = {}
   addAttributeKeys(keys, attrs)
   if (drags) addAttributeKeys(keys, Style.DRAG_DEFAULT_ATTRIBUTES)
@@ -2656,7 +2663,7 @@ const serverWard = (config: WardConfig, internal: WardInternals): Ward => {
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: carriesFor(internal, atSetup),
-    provided: appear.provided,
+    provided: Spine.fixedRead(appear.provided),
     layoutGroup: groupOf(internal),
     node: undefined,
     lifecycle: undefined,
@@ -2825,7 +2832,7 @@ const clientHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: false,
-    provided: undefined,
+    provided: constUndefined,
     layoutGroup,
     node: undefined,
     lifecycle,
@@ -2922,7 +2929,7 @@ const serverHolder = (internal: WardInternals, parent: VariantTree.WardicVariant
     parent,
     chosen: Predicate.isNotUndefined(internal.parent),
     carries: false,
-    provided: undefined,
+    provided: constUndefined,
     layoutGroup,
     node: undefined,
     lifecycle: undefined,

@@ -10,6 +10,10 @@
  * `--reorder` (probe: hooks-first, the Reorder round): `?kind=reorder-group` is `page.tsx`'s Reorder group,
  * on this binding, timed head against base.
  *
+ * `?kind=hooks` (#1124's PR 4, Q3), in the default run: N hooks wards (`createWard`, nothing set up), each
+ * with the `wardic` page's fade, `whileHover`, `whileTap` and a `show`, timed, sampled and, as
+ * `?kind=retained-hooks`, read for what they keep, head against base.
+ *
  * `--features` (#460 Q3): `page.tsx`'s feature pages on this binding (`?kind=keyframes`, `auto`,
  * `transition-end`), and two of its own:
  * - `?kind=ward`: the `wardic` page's elements as wards, each spread on a `div`;
@@ -23,7 +27,7 @@ import { type AnimateLayout, colors, domAnimation, Reorder, useAnimateLayout, us
 import { AnimatePresence } from "@wardic/solid/presence"
 // The hooks-first probe's entry (probe: hooks-first): not in the package's `exports`. The bench's resolver
 // reads `@wardic/solid/<module>` as the side's `src/<module>`, and tsconfig.test.json maps this one for `tsc`.
-import { createRune, elements, makeWard } from "@wardic/solid/hooks/index"
+import { createRune, createWard, elements, makeWard } from "@wardic/solid/hooks/index"
 import { render } from "@solidjs/web"
 import * as Bool from "effect/Boolean"
 import { createContext, createSignal, flush, For, isPending, Show } from "solid-js"
@@ -528,6 +532,33 @@ const HookParts10Made = () => (
     <For each={items}>{() => <HookParts10MadeBox />}</For>
   </Show>
 )
+// `--keys` (#1124's PR 4, the eighth speed pass): what each key costs a ward, apart from how many runes give
+// it. `?kind=hook-ward` is the fade's two keys in one rune; each `?kind=hook-ward-3-<key>` is that rune with
+// one key more, and `?kind=hook-ward-10` the ten keys in one rune, against `hook-parts-10`'s ten runes.
+/** `?kind=hook-ward-10`: the hooks' ward of one rune, the ten keys in it. */
+const HookWard10Box = () => {
+  const card = hooks.createWard(tenKeys())
+  return <div class="b" {...card()} />
+}
+const HookWards10 = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HookWard10Box />}</For>
+  </Show>
+)
+/** The keys `--keys` adds to the fade's two, one a page. */
+const ONE_MORE = { hover: HOVERS, tap: PRESSES, focus: FOCUSES, custom: KEYED, exit: LEAVES, viewport: VIEWS, style: STYLED, variants: NAMED } as const
+/** `?kind=hook-ward-3-<key>`: the hooks' ward of one rune, the fade's two keys and `more`. */
+const oneMore = (more: (typeof ONE_MORE)[keyof typeof ONE_MORE]) => {
+  const Box = () => {
+    const card = hooks.createWard({ ...boxConfig(), ...more })
+    return <div class="b" {...card()} />
+  }
+  return () => (
+    <Show when={shown()}>
+      <For each={items}>{() => <Box />}</For>
+    </Show>
+  )
+}
 // The rows that enter and leave: all `n`, then none.
 const [rows, setRows] = createSignal<ReadonlyArray<number>>([])
 const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.2 } } as const
@@ -544,6 +575,39 @@ const HookRows = () => {
   const list = hooks.createWards(rows, FADE)
   return <For each={list()}>{(row) => <div class="b" {...row()} />}</For>
 }
+// `?kind=hooks` (#1124's PR 4, Q3): the hooks' own-show wards, the first the switch onto core's ward moves,
+// gated head against base in the default run. Each a `createWard` with nothing set up, as an app's is: the
+// `wardic` page's fade, a hover and a press (their Features brought by the wards), and a `show` that stays on,
+// its element under `<Show when={card.mounted()}>`. Nothing hovers or presses them: their recognizers start.
+const [visible] = createSignal(true)
+const GESTURES = { whileHover: { opacity: 0.9 }, whileTap: { opacity: 0.8 } } as const
+const HooksBox = () => {
+  const card = createWard(boxConfig(), GESTURES, { show: visible })
+  return (
+    <Show when={card.mounted()}>
+      <div class="b" {...card()} />
+    </Show>
+  )
+}
+const Hooks = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <HooksBox />}</For>
+  </Show>
+)
+/** `?kind=retained-hooks`: the same wards fading in to rest, for the retained gate's heap readings. */
+const RetainedHooksBox = () => {
+  const card = createWard({ initial: { opacity: 0 }, animate: { opacity: 1 } }, GESTURES, { show: visible })
+  return (
+    <Show when={card.mounted()}>
+      <div class="b" {...card()} />
+    </Show>
+  )
+}
+const RetainedHooks = () => (
+  <Show when={shown()}>
+    <For each={items}>{() => <RetainedHooksBox />}</For>
+  </Show>
+)
 const pages = {
   "instance-ward": InstanceWards,
   "hook-ward": HookWards,
@@ -561,8 +625,19 @@ const pages = {
   "hook-parts-10": HookParts10,
   "hook-parts-5-made": HookParts5Made,
   "hook-parts-10-made": HookParts10Made,
+  "hook-ward-10": HookWards10,
+  "hook-ward-3-hover": oneMore(ONE_MORE.hover),
+  "hook-ward-3-tap": oneMore(ONE_MORE.tap),
+  "hook-ward-3-focus": oneMore(ONE_MORE.focus),
+  "hook-ward-3-custom": oneMore(ONE_MORE.custom),
+  "hook-ward-3-exit": oneMore(ONE_MORE.exit),
+  "hook-ward-3-viewport": oneMore(ONE_MORE.viewport),
+  "hook-ward-3-style": oneMore(ONE_MORE.style),
+  "hook-ward-3-variants": oneMore(ONE_MORE.variants),
   presence: Presence,
   "hook-rows": HookRows,
+  hooks: Hooks,
+  "retained-hooks": RetainedHooks,
   wardic: Wardic,
   keyframes: Keyframes,
   auto: Auto,
