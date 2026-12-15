@@ -33,7 +33,7 @@ import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
 import { type Accessor, createEffect, createMemo, createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type Rune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
+import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type AnyRune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -66,7 +66,7 @@ const allowQuickChanges = (how: string): void => allowDiagnostic("WASTED_RECOMPU
 const downOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform).f
 
 /** A keyed `<Show>` of tabs over one ward, its presence, and a hover sensor made on that ward. */
-const mountTabs = (start: string | undefined, ...more: ReadonlyArray<Rune>) => {
+const mountTabs = (start: string | undefined, ...more: ReadonlyArray<AnyRune>) => {
   const [tab, setTab] = createSignal<string | undefined>(start)
   let hovered!: Accessor<boolean>
   const Tabs = (): JSX.Element => {
@@ -106,7 +106,7 @@ const BoundaryPage = (props: { readonly name: string }): JSX.Element => {
 }
 
 /** {@link mountTabs}' tabs, with the ward handed out and its exits counted by effects made before its presence is. */
-const mountHeard = (start: string | undefined, ...runes: ReadonlyArray<Rune>) => {
+const mountHeard = (start: string | undefined, ...runes: ReadonlyArray<AnyRune>) => {
   const [tab, setTab] = createSignal<string | undefined>(start)
   const heard = { starts: 0, completes: 0 }
   let panel!: HookWard
@@ -788,7 +788,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
       }],
     ]
     // A row that only leaves, and one that's a layout element too: its own node lives on as it goes.
-    const kinds: ReadonlyArray<readonly [boolean, ReadonlyArray<Rune>]> = [
+    const kinds: ReadonlyArray<readonly [boolean, ReadonlyArray<AnyRune>]> = [
       [false, []],
       [true, [{ layout: true }]],
     ]
@@ -1966,7 +1966,7 @@ describe("createPresence on one ward (probe: hooks-first)", () => {
 
   it("HP58: a follower of a leader with enter false has no entrance either, where one of a leader that enters does", async () => {
     const pairOf =
-      (name: string, ...leader: ReadonlyArray<Rune>) =>
+      (name: string, ...leader: ReadonlyArray<AnyRune>) =>
       (): JSX.Element => {
         const frame = createWard(LEADS, ...leader)
         const badge = createWard({ follow: frame }, BY_NAME)

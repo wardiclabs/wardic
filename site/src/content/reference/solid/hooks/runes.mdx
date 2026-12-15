@@ -1,7 +1,7 @@
 ---
 title: Runes
-description: What a ward is made of; configs, createRune and its function runes, their keys and how they join, and createRuneWith for a rune that carries an API.
-api: [createRune, createRuneWith, Rune, RuneConfig, RuneVariant, RuneWard, RuneWith, FunctionRune, Followers, PageKeys, WardicKeys, PopCorner]
+description: What a ward is made of; configs, createRune and its function runes, their keys and how they join, Rune's utilities for joining and deriving runes, and createRuneWith for a rune that carries an API.
+api: [createRune, createRuneWith, Rune, AnyRune, RuneConfig, RuneVariant, RuneWard, RuneWith, FunctionRune, Followers, PageKeys, WardicKeys, PopCorner]
 ---
 
 # Runes
@@ -175,6 +175,40 @@ What's no prop is an error where it's written: a handler (`onClick`), as a rune 
 | `from` | Which follower starts first: `"last"` runs them back to front. |
 | `order` | Who goes first: `"leader-first"`, `"followers-first"`, or all `"together"` (the default). |
 
+## Rune
+
+`Rune` is core's module of runes, the same in every binding: a rune `createRune` makes is one of its runes, and so is any rune these give. Each takes a rune made either way, or a config written in place, and gives a new rune; each is `dual`, so it's called on a rune or piped.
+
+```tsx solid2
+import { createRune, createWard, Rune } from "@wardic/solid/hooks"
+
+const risesIn = createRune({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 } })
+const lifts = createRune({ whileHover: { y: -4 } })
+
+// Two runes as one, the later winning a key both give: a ward reads it as the two given apart.
+const card = risesIn.pipe(Rune.join(lifts))
+// A transition laid over the rune's own, key by key.
+const softRise = risesIn.pipe(Rune.transition({ type: "spring", bounce: 0 }))
+// Its targets moved under a leader's variant names, for a ward that follows it.
+const risesWithMenu = risesIn.pipe(Rune.named({ initial: "closed", animate: "open" }))
+
+function Card() {
+  const ward = createWard(card)
+  return <article {...ward} />
+}
+```
+
+| | |
+| --- | --- |
+| `Rune.make(config)` | A rune of the config: its keys are the config's own, a getter's kept live, and it's frozen. |
+| `Rune.join(a, b)`, `Rune.joinAll(runes)` | Runes as one, joined as a ward joins them: `b` wins a key both give, and targets, `transition` and `variants` merge key by key. However they're grouped, they read the same, and `Rune.empty` joins to nothing (`Rune.Reducer`). |
+| `Rune.transition(rune, transition)` | The rune with `transition` laid over its own. |
+| `Rune.named(rune, names)` | The rune's targets moved under variant names: `{ initial: "closed", animate: "open" }` makes its `initial` the variant `closed` and its `animate` the variant `open`. |
+| `Rune.withApi(rune, api)` | The rune carrying an API, as `createRuneWith` does; any other operation gives a rune without it, so it goes last. |
+| `Rune.isRune(value)` | Whether `value` is a rune `Rune` made. A config written in place isn't one, though every operation takes it. |
+
+A key a rune joined this way reads as its ward reads it: `card.whileHover` is `lifts`' `whileHover`. The page's own keys, `style` and `props` among them, are merged by the ward, which knows its Environment.
+
 ## createRuneWith
 
 `createRuneWith(rune, api)` is one value that's a rune where a ward is given it, and an API where an app calls it, as a utility of an app's own hands one back:
@@ -203,7 +237,8 @@ const track = createWard({ drag: "x" }, carousel)
 
 ## Types
 
-- **`Rune`:** a rune of a ward: a config, or a function rune.
+- **`AnyRune`:** a rune of a ward: a config, or a function rune.
+- **`Rune`:** core's runes, the module above: `Rune.Rune<A>`, a rune whose keys are `A`.
 - **`RuneConfig`:** a rune's config on the page: Wardic's keys, and the page's own.
 - **`WardicKeys`**, **`PageKeys`:** Wardic's keys, which say motion whatever is moved, and the page's, above.
 - **`FunctionRune`:** a rune made of a function of its ward, `createRune(fn)`.

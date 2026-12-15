@@ -14,6 +14,7 @@
 // - HF12, HF13: a rune's `props` are in a server's markup, through `ward.with()` too.
 // - HF14: what a function rune reads of whether its ward is shown is right in a server's markup.
 // - HF15: its limit: a memo made in a rune's body, of a ward whose `show` is a function rune's.
+import * as CoreRune from "@wardic/core/unstable/Rune"
 import { type JSX, renderToString } from "@solidjs/web"
 import { createMemo, For, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
@@ -111,9 +112,13 @@ describe("the hooks with nothing set up, on a server (probe: hooks-first)", () =
     expect(timing(headCss(html), slot).normal).not.toBe("")
   })
 
-  it("HF7: createRune is a config's own self, or a function of its ward run once for each ward", () => {
-    const fadeIn = { initial: { opacity: 0 }, animate: { opacity: 1 } }
-    expect(createRune(fadeIn), "given a config, it's that config").toBe(fadeIn)
+  it("HF7: createRune is a rune of core's with the config's own keys, or a function of its ward run once for each ward", () => {
+    const written = { initial: { opacity: 0 }, animate: { opacity: 1 } }
+    // #1124's PR 2: a rune of core's (`Rune.make`), which pipes, its keys the config's own.
+    const fadeIn = createRune(written)
+    expect(Object.keys(fadeIn), "given a config, it has that config's keys").toEqual(["initial", "animate"])
+    expect(fadeIn.animate, "and their values").toBe(written.animate)
+    expect(CoreRune.isRune(fadeIn), "a rune of core's").toBe(true)
     // A literal keeps its type with no `as const`: this line is the check, by compiling.
     const spring = createRune({ transition: { type: "spring", stiffness: 400, damping: 28 } })
     let runs = 0

@@ -414,11 +414,11 @@ A key was still loading when its ward was made.
 
 ### WARDIC_RUNE_WITH_INVALID
 
-`createRuneWith(rune, api)` was given something it can't carry: a rune that already carries an API, a bare function, or an API member named like one of the rune's keys.
+`Rune.withApi(rune, api)`, or Solid's `createRuneWith(rune, api)`, was given something it can't carry: a rune that already carries an API, an API member named `pipe` or like one of the rune's keys, or, on Solid, a bare function.
 
-**Why:** `createRuneWith` joins one rune and one API into a value that's both. A second API would hide the first, a bare function isn't a rune a ward can read, and an API member named like a rune key would hide that key from the ward.
+**Why:** A rune that carries an API is one value that's both: a rune where a ward is given it, and an API where the app calls it. A second API would hide the first; an API member named like a rune key would hide that key from the ward, and one named `pipe` the rune's own `pipe`; a bare function isn't a rune a ward can read. `Rune.withApi` refuses each in every build, `createRuneWith` in development too.
 
-**Fix:** Give it the rune as written, with one API that has every member. Write a behaviour as `createRune((ward) => …)`. Give an API member that clashes another name.
+**Fix:** Give it the rune as written, with one API that has every member. Give an API member that clashes another name. On Solid, write a behaviour as `createRune((ward) => …)`.
 
 ## Grips and reorder
 

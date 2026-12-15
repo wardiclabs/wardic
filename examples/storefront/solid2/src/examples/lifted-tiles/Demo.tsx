@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web"
 import { PRODUCTS } from "@wardic/example-storefront-shared/catalog"
 import { formatPrice } from "@wardic/example-storefront-shared/format"
 import { photoOf, srcsetOf } from "@wardic/example-storefront-shared/images"
-import { createRune, createWard, type Rune } from "@wardic/solid/hooks"
+import { createRune, createWard, type AnyRune } from "@wardic/solid/hooks"
 import { children, createSignal, Show, untrack } from "solid-js"
 import { wordOf } from "~/lib/words.ts"
 
@@ -34,7 +34,7 @@ const springy = createRune({ transition: { type: "spring", stiffness: 300, dampi
  * of its own: the element is someone else's, and its ward, its `subject`, goes on it here, with nothing
  * spread and nothing wrapped round it. Every tile rises, casts its shadow and springs.
  */
-function Lift(props: { readonly runes?: ReadonlyArray<Rune>; readonly children?: JSX.Element }) {
+function Lift(props: { readonly runes?: ReadonlyArray<AnyRune>; readonly children?: JSX.Element }) {
   // Resolved once: reading it is what makes the element.
   const child = children(() => props.children)
   // A ward's runes are its own from the start: read once.

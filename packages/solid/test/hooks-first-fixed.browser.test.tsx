@@ -61,7 +61,7 @@ const refused = (write: () => void): boolean => {
 }
 
 describe("a rune is fixed once made (probe: hooks-first)", () => {
-  it("HX1: createRune(config) fixes the rune it's given, its accessor still followed, and leaves `custom` the app's", async () => {
+  it("HX1: createRune(config) fixes the rune it makes of the config, its accessor still followed, and leaves `custom` the app's", async () => {
     const [x, setX] = createSignal(0)
     const own = { side: "left" }
     const given = {
@@ -74,7 +74,9 @@ describe("a rune is fixed once made (probe: hooks-first)", () => {
     }
     const made = createRune(given)
     const rune = made as unknown as Record<string, unknown>
-    expect(rune, "the rune is the object it was given").toBe(given)
+    // #1124's PR 2: a rune of core's (`Rune.make`), its keys the object's own.
+    expect(Object.keys(rune), "the rune has the keys it was given").toEqual(Object.keys(given))
+    expect(rune["whileHover"], "and their values").toBe(given.whileHover)
     expect(refused(() => (rune["transition"] = { duration: 1 })), "a key can't be set").toBe(true)
     expect(refused(() => (rune["exit"] = { x: -10 })), "nor added").toBe(true)
     expect(refused(() => delete rune["whileHover"]), "nor deleted").toBe(true)

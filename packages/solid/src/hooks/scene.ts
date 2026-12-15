@@ -61,7 +61,7 @@ import {
   type GivenRune,
   isFunctionRune,
   type MadeRune,
-  type Rune,
+  type AnyRune,
   type RuneConfig,
   type RunesGiven,
   type RunesTaken,
@@ -333,7 +333,7 @@ const claim = (subject: unknown): void => {
  * `createWard(...runes)` in a scene (Q1, Q2): a ward of its runes with no Stage and no Subject. See the module.
  */
 export const createSceneWard = (...written: ReadonlyArray<object>): object => {
-  const fixed = fixedRunes(written) as ReadonlyArray<Rune>
+  const fixed = fixedRunes(written) as ReadonlyArray<AnyRune>
   const state = showState()
   const owner = getOwner()
   /** What starts a gesture's recognizer once a wait asks for it: its Stage's ward's, while it's on one. */

@@ -53,7 +53,7 @@ import { createSignal, flush, For, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { DomLive } from "@wardic/dom"
 import { domAnimation, layout } from "@wardic/solid"
-import { createRune, createPresence, createReorder, createWard, createWards, type HookWard, makeWard, type Rune, Presence } from "../src/hooks/index.ts"
+import { createRune, createPresence, createReorder, createWard, createWards, type HookWard, makeWard, type AnyRune, Presence } from "../src/hooks/index.ts"
 import { opacityOf, raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
@@ -78,7 +78,7 @@ const logging = (log: Array<string>, subjects: Array<HTMLElement> = []) => (rune
  * Tabs on one ward a presence takes, made of `runes`: the value on show on an element of its own, a
  * new one for each value. `setTab` changes the value and has Solid apply it.
  */
-const mountTabs = (...runes: ReadonlyArray<Rune>): { readonly node: (name: string) => HTMLElement | null; readonly setTab: (name: string | undefined) => void } => {
+const mountTabs = (...runes: ReadonlyArray<AnyRune>): { readonly node: (name: string) => HTMLElement | null; readonly setTab: (name: string | undefined) => void } => {
   const [tab, setTab] = createSignal<string | undefined>("a")
   const Tabs = (): JSX.Element => {
     const panel = createWard(...runes)

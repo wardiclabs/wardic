@@ -27,13 +27,12 @@
  *
  * @module
  */
+import * as DomWords from "@wardic/dom/unstable/DomWords"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
-import { constUndefined } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
-import * as Str from "effect/String"
 import { createRenderEffect, onCleanup } from "solid-js"
 import { CLIENT_ONLY } from "../solid-reactivity.ts"
 
@@ -46,11 +45,8 @@ type Written = Readonly<Record<string, unknown>>
  */
 export type PropKeys = PropertyDescriptorMap
 
-/**
- * ARIA's attributes whose value is a list of ids, by its spec: what describes an element, labels it,
- * or is controlled, owned or followed by it. Several runes' join, where any other name is the last's.
- */
-const ID_LISTS: ReadonlySet<string> = new Set(["aria-describedby", "aria-labelledby", "aria-controls", "aria-owns", "aria-flowto", "aria-details"])
+/** ARIA's attributes whose value is a list of ids: several runes' join, where any other name is the last's (the DOM's words). */
+const ID_LISTS = DomWords.ID_LISTS
 
 /** Every rune's `props` among a ward's `configs`, in the order its runes were given. */
 export const runePropsOf = (configs: ReadonlyArray<object>): ReadonlyArray<Written> =>
@@ -59,12 +55,8 @@ export const runePropsOf = (configs: ReadonlyArray<object>): ReadonlyArray<Writt
     Predicate.isReadonlyObject,
   )
 
-/** A prop as it's read: an accessor called, where its element reads it. */
-const valueOf = (given: unknown): unknown =>
-  Bool.match(Predicate.isFunction(given), {
-    onTrue: () => (given as () => unknown)(),
-    onFalse: () => given,
-  })
+/** A prop as it's read: an accessor called, where its element reads it (the DOM's words'). */
+const valueOf = DomWords.propValue
 
 /** Each rune's value for `name`, in the runes' order, as it reads now. */
 const valuesOf = (runes: ReadonlyArray<Written>, name: string): ReadonlyArray<unknown> => Arr.map(runes, (each) => valueOf(each[name]))
@@ -73,10 +65,7 @@ const valuesOf = (runes: ReadonlyArray<Written>, name: string): ReadonlyArray<un
 const lastOf = (runes: ReadonlyArray<Written>, name: string) => (): unknown => Option.getOrUndefined(Arr.findLast(valuesOf(runes, name), Predicate.isNotUndefined))
 
 /** `name` across the runes, a list of ids: every rune's, in order, and none where no rune gives one. */
-const idsOf = (runes: ReadonlyArray<Written>, name: string) => (): string | undefined => {
-  const ids = Arr.filter(Arr.filter(valuesOf(runes, name), Predicate.isString), Str.isNonEmpty)
-  return Bool.match(Arr.isReadonlyArrayEmpty(ids), { onTrue: constUndefined, onFalse: () => Arr.join(ids, " ") })
-}
+const idsOf = (runes: ReadonlyArray<Written>, name: string) => (): string | undefined => DomWords.idsIn(valuesOf(runes, name))
 
 const readerOf = (runes: ReadonlyArray<Written>, name: string): (() => unknown) =>
   Bool.match(ID_LISTS.has(name), {

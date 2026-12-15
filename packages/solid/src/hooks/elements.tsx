@@ -23,7 +23,7 @@ import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import { $PROXY, type Component, createMemo, createRoot, isHydrating, omit, runWithOwner, untrack } from "solid-js"
 import { useConfigScope } from "./config-scope.tsx"
-import type { Rune } from "./rune.ts"
+import type { AnyRune } from "./rune.ts"
 import type { HookWardOf } from "./ward.ts"
 
 /** Every motion prop a Solid 2 element takes: today's, read off its props into its rune. */
@@ -81,7 +81,7 @@ const isName = (value: unknown): boolean => Predicate.isString(value) || Array.i
 /** The props an element takes beside its tag's own. */
 interface ElementProps {
   readonly ref?: unknown
-  readonly runes?: Rune | ReadonlyArray<Rune> | undefined
+  readonly runes?: AnyRune | ReadonlyArray<AnyRune> | undefined
   readonly wardRef?: ((ward: unknown) => void) | undefined
   readonly inherit?: boolean | undefined
   readonly children?: JSX.Element
@@ -101,7 +101,7 @@ const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "o
  * A function a key takes as its value, and props a parent spread whose keys can change (Solid's proxy),
  * are read through their getters, as they were.
  */
-const runeOf = (props: Readonly<Record<string, unknown>>, tag: string): Rune => {
+const runeOf = (props: Readonly<Record<string, unknown>>, tag: string): AnyRune => {
   // Its tag where it routes keys: an SVG element's, as `dynamic()` tells one (Solid's `SVGElements`). An
   // HTML element's routes as none does, and a rune naming one is joined, not taken as it's written: a
   // `w.div` cost a fifth more to unmount than the same ward spread on an element.
@@ -121,7 +121,7 @@ const runeOf = (props: Readonly<Record<string, unknown>>, tag: string): Rune => 
     }
     Object.defineProperty(rune, key, { enumerable: true, get: () => props[key] })
   })
-  return rune as Rune
+  return rune as AnyRune
 }
 
 /** Whether a prop is a value as it's given, not a getter of Solid's that follows a signal. */
@@ -190,11 +190,11 @@ const shownOf = (rest: Record<string, unknown>): Record<string, unknown> => {
 const elementOf = (tag: string, createWard: HookWardOf): Component<Record<string, unknown>> => {
   const Element = plainElementOf(tag)
   // Its runes are made as it renders, whatever its tag: a ward of them.
-  const wardOf = createWard as unknown as (...runes: ReadonlyArray<Rune>) => ReturnType<HookWardOf>
+  const wardOf = createWard as unknown as (...runes: ReadonlyArray<AnyRune>) => ReturnType<HookWardOf>
   return (props) => {
     const own = props as ElementProps & Readonly<Record<string, unknown>>
     const given = untrack(() => own.runes)
-    const runes = Arr.filter(Arr.ensure(given), Predicate.isNotUndefined) as ReadonlyArray<Rune>
+    const runes = Arr.filter(Arr.ensure(given), Predicate.isNotUndefined) as ReadonlyArray<AnyRune>
     const ward = untrack(() => wardOf(runeOf(props, tag), ...runes))
     const wardRef = untrack(() => own.wardRef)
     if (Predicate.isFunction(wardRef)) wardRef(ward)

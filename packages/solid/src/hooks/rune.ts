@@ -34,6 +34,8 @@ import type { JSX } from "@solidjs/web"
 import * as AnimationControls from "@wardic/core/unstable/AnimationControls"
 import type * as Config from "@wardic/core/unstable/Config"
 import type * as ReducedMotion from "@wardic/core/ReducedMotion"
+import * as CoreRune from "@wardic/core/unstable/Rune"
+import * as DomWords from "@wardic/dom/unstable/DomWords"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Iter from "effect/Iterable"
@@ -313,7 +315,7 @@ export interface FunctionRune {
 }
 
 /** A rune of a ward: a config, or `createRune(fn)`. */
-export type Rune = RuneConfig | FunctionRune
+export type AnyRune = RuneConfig | FunctionRune
 
 const CARRIED: unique symbol = Symbol("wardic.carriedRune")
 
@@ -409,11 +411,13 @@ export function createRuneWith<F extends FunctionRune, A extends object>(behavio
  * it is, so it's still a ref. One with no `ref` of its own isn't one: a behaviour is `createRune(fn)`.
  */
 export function createRuneWith<F extends ((...args: never) => unknown) & { readonly ref: unknown }, A extends object>(ref: F, api: ApiFor<A, OnThePage>): RuneWith<F, A> & CarriedRune
-export function createRuneWith<P extends { readonly tag: ElementTag }, A extends object>(rune: GivenRune<P, PageTaken<P["tag"]>>, api: ApiFor<A, OnThePage>): RuneWith<MadeRune<P, PageTaken<P["tag"]>>, A> & CarriedRune
-export function createRuneWith<P extends object, A extends object>(rune: GivenRune<P, OnThePage>, api: ApiFor<A, OnThePage>): RuneWith<MadeRune<P, OnThePage>, A> & CarriedRune
+export function createRuneWith<P extends { readonly tag: ElementTag }, A extends object>(rune: GivenRune<P, PageTaken<P["tag"]>>, api: ApiFor<A, OnThePage>): CoreRune.WithApi<MadeRune<P, PageTaken<P["tag"]>>, never, A> & CarriedRune
+export function createRuneWith<P extends object, A extends object>(rune: GivenRune<P, OnThePage>, api: ApiFor<A, OnThePage>): CoreRune.WithApi<MadeRune<P, OnThePage>, never, A> & CarriedRune
+// A config, and a behaviour, carry their API as core's `Rune.withApi` gives it (#1124's PR 2), which refuses
+// what development does here in every build; a ref carrying its props, a function, keeps its own way.
 export function createRuneWith(rune: object, api: object): object {
   if (DEV) refusedInDevelopment(rune, api)
-  return carrierOf(rune)(hiddenMembersOf(api))
+  return carrierOf(rune)(api)
 }
 
 /** What development says of `key`, an API member named like one of its rune's keys (the rune-with grill's Q10). */
@@ -443,8 +447,10 @@ const isBareFunction = (rune: object): boolean => {
  * or where the API would hide one of its keys.
  */
 const refusedInDevelopment = (rune: object, api: object): void => {
-  if (RUNE_API in rune) throw misuse("WARDIC_RUNE_WITH_INVALID", SECOND_API)
   if (isBareFunction(rune)) throw misuse("WARDIC_RUNE_WITH_INVALID", BARE_FUNCTION)
+  // A config and a behaviour carry it as core's `Rune.withApi` does, which refuses the rest in every build.
+  if (!Predicate.isFunction(rune)) return
+  if (RUNE_API in rune) throw misuse("WARDIC_RUNE_WITH_INVALID", SECOND_API)
   const clash = Arr.findFirst(Object.keys(api), isOwnKeyOf(rune))
   if (Option.isSome(clash)) throw misuse("WARDIC_RUNE_WITH_INVALID", clashOf(clash.value))
 }
@@ -794,7 +800,10 @@ export type MadeRune<P, Taken extends RunesTaken> = { readonly [K in keyof P & k
 export type GivenRune<P, Taken extends RunesTaken> = P extends (...args: never) => unknown
   ? NotAConfig & P
   : Taken["config"] & {
-      readonly [K in keyof P]: K extends keyof Taken["config"]
+      // A rune of core's own members (`pipe`), which a spread of one types and never copies, are no keys (#1124).
+      readonly [K in keyof P]: K extends CoreRune.ProtoKey
+        ? unknown
+        : K extends keyof Taken["config"]
         ? K extends ValuedKey
           ? CheckedValues<K, P[K], Taken, Taken["config"][K]>
           : K extends "props"
@@ -811,7 +820,8 @@ export type GivenRune<P, Taken extends RunesTaken> = P extends (...args: never) 
 export type NotAConfig = "a function isn't a config"
 
 /**
- * One rune as a ward is given it: a config, checked key by key ({@link GivenRune}); a function rune
+ * One rune as a ward is given it: a config, checked key by key ({@link GivenRune}), a rune of core's by its
+ * keys alone (`Rune.make`, `Rune.join`), its `pipe` left out; a function rune
  * as it is where `Taken`'s ward carries one, and what it's told there where it doesn't; a carried one
  * as it is ({@link CarriedRune}), unless it's the page's alone ({@link PageOnly}) and `Taken` isn't the
  * page. Anything that's no object is no rune: it's told the rune it should have been.
@@ -822,9 +832,11 @@ export type FitRune<X, Taken extends RunesTaken> = X extends CarriedRune
     ? Taken["functionRune"] extends true
       ? FitFunctionRune<X, Taken>
       : Taken["functionRune"]
-    : X extends object
-      ? GivenRune<X, Taken>
-      : RuneIn<Taken>
+    : X extends CoreRune.Proto<unknown>
+      ? GivenRune<CoreRune.KeysOf<X>, Taken>
+      : X extends object
+        ? GivenRune<X, Taken>
+        : RuneIn<Taken>
 
 /**
  * The runes a ward is given, each checked as {@link FitRune}. A rune's type is the keys it has, so
@@ -851,9 +863,11 @@ export type FitTaggedRune<X, Taken extends RunesTaken> = X extends CarriedRune
     ? Taken["functionRune"] extends true
       ? FitFunctionRune<X, Taken>
       : Taken["functionRune"]
-    : X extends object
-      ? GivenRune<X, TakenWithTag<Taken, TagIn<X>>>
-      : RuneIn<Taken>
+    : X extends CoreRune.Proto<unknown>
+      ? GivenRune<CoreRune.KeysOf<X>, TakenWithTag<Taken, TagIn<X>>>
+      : X extends object
+        ? GivenRune<X, TakenWithTag<Taken, TagIn<X>>>
+        : RuneIn<Taken>
 
 /** A rune where `Taken` is, before any check: its config, or a function rune where its ward carries one. */
 export type RuneIn<Taken extends RunesTaken> = Taken["config"] | (Taken["functionRune"] extends true ? FunctionRune : never)
@@ -920,8 +934,8 @@ const isMake = (given: RuneConfig | Make): given is Make => Predicate.isFunction
 // `any` for good. So a function rune's `ref` is handed any HTML element unless it says which.
 export function createRune<G extends object>(make: (ward: RuneWard) => GivenRune<G, OnThePage>): FunctionRuneOf<G>
 export function createRune<G extends { readonly tag: ElementTag }>(make: (ward: RuneWard) => GivenRune<G, PageTaken<G["tag"]>>): FunctionRuneOf<G>
-export function createRune<P extends { readonly tag: ElementTag }>(config: GivenRune<P, PageTaken<P["tag"]>>): MadeRune<P, PageTaken<P["tag"]>>
-export function createRune<P extends object>(config: GivenRune<P, OnThePage>): MadeRune<P, OnThePage>
+export function createRune<P extends { readonly tag: ElementTag }>(config: GivenRune<P, PageTaken<P["tag"]>>): CoreRune.Rune<MadeRune<P, PageTaken<P["tag"]>>>
+export function createRune<P extends object>(config: GivenRune<P, OnThePage>): CoreRune.Rune<MadeRune<P, OnThePage>>
 // Its own signature gives back an object: a rune made of a config keeps what its targets were written as.
 export function createRune(given: RuneConfig | Make): object {
   if (isMake(given)) return Object.freeze({ [RUNE]: given })
@@ -929,29 +943,48 @@ export function createRune(given: RuneConfig | Make): object {
 }
 
 /**
- * `config` made a rune ({@link createRune}): fixed, the data inside it too, and what a ward works out
- * of it worked out now and kept with it. Read untracked, as it may be made in a component's body: its
- * getters, and a store's keys, are read for what they are, not followed. A Stage's `createRune` too.
+ * `config` made a rune ({@link createRune}): one of core's (`Rune.make`), so it pipes, fixed, the data
+ * inside it too, and what a ward works out of it worked out now and kept with it. Read untracked, as it
+ * may be made in a component's body: its getters, and a store's keys, are read for what they are, not
+ * followed. A Stage's `createRune` too.
  */
 export const madeRune = (config: object): object =>
   untrack(() => {
     // The data inside it frozen in development, as an object given straight to `createWard` is: in
     // a build the rune itself is frozen and its keys fixed, and the walk isn't shipped.
     if (DEV) freezeIfPlain(config)
-    const rune = fixedRune(config) as Loose
+    const rune = CoreRune.make(fixedRune(config) as object) as Loose
     FACTS.set(rune, factsOf(rune, true))
     return rune
   })
 
+/** Whether `value` is a rune core joined: its parts are the ward's runes, in its place among them. */
+const isJoinedRune = (value: unknown): value is object => {
+  // Asked of every rune of every ward as it's made: plain checks, as `isFunctionRune`'s are.
+  if (!Predicate.isObject(value)) return false
+  return CoreRune.isJoined(value)
+}
+
+/** `runes`, each one core joined (`Rune.join`) given as its parts in its place: none where none is one. */
+export const partsGiven = <R extends ReadonlyArray<unknown>>(runes: R): R => {
+  if (!Arr.some(runes, isJoinedRune)) return runes
+  return Arr.flatMap(runes, (rune) => {
+    if (isJoinedRune(rune)) return CoreRune.partsOf(rune)
+    return [rune]
+  }) as unknown as R
+}
+
 /**
  * Each of `runes` fixed as a ward is made of them ({@link fixedRune}), one `createRune` made as it is:
- * an object given straight to `createWard`, a function rune's config, a list's row's own. Frozen, the
- * plain data inside it too, in development alone: a write to one throws there, where an app is made,
- * and a build doesn't pay to freeze a literal for every ward. A rune `createRune` made is frozen in
- * a build too, once. The runes themselves, but for a store or Solid's merged props, which are read
- * through an object of their keys as they are now, in a build as in development.
+ * an object given straight to `createWard`, a function rune's config, a list's row's own. A rune core
+ * joined is given as its parts, in its place, so a ward reads them as it reads any runes given apart.
+ * Frozen, the plain data inside it too, in development alone: a write to one throws there, where an app
+ * is made, and a build doesn't pay to freeze a literal for every ward. A rune `createRune` made is
+ * frozen in a build too, once. The runes themselves, but for a store or Solid's merged props, which are
+ * read through an object of their keys as they are now, in a build as in development.
  */
-export const fixedRunes = <R extends ReadonlyArray<unknown>>(runes: R): R => {
+export const fixedRunes = <R extends ReadonlyArray<unknown>>(given: R): R => {
+  const runes = partsGiven(given)
   if (DEV) Arr.forEach(runes, fixInPlace)
   if (!Arr.some(runes, readsThrough)) return runes
   return untrack(() => Arr.map(runes, fixedRune)) as unknown as R
@@ -1113,7 +1146,7 @@ const factsOf = (rune: Loose, kept: boolean): RuneFacts => {
     if (key === "variants") {
       if (variantsNeedJoining(rune)) joins = true
     }
-    if (AS_GIVEN.has(key)) callback = true
+    if (CoreRune.isGiven(WORDS, key)) callback = true
     if (Predicate.isNotUndefined(fixes)) fixes[key] = fixOf(rune, key)
   })
   // Whether it's a ward's config alone is asked of a rune kept, as a ward may be made of it alone;
@@ -1157,27 +1190,32 @@ export const isFunctionRune = (value: unknown): value is FunctionRune => {
 export const functionOf = (value: FunctionRune): ((ward: RuneWard) => RuneConfig) => value[RUNE]
 
 /**
- * The value that carries an API's `members` beside `rune` (the rune-with grill's Q8), by what the rune is:
- * a behaviour, frozen, in a new one of its own; a function (a ref carrying its props, a Reorder group) as it
- * is, so it's still called as a ref; a plain rune, a fresh value read through it, so a rune shared between
- * calls is never changed, its keys as they are now, each read live (Q3). Built once, at module load: after
- * {@link isFunctionRune}, which it reads.
+ * The value that carries `api` beside `rune` (the rune-with grill's Q8), by what the rune is: a behaviour, in
+ * a new rune of core's carrying it (`Rune.withApi`); a function (a ref carrying its props, a Reorder group) as
+ * it is, so it's still called as a ref; a plain rune, a fresh one of core's read through it, so a rune shared
+ * between calls is never changed, its keys as they are now, each read live (Q3). Built once, at module load:
+ * after {@link isFunctionRune}, which it reads.
  */
-const carrierOf: (rune: object) => (members: PropertyDescriptorMap) => object = Match.type<object>().pipe(
-  Match.when(isFunctionRune, (behaviour) => (members: PropertyDescriptorMap): object => Object.freeze(Object.defineProperties({ [RUNE]: functionOf(behaviour) }, members))),
-  Match.when(Predicate.isFunction, (ref) => (members: PropertyDescriptorMap): object => carriedRune(Object.defineProperties(ref, members))),
+const carrierOf: (rune: object) => (api: object) => object = /*#__PURE__*/ Match.type<object>().pipe(
+  Match.when(isFunctionRune, (behaviour) => (api: object): object => CoreRune.withApi(behaviour, api)),
+  Match.when(Predicate.isFunction, (ref) => (api: object): object => carriedRune(Object.defineProperties(ref, hiddenMembersOf(api)))),
+  // A rune of core's is fixed already, and carries any API it has, which core refuses a second of.
+  Match.when(CoreRune.isRune, (made) => (api: object): object => CoreRune.withApi(made, api)),
   // Its keys read untracked, as `createRune(config)` reads them: a store's are what they are, not followed.
-  Match.orElse((plain) => (members: PropertyDescriptorMap): object => Object.freeze(carriedRune(Object.defineProperties({}, { ...untrack(() => descriptorsThrough(plain as Loose)), ...members })))),
+  Match.orElse((plain) => (api: object): object => CoreRune.withApi(Object.defineProperties({}, untrack(() => descriptorsThrough(plain as Loose))), api)),
 )
 
 type Loose = Readonly<Record<string, unknown>>
 
 /** The keys whose values are targets: two objects merge their keys. */
 const TARGET_KEYS: ReadonlySet<string> = new Set(["initial", "animate", "exit", "whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag"])
-/** The keys whose objects merge their keys. */
-const OBJECT_KEYS: ReadonlySet<string> = new Set([...TARGET_KEYS, "transition", "style", "viewport", "followers"])
-/** The keys a function is the value of, never an accessor: the ward's callbacks, and the hooks' own. */
-const AS_GIVEN: ReadonlySet<string> = new Set(["onUpdate", "dragConstraints", "onMeasureDragConstraints", "transformTemplate", "onBeforeLayoutMeasure", "onLayoutMeasure", "follow", "show", "popBox", "subject", "ref", "lifted", "transformPagePoint"])
+/**
+ * The words a ward's runes join by, each key read and joined by its rule: core's and the page's, from the
+ * DOM's declaration. A Stage's ward joins by them too, until its ward is core's.
+ */
+// #1124's PR 2 (B2): the rules `OBJECT_KEYS` and `AS_GIVEN` held here, core's words' in core and the page's in
+// dom. The Stage's own declaration comes with its ward's move (#1125).
+const WORDS = DomWords.words
 /**
  * The keys the hooks read themselves, which the ward's config never carries. A `ref` is every rune's
  * own: none wins (`refs.ts`). Its `props` are joined name by name, onto the ward's spread (`props.ts`).
@@ -1186,43 +1224,16 @@ const OWN_KEYS: ReadonlySet<string> = new Set(["follow", "show", "followers", "p
 
 const isPlain = (value: unknown): value is Loose => Predicate.isObject(value) && !Array.isArray(value) && !Predicate.isFunction(value)
 
-/** A rune's value for `key`: an accessor called, as the ward itself reads one. */
-const read = (config: Loose, key: string): unknown => {
-  const value = config[key]
-  if (AS_GIVEN.has(key)) return value
-  if (Predicate.isFunction(value)) return (value as () => unknown)()
-  return value
-}
+/** A rune's value for `key`: an accessor called, as the ward itself reads one, unless the key takes a callback ({@link WORDS}). */
+const read = (config: Loose, key: string): unknown => CoreRune.read(WORDS, config, key)
 
-const mergeObjects = (earlier: unknown, later: unknown): unknown => {
-  if (Predicate.isUndefined(later)) return earlier
-  if (isPlain(earlier) && isPlain(later)) return { ...earlier, ...later }
-  return later
-}
+/** Two targets' values, a later one's winning a key: core's join of a target. */
+const mergeObjects = CoreRune.merges.join
 
 /** A variant as its target: a function of `custom` called with it. */
 const variantWith = (variant: unknown, custom: unknown): unknown => {
   if (Predicate.isFunction(variant)) return (variant as (custom: unknown) => unknown)(custom)
   return variant
-}
-
-/**
- * One rune's variant over another's, under one name. Two targets merge their keys. With a function of
- * `custom` among them the two still join, as a function of it: each is resolved with the `custom` it's
- * called with, and their targets merge. So a rune that says where a name puts a ward by its `custom`
- * and a rune that says how the name fades it are one variant, where the later one replaced the other.
- */
-const mergeVariant = (earlier: unknown, later: unknown): unknown => {
-  if (Predicate.isUndefined(later)) return earlier
-  if (Predicate.isUndefined(earlier)) return later
-  if (!Predicate.isFunction(earlier) && !Predicate.isFunction(later)) return mergeObjects(earlier, later)
-  return (custom: unknown): unknown => mergeObjects(variantWith(earlier, custom), variantWith(later, custom))
-}
-
-const mergeVariants = (earlier: unknown, later: unknown): unknown => {
-  if (Predicate.isUndefined(later)) return earlier
-  if (!isPlain(earlier) || !isPlain(later)) return later
-  return { ...earlier, ...Rec.map(later, (variant, name) => mergeVariant(earlier[name], variant)) }
 }
 
 /** `followers`' timing as the transition keys core reads. */
@@ -1292,7 +1303,7 @@ const NAMES_GIVEN_BY: ReadonlySet<string> = new Set(["variants", "inherit", "fol
  * {@link NAMES_GIVEN_BY}, or at any target key may name one ({@link mayNameAt}). A function rune, and any
  * value that isn't a plain rune, may: neither is read here.
  */
-const mayName = (rune: Rune): boolean => {
+const mayName = (rune: AnyRune): boolean => {
   if (isFunctionRune(rune)) return true
   if (!isPlain(rune)) return true
   if (Iter.some(NAMES_GIVEN_BY, (key) => key in rune)) return true
@@ -1304,10 +1315,10 @@ const mayName = (rune: Rune): boolean => {
  * that follows it is warned of in development. Nothing is read to say so: a function, a getter or a
  * function rune may name one, and isn't called.
  */
-export const namesNothing = (runes: ReadonlyArray<Rune>): boolean => !Arr.some(runes, mayName)
+export const namesNothing = (runes: ReadonlyArray<AnyRune>): boolean => !Arr.some(runes, mayName)
 
 /** Whether `rune` sets `variants` of its own, as it's written: a function rune's aren't read here. */
-const setsVariants = (rune: Rune): boolean => {
+const setsVariants = (rune: AnyRune): boolean => {
   if (isFunctionRune(rune)) return false
   if (!isPlain(rune)) return false
   return "variants" in rune
@@ -1318,7 +1329,7 @@ const setsVariants = (rune: Rune): boolean => {
  * follower is warned for, where the ward it follows names no state, since none of its variants can ever be
  * chosen. One with none follows only to leave with its leader (Q12, Q20), and isn't.
  */
-export const hasOwnVariants = (runes: ReadonlyArray<Rune>): boolean => Arr.some(runes, setsVariants)
+export const hasOwnVariants = (runes: ReadonlyArray<AnyRune>): boolean => Arr.some(runes, setsVariants)
 
 /** The gesture keys: a follower keeps its own names in these (the gap grill's Q26). */
 const GESTURE_KEYS: ReadonlyArray<string> = ["whileHover", "whileTap", "whileFocus", "whileFocusWithin", "whileInView", "whileDrag"]
@@ -1713,20 +1724,8 @@ export const joinedOver = ({ source, configs, beside, seen }: ReadThrough, shown
 /** What a `show`'s wiring gives a ward's `style`, where it gives one. */
 const styleOfShown = (shown: Shown): Shown["style"] => shown.style
 
-/** `key` across `runes`, a later one winning, objects merged where the key takes them: how a ward's config reads a key that several runes give. */
-const acrossIn = (runes: ReadonlyArray<Loose>, key: string): unknown =>
-  Arr.reduce(runes, undefined as unknown, (value, config) => {
-    if (!(key in config)) return value
-    return overIn(key, value, read(config, key))
-  })
-
-/** `next`, a later rune's `key`, over `value`, what the runes before it gave: variants and objects merged, else the later one's where it gives one. */
-const overIn = (key: string, value: unknown, next: unknown): unknown => {
-  if (key === "variants") return mergeVariants(value, next)
-  if (OBJECT_KEYS.has(key)) return mergeObjects(value, next)
-  if (Predicate.isNotUndefined(next)) return next
-  return value
-}
+/** `key` across `runes`, a later one winning, objects merged where the key takes them: how a ward's config reads a key that several runes give (core's join, by {@link WORDS}). */
+const acrossIn = (runes: ReadonlyArray<Loose>, key: string): unknown => CoreRune.across(WORDS, runes, key)
 
 /**
  * `configs` as one ward's config. Each key is a getter that reads the runes' as the ward reads it, so

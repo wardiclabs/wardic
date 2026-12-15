@@ -99,6 +99,7 @@ export const PREBUNDLED: ReadonlyArray<string> = [
       "effect/RcRef",
       "effect/reactivity",
       "effect/Record",
+      "effect/Reducer",
       "effect/References",
       "effect/Result",
       "effect/Scheduler",

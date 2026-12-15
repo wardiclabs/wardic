@@ -105,6 +105,13 @@ export const createRune = createRuneOnStage as unknown as SceneRuneOf<ThreeStage
 /** `createRuneWith(rune, api)`: a scene's rune carrying an API, its keys a scene's ward's and its `ref` handed its Stage. */
 export const createRuneWith = createRuneWithOnStage as unknown as SceneRuneWithOf<ThreeStage>
 
+/**
+ * Runes as core makes them, the same module the page's hooks give: `Rune.join`, `Rune.transition`,
+ * `Rune.named`, `Rune.withApi`. A scene's rune joined with them is a rune a scene's `createWard` takes.
+ */
+// ADR-0078, decision 14 (#1124): every binding's entry gives the one module.
+export * as Rune from "@wardic/core/unstable/Rune"
+
 /** `animate(ward, target, options?)`, or `animate(sequence, options?)`: a ward's Subject to a target, on its Stage. */
 export const animate: SceneAnimateOf = sceneAnimate
 
