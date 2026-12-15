@@ -85,7 +85,7 @@ const pushHistory = (
 }
 
 /** Per-axis velocity (units/sec) over the history's last 100 ms (`Velocity.trailing`, Motion's `getVelocity`). */
-const windowVelocity = (history: ReadonlyArray<Velocity.TimedPoint>): Point.Point =>
+const trailingVelocity = (history: ReadonlyArray<Velocity.TimedPoint>): Point.Point =>
   Velocity.trailing(history, VELOCITY_WINDOW_MS)
 
 /** Why a Stale gesture ended: its owner moved with no button pressed (rule A), or went down again (rule B). */
@@ -216,7 +216,7 @@ const onRelease = (state: DragState, event: InputSource.PointerLikeEvent): Step 
           raw: event.raw,
           axis: "xy",
           ...Bool.match(unmappedReleases.has(event), {
-            onTrue: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: windowVelocity(state.history), endedBy: "release" }),
+            onTrue: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: trailingVelocity(state.history), endedBy: "release" }),
             onFalse: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: { x: 0, y: 0 }, endedBy: "cancel" }),
           }),
         }),
@@ -228,7 +228,7 @@ const onRelease = (state: DragState, event: InputSource.PointerLikeEvent): Step 
             point,
             offset: { x: point.x - state.origin.x, y: point.y - state.origin.y },
             delta: { x: point.x - state.last.x, y: point.y - state.last.y },
-            velocity: windowVelocity(history),
+            velocity: trailingVelocity(history),
             phase: "end",
             timeStamp: event.timeStamp,
             scroll: event.scroll,
@@ -277,7 +277,7 @@ const onMove = (state: DragState, event: InputSource.PointerLikeEvent, starts: S
     point,
     offset,
     delta,
-    velocity: windowVelocity(history),
+    velocity: trailingVelocity(history),
     phase,
     timeStamp: event.timeStamp,
     scroll: lastScroll,
@@ -321,7 +321,7 @@ const endedFromOutside = (state: DragState, cancelled: boolean): Step =>
         axis: "xy",
         ...Bool.match(cancelled, {
           onTrue: (): Pick<Drag.Sample, "velocity" | "endedBy" | "cancelled"> => ({ velocity: { x: 0, y: 0 }, endedBy: "controls", cancelled: true }),
-          onFalse: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: windowVelocity(state.history), endedBy: "release" }),
+          onFalse: (): Pick<Drag.Sample, "velocity" | "endedBy"> => ({ velocity: trailingVelocity(state.history), endedBy: "release" }),
         }),
       }
       return [initState, [end]]
