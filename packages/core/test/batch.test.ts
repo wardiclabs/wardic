@@ -77,8 +77,8 @@
 //   member is where a Batch stepped by hand at those dts is, the task's time in its second step.
 // - B36 (#1028): a member set off from rest while the run goes on, in a long task, takes none of the task's
 //   time: its first frame ran late, past the line since it was made, so its first step is a 60 Hz frame,
-//   and its second leaves that frame's lateness out. A member already moving, turned in the same task,
-//   catches up, at the ticks' dt.
+//   and its second leaves that frame's lateness out. A member already moving, turned in the same task, owes
+//   as it does, as a Ward's Retarget starts a new Leg that owes (#1101).
 // - B37 (#1028): one set off while the run goes on, on time, steps at the ticks' dt; so does one set off in a
 //   long task that starts partway (`startAt`), on the frame timeline.
 // - B38 (#1028): a run that starts in a long task: each member it starts with takes none of the task's time,
@@ -91,12 +91,21 @@
 // - B41 (#1028): a change a Playhead drives (`animate`), played in a long task while the run goes on, takes
 //   none of the task's time: its Playhead's first ticks leave it out, as a member's steps do.
 // - B42 (#1028): so does one played before a run that starts in a long task, as the run's own members.
+// - B43 (#1101): a member moving, started from a value given in a long task (a holder's keys handed back),
+//   takes none of the task's time, as one turned.
+// - B44 (#1101): a member turned in a long task steps at the dts the loop gives a run made in the same task,
+//   as a Ward's Retarget starts a Leg: a Batch and a Ward turned together move alike.
+// - B45 (#1101, Q8): a member moving, given a change in a long task that lands a key at once (a Reorder
+//   group's item in hand), owes nothing: a key that lands at once has no first steps, so its other key,
+//   still on its course, steps at each tick's dt, as a Ward's drag starts no Leg.
 import * as Batch from "@wardic/core/Batch"
 import * as Clock from "@wardic/core/Clock"
+import type * as Frame from "@wardic/core/Frame"
 import * as FrameLoop from "@wardic/core/FrameLoop"
 import * as Machine from "@wardic/core/Machine"
 import * as Playback from "@wardic/core/Playback"
 import * as Stagger from "@wardic/core/Stagger"
+import { INSTANT } from "@wardic/core/unstable/BatchCalls"
 import { it as effect } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -1114,7 +1123,18 @@ describe("a Batch (#665)", () => {
     return Batch.get(own, slot, "x")
   }
 
-  effect.effect("B36: a member joining the run in a long task takes none of its time; one moving catches up (#1028)", () =>
+  /** One member of its own, set off toward 100, stepped a frame, turned toward 200 with `options`, and stepped by hand at `dts`. */
+  const turnedByHand = (transition: Batch.Transition, dts: ReadonlyArray<number>, options: Batch.RetargetOptions = {}): number => {
+    const own = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
+    const slot = Batch.enter(own, "own", { x: 0 })
+    Batch.retarget(own, [slot], () => 100)
+    Batch.step(own, F)
+    Batch.retarget(own, [slot], () => 200, options)
+    for (const dt of dts) Batch.step(own, dt)
+    return Batch.get(own, slot, "x")
+  }
+
+  effect.effect("B36: a member joining the run in a long task takes none of its time, nor does one moving that's turned (#1028, #1101)", () =>
     Effect.gen(function* () {
       const { loop, advance, at } = yield* lateLoop()
       const context = yield* Layer.build(loop)
@@ -1135,15 +1155,9 @@ describe("a Batch (#665)", () => {
       yield* advance(0.1, 1116.67, 1116.67)
       // As a run of its own steps: a 60 Hz frame, its first frame's 88.33 ms left out of its second.
       expect(Batch.get(batch, joining, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
-      // The member already moving steps at each tick's dt, from where its turn found it.
-      const caughtUp = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
-      const slot = Batch.enter(caughtUp, "moving", { x: 0 })
-      Batch.retarget(caughtUp, [slot], () => 100)
-      Batch.step(caughtUp, F)
-      Batch.retarget(caughtUp, [slot], () => 200)
-      Batch.step(caughtUp, F)
-      Batch.step(caughtUp, 0.1)
-      expect(Batch.get(batch, moving, "x")).toBeCloseTo(Batch.get(caughtUp, slot, "x"), 9)
+      // The member already moving, turned in the task, owes as the joining one does, from where its turn found
+      // it, as a Ward's Retarget starts a new Leg that owes (#1101).
+      expect(Batch.get(batch, moving, "x")).toBeCloseTo(turnedByHand(transition, [F, F]), 9)
       yield* Fiber.interrupt(run)
     }).pipe(Effect.scoped))
 
@@ -1291,4 +1305,84 @@ describe("a Batch (#665)", () => {
       expect(Batch.get(batch, enters, "x")).toBeCloseTo(byHand(transition, [F, F]), 9)
       yield* Fiber.interrupt(run)
     }).pipe(Effect.scoped))
+
+  effect.effect("B43: a member moving, started from a value given in a long task, takes none of its time (#1101)", () =>
+    Effect.gen(function* () {
+      const { loop, advance, at } = yield* lateLoop()
+      const context = yield* Layer.build(loop)
+      const transition = { type: "tween", duration: 1, ease: "linear" } as const
+      const batch = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
+      const moving = Batch.enter(batch, "moving", { x: 0 })
+      at.ran = 990
+      Batch.retarget(batch, [moving], () => 100)
+      const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
+      yield* advance(F, 1000, 1000)
+      // In a long task at 1010 ms, started from 50 toward 200, as a holder hands its keys back.
+      at.ran = 1010
+      Batch.retarget(batch, [moving], () => 200, { from: () => 50 })
+      yield* advance(F, 1016.67, 1105)
+      yield* advance(0.1, 1116.67, 1116.67)
+      // As one started there by hand: a 60 Hz frame, and its second less the first frame's 88.33 ms.
+      expect(Batch.get(batch, moving, "x")).toBeCloseTo(turnedByHand(transition, [F, F], { from: () => 50 }), 9)
+      yield* Fiber.interrupt(run)
+    }).pipe(Effect.scoped))
+
+  effect.effect("B44: a member turned in a long task steps as a run made on the loop in that task, a ward's turn's new leg (#1101)", () =>
+    Effect.gen(function* () {
+      const { loop, advance, at } = yield* lateLoop()
+      const context = yield* Layer.build(loop)
+      const transition = { type: "tween", duration: 1, ease: "linear" } as const
+      const batch = Batch.make({ keys: ["x"], writer: recording<string>().writer, transition })
+      const moving = Batch.enter(batch, "moving", { x: 0 })
+      at.ran = 990
+      Batch.retarget(batch, [moving], () => 100)
+      const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
+      yield* advance(F, 1000, 1000)
+      // In a long task at 1010 ms: the member turned, and a run made on the loop, as a ward's turn makes its leg.
+      at.ran = 1010
+      Batch.retarget(batch, [moving], () => 200)
+      const dts: Array<number> = []
+      const leg = yield* Effect.forkChild(Effect.provide(Machine.run(keepingDts(dts), () => undefined), context), { startImmediately: true })
+      yield* advance(F, 1016.67, 1105)
+      yield* advance(0.1, 1116.67, 1116.67)
+      expect(dts, "the run made in the task: stepped at both frames").toHaveLength(2)
+      // The member as one stepped by hand: toward 100 a frame, then turned, at the run's own dts.
+      expect(Batch.get(batch, moving, "x")).toBeCloseTo(turnedByHand(transition, dts), 9)
+      yield* Fiber.interrupt(leg)
+      yield* Fiber.interrupt(run)
+    }).pipe(Effect.scoped))
+
+  effect.effect("B45: a member moving, given a change in a long task that lands a key at once, keeps catching up (#1101)", () =>
+    Effect.gen(function* () {
+      const { loop, advance, at } = yield* lateLoop()
+      const context = yield* Layer.build(loop)
+      const transition = { type: "tween", duration: 1, ease: "linear" } as const
+      const batch = Batch.make({ keys: ["x", "y"], writer: recording<string>().writer, transition })
+      const moving = Batch.enter(batch, "moving", { x: 0, y: 0 })
+      at.ran = 990
+      Batch.retarget(batch, [moving], () => 100)
+      const run = yield* Effect.forkChild(Effect.provide(Batch.run(batch), context), { startImmediately: true })
+      yield* advance(F, 1000, 1000)
+      // In a long task at 1010 ms, its `y` at 50 at once, as a Reorder group's item in hand is moved; its `x`
+      // goes on toward 100.
+      at.ran = 1010
+      Batch.retarget(batch, [moving], (_, k) => [Number.NaN, 50][k], { transition: { y: INSTANT } })
+      yield* advance(F, 1016.67, 1105)
+      yield* advance(0.1, 1116.67, 1116.67)
+      expect(Batch.get(batch, moving, "y")).toBe(50)
+      // `x` as one never turned: each tick's dt, the task's time in the last.
+      expect(Batch.get(batch, moving, "x")).toBeCloseTo(byHand(transition, [F, F, 0.1]), 9)
+      yield* Fiber.interrupt(run)
+    }).pipe(Effect.scoped))
 })
+
+/** A run on the loop that never ends, keeping each dt it's stepped at, as a Ward's Leg is stepped. */
+const keepingDts = (dts: Array<number>): Machine.Machine<Frame.Frame<number>> =>
+  Machine.make({
+    settles: true,
+    span: { name: "test.keepingDts", attributes: {} },
+    start: () => (dt) => {
+      dts.push(dt)
+      return { value: dt, done: false }
+    },
+  })

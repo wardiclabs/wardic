@@ -233,6 +233,10 @@ const GATE = 1.01
  * solid's 0.1, development's word's stub. culori's bytes don't change: no colour space reaches the base.
  * `t2-stage` and `t2-features`, whose 0.8 KB of dom doesn't reach it, hold, and every app is within the 1% gate, at
  * +0.0% to +0.2%.
+ * #1101 raised `t2-features`' to 257.0, by what it measured, 256.91 (62 B gzip over `main`'s 256.85): a Batch member
+ * turned while it moves owes its first steps, unless the change lands every key it turns at once (ADR-0027,
+ * *Amendment (#1101)*), core's 72–111 B of it minified in every app with a Batch. The others hold, and every app is
+ * within the 1% gate, at +0.0% to +0.1%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -253,7 +257,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.6, "s2-slim": 123.3, "f-slim": 203.8, "t2-stage": 248.8, "t2-features": 256.9 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.6, "s2-slim": 123.3, "f-slim": 203.8, "t2-stage": 248.8, "t2-features": 257.0 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
