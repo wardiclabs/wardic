@@ -788,7 +788,7 @@ export const retarget: {
   const driven = state.animations.size > 0
   // Started partway (#706): each key it turns waits, `elapsed` `NaN`, for its member's first step to read where.
   const startAt = UndefinedOr.map(options, (bag) => bag.startAt)
-  // While its run goes on, a member it sets off from rest owes its first steps (#1028), read once.
+  // While its run goes on, a member it sets off or turns owes its first steps (#1028, #1101), read once.
   let owing = 0
   if (state.running !== 0) owing = owingNow(state)
   let fresh = 0
@@ -800,6 +800,8 @@ export const retarget: {
     const wait = delayOf(rank, n)
     // Whether a key it turns runs anything but the Batch's own spring.
     let ruled = false
+    // Whether a key it turns has first steps: any but one landed at once, with no delay.
+    let stepsFirst = false
     for (let k = 0; k < stride; k++) {
       const at = base + k
       const target = pending[at]
@@ -823,6 +825,7 @@ export const retarget: {
       state.origins[at] = state.positions[at]
       state.elapsed[at] = fresh
       state.delays[at] = entry.delay + wait
+      if (entry.kind !== TWEEN || entry.tween.seconds !== 0 || state.delays[at] !== 0) stepsFirst = true
       const distance = target - state.positions[at]
       const unit = state.unitScale(state.keys[at % state.stride], distance)
       state.restDeltas[at] = Spring.restDeltaIn(entry.spring, distance, unit)
@@ -837,12 +840,13 @@ export const retarget: {
       state.startAts[slot] = startAt
     }
     flags[slot] = flag
-    if ((flag & (IN_PLAIN | IN_RULED)) === 0) {
-      setOff++
-      // Set off from rest while its run goes on: it owes its first steps (#1028), unless its first step
-      // takes an Appear animation over (`startedPartway`). A run that starts owes its members' at its start.
-      owes(state, slot, owing)
-    }
+    if ((flag & (IN_PLAIN | IN_RULED)) === 0) setOff++
+    // A member set off from rest while its run goes on owes its first steps (#1028), and so does one turned
+    // while it moves, as a Ward's Retarget starts a new Leg that owes (#1101). Unless its first step takes an
+    // Appear animation over (`startedPartway`). A change that lands every key it turns at once has no first
+    // steps: a moving member's other keys go on catching up, as a Ward's drag starts no Leg (#1101, Q8). A run
+    // that starts owes its members' at its start.
+    if (stepsFirst) owes(state, slot, owing)
     // Into the ruled list, out of the plain one (which drops it at its next step); else into the plain
     // list, if it's in neither.
     if (ruled && (flag & IN_RULED) === 0) {
@@ -863,8 +867,9 @@ export const retarget: {
 // --- A member's first steps (#1028) ------------------------------------------------
 //
 // A Batch is one run on the Frame loop, on the frame timeline, so the late-frame rule a run of its own keeps
-// (`FirstSteps`, #1026) is kept here per member: a member set off from rest takes none of a long task's time
-// from before it moved. Per member at a change and at a run's start; per frame, only while one owes.
+// (`FirstSteps`, #1026) is kept here per member: a member set off from rest, or turned while it moves (#1101),
+// takes none of a long task's time from before its change. Per member at a change and at a run's start; per
+// frame, only while one owes.
 
 /** What a member or a Playhead set off now owes (`FirstSteps.madeOwing`): 0, nothing, before the Batch's first run. */
 const owingNow = <S>(state: State<S>): number => {
@@ -2558,7 +2563,7 @@ export const run = <S>(self: Batch<S>): Effect.Effect<void, never, FrameLoop.Fra
     state.running = id
     // The run keeps the frame timeline's time, where a member taking its Appear animation over has its
     // `currentTime` (#1026). Every other member takes no long task's time from before it moved (#1028):
-    // those moving now owe their first steps, and those set off while it runs, at their change.
+    // those moving now owe their first steps, and those set off or turned while it runs, at their change (#1101).
     state.ticks = Option.getOrUndefined(FirstSteps.readerOf(Context.get(services, FrameLoop.FrameLoop)))
     runStarts(state)
     return Effect.ensuring(

@@ -8,6 +8,9 @@
 //   presence handle's `exiting()` holds through them, and `next("exitComplete")` resolves once both are gone.
 // - CVE2: a key back mid-exit: its old element goes at once, and its new one takes the member over, as a
 //   keyed `w.div` takes over (#286).
+// - CVE2b (#1101): CVE2's key back in a task that runs on for 60 ms, the frame after it late: its member, and
+//   c's turned back to its place, move as their wards, frame for frame. A member turned owes its first
+//   steps, as a ward's new leg does.
 // - CVE3: `initial={false}` starts the first render's members at their targets; `mode="wait"` holds an
 //   entering member, unmoved, until the leaver's exit lands; `popLayout` pops the leaver out of the flow;
 //   `exit` as a function hears the presence's `custom`.
@@ -21,10 +24,10 @@ import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import type { JSX } from "@solidjs/web"
 import { createBatch, createPresence, type Presence as PresenceHandle, type PresenceMode, stagger, w, WardicProvider } from "@wardic/solid"
-import { createSignal, For, untrack } from "solid-js"
+import { createSignal, flush, For, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { Presence } from "../src/hooks/index.ts"
-import { raf } from "./browser-helpers.ts"
+import { busy, raf } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 import { modeProps } from "./presence-modes.ts"
 import { envWith, errorsNamed, type Logged } from "./report-env.ts"
@@ -149,6 +152,18 @@ describe("a keyed Batch's exits under <Presence> on Solid 2 (#665)", () => {
     const frames = await readsOver(30, ["a", "b", "c"], both)
     expectSame(frames)
     expect(frames[frames.length - 1].map(([member]) => member[1])).toEqual([1, 1, 1])
+  })
+
+  it("CVE2b: a key back mid-exit in a long task: its member, and the one turned beside it, move as their wards, frame for frame (#1101)", async () => {
+    const both = mountBoth(["a", "b", "c"], () => 0)
+    await readsOver(30, ["a", "b", "c"], both)
+    both.setItems(["a", "c"])
+    await readsOver(6, ["a", "c"], both)
+    // b back and c turned back to its place, in a task that runs on for 60 ms: the frame after it is late.
+    both.setItems(["a", "b", "c"])
+    flush()
+    busy(60)
+    expectSame(await readsOver(30, ["a", "b", "c"], both))
   })
 
   it("CVE3: initial={false}, mode=wait (held, unmoved), popLayout, and an exit function hearing custom", async () => {
