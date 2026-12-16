@@ -4,7 +4,8 @@
  * mesh and a click on it, through the scene's input on a real canvas and window. And the Solid hooks'
  * cards (#885), each on a Stage from `createStage`: its renderer made, its canvas sized, one real pointer
  * path through `@wardic/solid`'s hooks; each step on its own time budget (*Amendment (#885)* Q11, #913), SL2's
- * hover and click among them.
+ * hover and click among them. On a slow CI runner (#1091): SL2's hover and click skip Playwright's checks that wait
+ * on the page's frames, each on 10 s, and SL7's buttons are clicked in the page, its checks starting at once.
  */
 import { type JSX, render } from "@solidjs/web"
 import { afterEach, describe, expect, it } from "vitest"
@@ -74,7 +75,7 @@ describe("the scene lab's page (#883's PR 5c)", () => {
   // Each step on a budget of its own, as SL3's on are (#913): on CI's software WebGL a 16 s first draw and
   // hover left the click 2.2 s of the test's, so it failed as the click. A slow step fails as itself now, and
   // the test's budget covers its steps'.
-  it("SL2: a real mouse over a mesh hovers it, and a click on it taps it", { timeout: 30_000 }, async () => {
+  it("SL2: a real mouse over a mesh hovers it, and a click on it taps it", { timeout: 60_000 }, async () => {
     // Its card alone: the page's six render loops on CI's software WebGL kept Playwright's scroll from
     // ever running on #902's CI (`locator.hover` stuck at "scrolling into view if needed").
     const gestures = scenarios.find((scenario) => scenario.id === "gestures")!
@@ -87,10 +88,13 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     // The centre cube, at y 0.7 from a camera at z 8 with a 45° fov: 0.394 of the way down the canvas.
     const rect = canvas.getBoundingClientRect()
     const position = { x: rect.width / 2, y: rect.height * 0.394 }
-    await userEvent.hover(canvas, { position, timeout: 4000 })
-    await until(() => output.textContent === "over centre", `a hover, not "${output.textContent}"`, 4000)
-    await userEvent.click(canvas, { position, timeout: 4000 })
-    await until(() => output.textContent === "tap centre", `a tap, not "${output.textContent}"`, 4000)
+    // Forced past Playwright's checks that the canvas is still and takes the pointer, each waiting on the page's
+    // frames: on a slow CI runner's software WebGL they took the hover past 4 s (#1091). The mouse is still a real
+    // one, and the readout says whether Wardic heard it.
+    await userEvent.hover(canvas, { position, force: true, timeout: 10_000 })
+    await until(() => output.textContent === "over centre", `a hover, not "${output.textContent}"`, 10_000)
+    await userEvent.click(canvas, { position, force: true, timeout: 10_000 })
+    await until(() => output.textContent === "tap centre", `a tap, not "${output.textContent}"`, 10_000)
   })
 
   it("SL3: createStage makes its renderer, sizes its canvas to its viewport, and a real mouse hovers and taps the crate", async () => {
@@ -175,9 +179,11 @@ describe("the scene lab's page (#883's PR 5c)", () => {
     const state = () => `${output.dataset.listed} listed, ${output.dataset.drawn} drawn`
     await until(() => card.querySelector(".viewport canvas") !== null, "the renderer's canvas in the viewport", 4000)
     await until(() => output.dataset.drawn === "8", `eight tiles drawn, not ${state()}`, 4000)
-    await userEvent.click(button("Add a tile"))
+    // Its buttons clicked in the page, not through `userEvent`: on a slow CI runner that round trip outlasted the
+    // removed tile's exit, and the check for it began once it had gone (#1091).
+    button("Add a tile").click()
     await until(() => output.dataset.drawn === "9", `a ninth tile drawn, not ${state()}`, 2000)
-    await userEvent.click(button("Remove the first"))
+    button("Remove the first").click()
     // Its exit runs 0.3 s, and the readout reads the board every 0.1 s.
     await until(() => output.dataset.listed === "8" && output.dataset.drawn === "9", `the first tile exiting, not ${state()}`, 2000)
     await until(() => output.dataset.drawn === "8", `the first tile gone once its exit landed, not ${state()}`, 4000)
