@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [wardicSource(), solidPlugin()],
   resolve: { dedupe: ["solid-js", "effect"] },
   // Found at the first run otherwise, and a re-optimize reloads the test page mid-test.
-  optimizeDeps: { include: ["@wardic/solid > @solid-primitives/refs", "effect/Combiner"] },
+  optimizeDeps: { include: ["@wardic/solid > @solid-primitives/refs", "effect/Combiner", "effect/Deferred"] },
   test: {
     name: "layout-lab-browser",
     include: ["test/**/*.browser.test.tsx"],
