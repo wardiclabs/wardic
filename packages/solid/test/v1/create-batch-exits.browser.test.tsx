@@ -8,6 +8,9 @@
 //   `onExitComplete` once.
 // - CE2: a key back mid-exit: its old element goes at once, uncompleted, and its new one takes the
 //   member over where it was, at its speed, turning toward `animate`, as a keyed `wardic.div` takes over (#286).
+// - CE2b (#1101): CE2's key back in a task that runs on for 60 ms, the frame after it late: its member, and
+//   c's turned back to its place, move as their wards, frame for frame. A member turned owes its first
+//   steps, as a ward's new leg does.
 // - CE3: `initial={false}` starts the first render's members at their targets, a later one from `initial`;
 //   `mode="wait"` holds an entering element until the leaver's exit lands, then it moves as its ward does,
 //   a frame later; `popLayout` pops the leaver out of the flow: each as its ward's.
@@ -25,7 +28,7 @@ import * as Predicate from "effect/Predicate"
 import { AnimatePresence, createBatch, type PresenceMode, stagger, wardic, WardicProvider } from "@wardic/solid/v1"
 import { createSignal, For, type JSX, Show } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
-import { raf } from "../browser-helpers.ts"
+import { busy, raf } from "../browser-helpers.ts"
 
 afterEach(cleanup)
 
@@ -150,6 +153,17 @@ describe("a keyed Batch's exits under AnimatePresence on Solid 1 (#665)", () => 
     expectSame(frames)
     expect(frames[frames.length - 1].map(([member]) => member[1])).toEqual([1, 1, 1])
     expect(both.completes).toEqual({ members: 0, wards: 0 })
+  })
+
+  it("CE2b: a key back mid-exit in a long task: its member, and the one turned beside it, move as their wards, frame for frame (#1101)", async () => {
+    const both = mountBoth(["a", "b", "c"], () => 0)
+    await readsOver(30, ["a", "b", "c"], both)
+    both.setItems(["a", "c"])
+    await readsOver(6, ["a", "c"], both)
+    // b back and c turned back to its place, in a task that runs on for 60 ms: the frame after it is late.
+    both.setItems(["a", "b", "c"])
+    busy(60)
+    expectSame(await readsOver(30, ["a", "b", "c"], both))
   })
 
   it("CE3: initial={false}, mode=wait and popLayout, each as its ward's", async () => {
