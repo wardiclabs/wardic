@@ -163,6 +163,35 @@ const at = (host: HTMLElement, name: string): HTMLElement => host.querySelector(
 const leftOf = (el: Element): number => el.getBoundingClientRect().left
 const topOf = (el: Element): number => el.getBoundingClientRect().top
 
+/** Where `el` is drawn, from `host`'s left. */
+const leftIn = (host: Element, el: Element): number => leftOf(el) - leftOf(host)
+
+/**
+ * Until a `show` view's two big twins (SO9's and SO48's) have each been seen flying out from its card, then settled
+ * at their own places, 260 and 420 px into `host`. Stillness alone would pass before the open's flights began, as
+ * where the `layout` Feature loads late, and the test would close the view before them (#1143).
+ */
+const untilFlownOut = async (host: HTMLElement): Promise<void> => {
+  let plainAway = false
+  let ownAway = false
+  let last = Number.NaN
+  await until(
+    () => {
+      const plain = leftIn(host, at(host, "plain-big"))
+      const own = leftIn(host, at(host, "own-big"))
+      // Short of its own place: on its way out from its card.
+      if (plain < 250) plainAway = true
+      if (own < 410) ownAway = true
+      const now = plain + own
+      const settled = plainAway && ownAway && Math.abs(now - last) < 0.5 && own > 400
+      last = now
+      return settled
+    },
+    4000,
+    "both twins flown out from their cards to their own places",
+  )
+}
+
 /** Whether `el`'s drawn opacity is `to`, near enough. */
 const near = (el: HTMLElement, to: number): boolean => Math.abs(opacityOf(el) - to) < 0.01
 
@@ -598,24 +627,14 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
       )
     }
     const { host, unmount } = mount(() => <View />)
-    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    const left = (el: Element): number => leftIn(host, el)
     const plainHome = left(at(host, "plain-home"))
     const ownHome = left(at(host, "own-home"))
     setOpen(true)
     flush()
     await until(() => at(host, "view") !== null, 2000, "the view on the page")
     // Each twin flies out from its card's place to its own, and settles there.
-    let last = Number.NaN
-    await until(
-      () => {
-        const now = left(at(host, "plain-big")) + left(at(host, "own-big"))
-        const still = Math.abs(now - last) < 0.5 && left(at(host, "own-big")) > 400
-        last = now
-        return still
-      },
-      4000,
-      "both twins at their own places",
-    )
+    await untilFlownOut(host)
     const view = at(host, "view")
     setOpen(false)
     flush()
@@ -1887,24 +1906,14 @@ describe("a ward made of function runes, and the keys they give it", () => {
       )
     }
     const { host, unmount } = mount(() => <View />)
-    const left = (el: Element): number => el.getBoundingClientRect().left - host.getBoundingClientRect().left
+    const left = (el: Element): number => leftIn(host, el)
     const plainHome = left(at(host, "plain-home"))
     const ownHome = left(at(host, "own-home"))
     setOpen(true)
     flush()
     await until(() => at(host, "view") !== null, 2000, "the view on the page")
     // Each twin flies out from its card's place to its own, and settles there.
-    let last = Number.NaN
-    await until(
-      () => {
-        const now = left(at(host, "plain-big")) + left(at(host, "own-big"))
-        const still = Math.abs(now - last) < 0.5 && left(at(host, "own-big")) > 400
-        last = now
-        return still
-      },
-      4000,
-      "both twins at their own places",
-    )
+    await untilFlownOut(host)
     const view = at(host, "view")
     setOpen(false)
     flush()
