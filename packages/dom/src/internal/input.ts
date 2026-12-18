@@ -472,9 +472,80 @@ const keyboardOf = (target: unknown): InputFeed.InputFeed<InputSource.KeyboardLi
  * `fromTarget: false`, so a **Keyboard press** that reached an ancestor from inside is cancelled when
  * focus leaves the element its key came from. Since #460 `focusin` and `focusout` on its window, handed
  * to the targets on their path ({@link FOCUS}): a target's own is the one whose path starts at it.
+ * A focus that doesn't show is told again, shown, at the first key that makes the page show it, as the
+ * browser shows a click's focus once a key is pressed: its keys are heard until then, or until focus moves,
+ * from that focus, or from the feed's start where it's already there.
  */
-const focusOf = (target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEvent> => (emit) =>
-  deliverAlong(FOCUS, target, (ev) => emit(toPathFocus(ev, target)))
+// #1126: `:focus-visible` read again on a key, where it was read once, as the focus came.
+const focusOf = (target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEvent> => (emit) => {
+  // What stops the keys heard for a focus on it or inside it that doesn't show yet: each stops once, so one
+  // stopped already, or none at all, is a call that does nothing.
+  let stopKeys: () => void = constVoid
+  // Ended: a delivery a dispatch already had in hand tells nothing and hears no keys.
+  let open = true
+  const watchKeys = (focused: EventTarget | null): void => {
+    stopKeys = keysUntilShown(focused, (key) => emit(shownByKey(key, focused, target)))
+  }
+  const stop = deliverAlong(FOCUS, target, (ev) => {
+    if (Bool.not(open)) return
+    const event = toPathFocus(ev, target)
+    // Its keys moved before it's told, so a listener that moves the focus again, or ends the feed, comes after.
+    stopKeys()
+    if (Bool.and(event.type === "focus", event.visible === false)) watchKeys(originOf(ev))
+    emit(event)
+  })
+  // A watch begun with the focus already there starts from it (`focusNow`), so its keys are heard from now.
+  Option.map(
+    Option.filter(focusedIn(target), (active) => Bool.not(focusVisible(active))),
+    watchKeys,
+  )
+  return () => {
+    open = false
+    stopKeys()
+    stop()
+  }
+}
+
+/**
+ * The keys at `focused`, whose focus the page doesn't show (#1126), each reading `:focus-visible` again: a
+ * browser shows a click's focus once a key is pressed. `shown` is told at the first key that shows it, and
+ * no key is heard after it; the function returned stops it sooner, as focus moves, and stops it once.
+ */
+const keysUntilShown = (focused: EventTarget | null, shown: (key: KeyboardEvent) => void): (() => void) => {
+  let live = true
+  const stopDelivery = deliverAlong(KEYS, focused, (key) => {
+    // Stopped while a key's dispatch had it in hand: it hears nothing.
+    if (Bool.not(live)) return
+    if (Bool.not(focusVisible(focused))) return
+    stop()
+    shown(key)
+  })
+  // Once: `deliverAlong`'s stop, called again, could take out a later delivery at the same element.
+  const stop = (): void => {
+    if (Bool.not(live)) return
+    live = false
+    stopDelivery()
+  }
+  return stop
+}
+
+/** The element focus is on, `target` or one inside it, as its document tells it: `None` while focus is elsewhere. */
+const focusedIn = (target: unknown): Option.Option<Element> => {
+  if (Bool.not(focusWithin(target))) return Option.none()
+  return Option.fromNullOr(deepActiveOf(windowOf(target).document))
+}
+
+/** A focus the page came to show at `key` (#1126), told again as `target`'s: its own where it's on `target`. */
+// No `raw`, as `focusNow`'s has none: only a blur's is handed on, by a Keyboard press it cancels.
+const shownByKey = (key: KeyboardEvent, focused: EventTarget | null, target: unknown): InputSource.FocusLikeEvent => ({
+  type: "focus",
+  timeStamp: key.timeStamp,
+  visible: true,
+  fromTarget: focused === target,
+})
+
+/** The element a `focusin` or `focusout` is for: its path's first, which shadow roots don't hide as they do `ev.target`. */
+const originOf = (ev: FocusEvent): EventTarget | null => UndefinedOr.match(ev.composedPath()[0], { onUndefined: () => ev.target, onDefined: identity })
 
 /**
  * A `focusin` or `focusout` as `target`'s focus or blur (#460): its own when the event's path starts at
@@ -483,7 +554,7 @@ const focusOf = (target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEven
  * focus goes, is one of them.
  */
 const toPathFocus = (ev: FocusEvent, target: unknown): InputSource.FocusLikeEvent => {
-  const origin = UndefinedOr.match(ev.composedPath()[0], { onUndefined: () => ev.target, onDefined: identity })
+  const origin = originOf(ev)
   return {
     type: Bool.match(ev.type === "focusin", { onTrue: (): InputSource.FocusLikeEvent["type"] => "focus", onFalse: () => "blur" }),
     timeStamp: ev.timeStamp,
@@ -521,16 +592,13 @@ const focusWithin = (target: unknown): boolean => {
  * is neither on it nor inside it.
  */
 // Probe: hooks-first, the Reorder round's RF4. As `focusAmongOf` tells a member a focus already within it.
-const focusNow = (target: unknown): Option.Option<InputSource.FocusLikeEvent> => {
-  if (Bool.not(focusWithin(target))) return Option.none()
-  const win = windowOf(target)
-  return Option.map(Option.fromNullOr(deepActiveOf(win.document)), (active): InputSource.FocusLikeEvent => ({
+const focusNow = (target: unknown): Option.Option<InputSource.FocusLikeEvent> =>
+  Option.map(focusedIn(target), (active): InputSource.FocusLikeEvent => ({
     type: "focus",
-    timeStamp: win.performance.now(),
+    timeStamp: windowOf(target).performance.now(),
     visible: focusVisible(active),
     fromTarget: active === target,
   }))
-}
 
 // --- Feeds over many targets (#665's PR 5, Q56): a Batch's members, from one listener set ------------
 
@@ -718,6 +786,8 @@ const innermostActive = (el: Element): Element => {
  * already within a member at subscribe is told as its focus first, so its keys press it from now, as a
  * per-target press opens its keys when `focusWithin` says so.
  */
+// #1126: no focus told again as a key shows it, as `focusOf` tells it: a Keyboard press and a keyboard reorder,
+// its readers, read no `visible`.
 const focusAmongOf = (memberOf: MemberOf): InputFeed.InputFeed<InputSource.TargetEvent<InputSource.FocusLikeEvent>> => (emit) => {
   const win = window
   const listener = (raw: Event): void => {
