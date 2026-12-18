@@ -2835,22 +2835,25 @@ const mixedExitCheck = (exit: unknown, animate: unknown): void => {
 
 /**
  * The `layoutId` twins inside `el`, the element a ward core's ward runs leaves from, handed to their other twins
- * as it starts to leave, as a `show` ward's are (`poppedOf`'s `handBack`): each twin's ward ended, its element
- * kept, and the projection bringing them home as leaving Followers of their Leads. `hold` keeps its leave on
- * until every handover has ended, and while a twin that comes later takes what it still holds. Nothing where
- * the page has built no layout, and nothing handed for a leave it's shown again from before it's asked.
+ * as it starts to leave: each twin's ward ended, its element kept, as an element's is under a `<Presence>`, and
+ * the projection bringing them home as leaving Followers of their Leads, as `poppedOf`'s `handBack` does. `hold`
+ * keeps its leave on until every handover has ended, and while a twin that comes later takes what it still holds.
+ * Where the page has built no layout yet, its twins' wards are ended all the same and nothing is handed, so none
+ * of them starts a flight as the layout lands. Nothing handed for a leave it's shown again from before it's asked.
  */
 // #1124's PR 4: `poppedOf`'s, for core's wards, whose leave `Ward.hold` holds; it goes with `poppedOf`.
 const handedBack = (system: ReturnType<ReturnType<typeof useBuiltProjection>>, el: HTMLElement, shown: Accessor<boolean>, hold: () => () => void): Leaving => {
-  if (Predicate.isUndefined(system)) return HANDED_NOTHING
-  let live = true
-  let drop: (() => void) | undefined
-  let kept: (() => void) | undefined
+  // Ended whether or not the layout is built, as an element's is under a `<Presence>` (#1145): a twin left on
+  // joined a node as the layout landed, and its card flew out to it and back as the leave went.
   // A twin ended ends those inside it with its root, each leaving the set: they're passed by, ended already.
   const inside = within(el)
   Iter.forEach(TWINS, (twin) => {
     if (inside(twin)) twin.end()
   })
+  if (Predicate.isUndefined(system)) return HANDED_NOTHING
+  let live = true
+  let drop: (() => void) | undefined
+  let kept: (() => void) | undefined
   // Held until it's asked: a twin that may come later in this update is asked about at the task's end (#482).
   const asking = hold()
   // Its leave still under way: not let go of, and not shown again.

@@ -449,9 +449,11 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // The storefront's /transitions/waiting (owner, 2026-12-15): createWards' row read in flight only as it's made, so a
 // held update takes it out as it lands, 44, 15 and 27 B gzip: raised by the owner's word (Q88) to above their sizes,
 // inside the same allowance, `s2-instance` at its ceiling.
+// #1145: a leave that starts before the layout lands ends its `layoutId` twins all the same, the same minified bytes
+// in another order, 2 B gzip on `s2-instance` (177,460 B): raised by the owner's word past its ceiling to 173.31.
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
   "h2-ward-elements": 173.11,
-  "s2-instance": 173.3,
+  "s2-instance": 173.31,
   "s2-instance-ward": 173.39,
 }
 

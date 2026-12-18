@@ -20,6 +20,8 @@
 //   comes back, and down as the one above it grows by its `layoutDependency`.
 // - SO9: a `show` view hands the `layoutId` twins inside it home as it starts to leave, one with a `show` of
 //   its own and one with none, each flying home while the view is still on the page.
+// - SO53 (#1145): a `show` view closed before the `layout` Feature arrives leaves by its own exit: as the Feature
+//   lands, the twin inside it starts no flight, its card stays home, and the twin stays where it was drawn.
 // - SO10: a `show` ward that drags is `draggable="false"` with its axis's `touch-action` from its first render, follows the pointer
 //   with its `whileDrag` on while it's held, and drags again once it's hidden and shown again.
 // - SO11: a `show` ward's grip (`createGrip`): a press on it drags the ward, one elsewhere on the ward doesn't,
@@ -112,12 +114,14 @@ import * as UndefinedOr from "effect/UndefinedOr"
 import { type Accessor, createSignal, flush, For, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
 import type * as Drag from "@wardic/core/Drag"
+import { DomLive } from "@wardic/dom"
 import { createDrag, createFocus, createHover, createPress, createScroll, domAnimation } from "@wardic/solid"
 import { createConfigScope, createGrip, createLayoutGroup, createPresence, createReorder, createRune, createWard, createWards, type HookLayoutGroup, type HookWard, makeWard, Presence } from "../src/hooks/index.ts"
 import { isCoreHookWard } from "../src/hooks/core-ward.ts"
 import { w } from "../src/w.tsx"
 import "./browser-commands.ts"
-import { opacityOf, raf, until } from "./browser-helpers.ts"
+import { leftIn, opacityOf, raf, until } from "./browser-helpers.ts"
+import { heldLayout, readThroughLateLayout, twinFliesOut } from "./held-layout.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -163,8 +167,6 @@ const at = (host: HTMLElement, name: string): HTMLElement => host.querySelector(
 const leftOf = (el: Element): number => el.getBoundingClientRect().left
 const topOf = (el: Element): number => el.getBoundingClientRect().top
 
-/** Where `el` is drawn, from `host`'s left. */
-const leftIn = (host: Element, el: Element): number => leftOf(el) - leftOf(host)
 
 /**
  * Until a `show` view's two big twins (SO9's and SO48's) have each been seen flying out from its card, then settled
@@ -655,6 +657,73 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
     expect(ownFlew, "and the one with a show of its own").toBe(true)
     expect(Math.abs(left(at(host, "plain-home")) - plainHome), "home, or all but, as the view went").toBeLessThan(4)
     expect(Math.abs(left(at(host, "own-home")) - ownHome), "both of them").toBeLessThan(4)
+    unmount()
+  })
+
+  it("SO53: a show view closed before the layout Feature arrives leaves by its own exit: as it lands, the card stays home and the twin where it was drawn", async () => {
+    // `layout` held back until the view is leaving.
+    const { load, arrive } = heldLayout()
+    const late = makeWard({ env: DomLive, features: [domAnimation, load] })
+    const [open, setOpen] = createSignal(false)
+    const View = (): JSX.Element => {
+      const frame = late.createWard({ show: open, initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3 } })
+      const card = late.createWard({ layoutId: "so-late" })
+      /** The view's twin: made each time it's shown, as a view's insides are. */
+      const Insides = (): JSX.Element => {
+        const big = late.createWard({ layoutId: "so-late" })
+        return <div class="so-big" data-part="big" {...big} />
+      }
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{".so-home{position:absolute;left:20px;top:300px;width:60px;height:60px}.so-big{position:absolute;left:260px;top:20px;width:120px;height:120px}"}</style>
+          <div class="so-home" data-part="home" {...card} />
+          <Show when={frame.mounted()}>
+            <div data-part="view" {...frame}>
+              <Insides />
+            </div>
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    const home = at(host, "home")
+    const homeAt = leftIn(host, home)
+    setOpen(true)
+    flush()
+    await until(() => at(host, "view") !== null, 2000, "the view on the page")
+    const view = at(host, "view")
+    const big = at(host, "big")
+    await raf()
+    await raf()
+    const bigAt = leftIn(host, big)
+    let cardOut = 0
+    let bigOut = 0
+    let bigLeastOpacity = 1
+    // Closed, and the Feature let in as the view fades.
+    await readThroughLateLayout(
+      () => setOpen(false),
+      arrive,
+      () => !view.isConnected,
+      () => {
+        cardOut = Math.max(cardOut, Math.abs(leftIn(host, home) - homeAt))
+        if (!big.isConnected) return
+        bigOut = Math.max(bigOut, Math.abs(leftIn(host, big) - bigAt))
+        bigLeastOpacity = Math.min(bigLeastOpacity, Number(getComputedStyle(big).opacity))
+      },
+    )
+    expect(cardOut, "the card at home on every frame, as the Feature landed and after the view went").toBeLessThan(1)
+    expect(bigOut, "the twin where it was drawn while the view faded").toBeLessThan(1)
+    expect(bigLeastOpacity, "its own opacity untouched: the view's fade is what hides it").toBeGreaterThan(0.99)
+    const flew = await twinFliesOut(
+      () => setOpen(true),
+      () => {
+        const again = host.querySelector('[data-part="big"]')
+        if (again === null) return undefined
+        return leftIn(host, again)
+      },
+      260,
+    )
+    expect(flew, "the layout on the page by then: the view opened again, its twin flies out from the card").toBe(true)
     unmount()
   })
 
