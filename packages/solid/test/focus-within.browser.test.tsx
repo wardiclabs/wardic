@@ -16,8 +16,22 @@
 // - FWS7: the hooks' own `createWard` brings the `focus` Feature for `whileFocusWithin` as it's used.
 // - FWS8: with no key, a listener brings the `focus` Feature and hears its own visible focus; a click's focus
 //   first tells nothing (no lone `focusEnd`); with both keys, the events follow within.
+// - FWS9 (#1126): a click's focus inside that a key then shows, as the browser's `:focus-visible` does:
+//   `focusing({ within: true, visible: true })` turns on, `whileFocusWithin` lights, and `focusStart` is told once.
+// - FWS10 (#1126): a button's own click focus that a key then shows: `focusing({ visible: true })` turns on and
+//   `whileFocus` lights.
+// - FWS11 (#1126): a read first asked after the click, its watch begun with the focus already there unshown:
+//   it turns on at the key too.
+// - FWS12 (#1126): the page's focus feed tells a focus a key shows once, and hears no key after it: more keys
+//   while it shows tell nothing more.
+import * as InputSource from "@wardic/core/InputSource"
 import { DomLive } from "@wardic/dom"
+import * as DomInput from "@wardic/dom/DomInput"
 import { domAnimation } from "@wardic/solid"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import { constVoid } from "effect/Function"
+import * as Layer from "effect/Layer"
 import { afterEach, describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
 import { createWard as autoWard, makeWard, type WardFocusInfo } from "../src/hooks/index.ts"
@@ -235,6 +249,83 @@ describe("focus within (#1110)", () => {
     await commands.realKey("press", "Tab")
     await until(() => both.length === 2, 2000, "a start and an end")
     expect(both).toEqual(["start true", "end true"])
+    scene.unmount()
+  })
+})
+
+describe("a focus a key makes visible (#1126)", () => {
+  it("FWS9: a click's focus inside a key then shows: focusing({ within, visible }) and whileFocusWithin turn on, one focusStart", async () => {
+    const scene = chipOf({ whileFocusWithin: { opacity: 1 } })
+    const ward = scene.ward()
+    const starts: Array<string> = []
+    ward.on("focusStart", (info) => starts.push(`start ${info.within}`))
+    // Read before the click: each read's watch begins as the page settles.
+    const readAll = () => `${ward.focusing({ within: true })} ${ward.focusing({ within: true, visible: true })}`
+    expect(readAll(), "nothing focused").toBe("false false")
+    await until(() => opacityOf(scene.chip()) === 0.4, 2000, "at rest")
+    await mouse.down(centreOf(scene.box()))
+    await mouse.up(centreOf(scene.box()))
+    await until(() => readAll() === "true false", 2000, "within, not shown")
+    expect(scene.box().matches(":focus-visible"), "the browser doesn't show a click's focus").toBe(false)
+    await commands.realKey("press", "Space")
+    expect(scene.box().matches(":focus-visible"), "the browser shows it after a key").toBe(true)
+    await until(() => readAll() === "true true", 2000, "shown after the key")
+    await until(() => opacityOf(scene.chip()) === 1, 2000, "whileFocusWithin lit")
+    expect(starts, "one start").toEqual(["start true"])
+    scene.unmount()
+  })
+
+  it("FWS10: a button's own click focus a key then shows: focusing({ visible: true }) and whileFocus turn on", async () => {
+    let ward!: ReturnType<typeof createWard>
+    const Own = () => {
+      ward = createWard({ initial: { opacity: 0.4 }, animate: { opacity: 0.4 }, whileFocus: { opacity: 1 }, transition: FAST })
+      return <button data-own {...ward}>own</button>
+    }
+    const { host, unmount } = mount(() => <Own />)
+    const button = () => host.querySelector<HTMLElement>("[data-own]")!
+    const readAll = () => `${ward.focusing()} ${ward.focusing({ visible: true })}`
+    expect(readAll(), "nothing focused").toBe("false false")
+    await until(() => opacityOf(button()) === 0.4, 2000, "at rest")
+    await mouse.down(centreOf(button()))
+    await mouse.up(centreOf(button()))
+    await until(() => readAll() === "true false", 2000, "its own, not shown")
+    expect(button().matches(":focus-visible"), "the browser doesn't show a click's focus").toBe(false)
+    await commands.realKey("press", "a")
+    expect(button().matches(":focus-visible"), "the browser shows it after a key").toBe(true)
+    await until(() => readAll() === "true true", 2000, "shown after the key")
+    await until(() => opacityOf(button()) === 1, 2000, "whileFocus lit")
+    unmount()
+  })
+
+  it("FWS11: a read first asked after the click's focus turns on at the key", async () => {
+    const scene = chipOf({})
+    await paintedReads(() => undefined, 4)
+    await mouse.down(centreOf(scene.box()))
+    await mouse.up(centreOf(scene.box()))
+    expect(document.activeElement, "the click focused the checkbox").toBe(scene.box())
+    const ward = scene.ward()
+    // Its watch begins now, with the click's focus already inside.
+    const read = () => ward.focusing({ within: true, visible: true })
+    expect(read(), "not shown").toBe(false)
+    await paintedReads(() => undefined, 4)
+    await commands.realKey("press", "Space")
+    expect(scene.box().matches(":focus-visible"), "the browser shows it after a key").toBe(true)
+    await until(() => read(), 2000, "shown after the key")
+    scene.unmount()
+  })
+
+  it("FWS12: the page's focus feed tells a focus a key shows once, and more keys nothing", async () => {
+    const scene = chipOf({})
+    const input = Effect.runSync(Effect.scoped(Layer.build(DomInput.layer))).pipe(Context.get(InputSource.InputSource))
+    const told: Array<string> = []
+    const off = input.focus(scene.chip())((e) => told.push(`${e.type} ${e.visible}`), constVoid)
+    await mouse.down(centreOf(scene.box()))
+    await mouse.up(centreOf(scene.box()))
+    await commands.realKey("press", "Space")
+    await commands.realKey("press", "Space")
+    await commands.realKey("press", "a")
+    off()
+    expect(told, "the click's, then the key's once").toEqual(["focus false", "focus true"])
     scene.unmount()
   })
 })

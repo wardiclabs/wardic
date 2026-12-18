@@ -319,8 +319,10 @@ export interface SettledEvent extends SubjectEvent {
 /**
  * A move of the focus on or inside a Subject, as its Environment tells it: a focus or a blur, whether it's
  * the Subject's own or something's inside it, whether the Environment shows it (a keyboard's, not a
- * click's), and, for a blur, whether the focus stays inside it.
+ * click's), and, for a blur, whether the focus stays inside it. A focus it didn't show is told again, shown,
+ * once the Environment comes to show it while the focus stays: at a key pressed after a click, say.
  */
+// #1126.
 export interface FocusMoveEvent extends SubjectEvent {
   readonly type: "focus" | "blur"
   readonly fromTarget: boolean

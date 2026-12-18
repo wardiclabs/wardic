@@ -271,7 +271,11 @@ export class InputSource extends Context.Service<InputSource, {
   readonly keyboard: (target: unknown) => InputFeed.InputFeed<KeyboardLikeEvent>
   // No wheel until a recognizer needs one, which then defines it and its units (ADR-0036,
   // *Amendment (#189)*).
-  /** `target` taking and losing focus, and whatever inside it does. */
+  /**
+   * `target` taking and losing focus, and whatever inside it does. A focus the Environment didn't show is
+   * told again, shown, once it comes to show it while the focus stays: at a key pressed after a click, say.
+   */
+  // #1126.
   readonly focus: (target: unknown) => InputFeed.InputFeed<FocusLikeEvent>
   /**
    * Whether focus is now on `target` or inside it, from an Environment that can say. A keyboard press
@@ -315,10 +319,12 @@ export class InputSource extends Context.Service<InputSource, {
   readonly pointerAmong?: ((memberOf: (node: unknown) => Option.Option<unknown>) => InputFeed.InputFeed<TargetEvent<PointerLikeEvent>>) | undefined
   /**
    * The focus and blur of many targets and of whatever inside each, from one source, each told with the
-   * target it's for, as its `memberOf` names it: what `focus(target)` would tell it, and at its start a
-   * focus already within one. Absent: no key presses a target among them.
+   * target it's for, as its `memberOf` names it: what `focus(target)` would tell it, but for a focus told
+   * again as it comes to show, and at its start a focus already within one. Absent: no key presses a target
+   * among them.
    */
-  // #665's PR 5 (Q57): a **Keyboard press** on a Batch's member.
+  // #665's PR 5 (Q57): a **Keyboard press** on a Batch's member. #1126: none of its readers, a Keyboard
+  // press's and a keyboard reorder's, reads `visible`, so a focus a key shows isn't told again.
   readonly focusAmong?: ((memberOf: (node: unknown) => Option.Option<unknown>) => InputFeed.InputFeed<TargetEvent<FocusLikeEvent>>) | undefined
 }>()("@wardic/core/InputSource") {}
 
