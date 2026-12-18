@@ -199,6 +199,18 @@ const harness = (
 }
 
 /**
+ * Zero-delay tasks, with no frame pumped, until `done`; it fails as `what` after `timeoutMs`. A Feature's chunk comes
+ * from the dev server, so a wait for it is bounded by time: 50 tasks, ~280 ms, ran out before it on a busy CI (#1146).
+ */
+const untilTasks = async (done: () => boolean, what: string, timeoutMs = 4000): Promise<void> => {
+  const start = performance.now()
+  while (!done()) {
+    if (performance.now() - start >= timeoutMs) throw new Error(`untilTasks: ${what} still false after ${timeoutMs} ms`)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+}
+
+/**
  * What a ward that brings its own Features is given: dom's loads, as the hooks' `createWard` gives them. One given
  * none brings none (#1124's PR 4, Q16 (b)).
  */
@@ -781,12 +793,8 @@ describe("D20: a wide-gamut colour", () => {
     const has = (): boolean => GestureFeatures.hasService(h.page.registry.built(), Keys.Colors)
     expect(has()).toBe(false)
     Ward.attachUnsafe(ward, element)
-    for (let i = 0; i < 50; i++) {
-      if (has()) break
-      // Tasks alone, no frame drawn: its leg never runs, so its target is what asks.
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    }
-    expect(has()).toBe(true)
+    // Tasks alone, no frame pumped: its leg never runs, so its target is what asks.
+    await untilTasks(has, "the `colors` Feature built")
   })
 })
 
