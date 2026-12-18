@@ -332,11 +332,14 @@ const GATE = 1.01
 // words' gesture and layout callbacks, joined as given, and Solid 2's reactivity's `memo` and `signal`, which core's
 // variant node takes. 3b's review fixes (the owner's word, Q43), each to the next 0.1 KB above its size: `s2-slim` by
 // 0.3, the scene apps by 0.5, 0.4 and 0.4: Solid 2's variant node run on core's, and a leader's `followers` read by
-// core, Solid's copies gone (core +4.6, solid -3.8 KB minified).
+// core, Solid's copies gone (core +4.6, solid -3.8 KB minified). #1126 (the owner's word at its size check, past the
+// grill's 0.2 KB, Q9), raised to its size to two places, `f-slim` to 206.28 (211,229 B), 209 B gzip over
+// `origin/solid-next` (fd37f2c8): a focus a key makes visible told again, its keys heard while a focus that doesn't
+// show is on the element.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
   "s2-slim": 145.3,
-  "f-slim": 206.1,
+  "f-slim": 206.28,
   "t2-attach": 261.1,
   "t2-features": 267.5,
   "t2-attach-features": 266.0,
