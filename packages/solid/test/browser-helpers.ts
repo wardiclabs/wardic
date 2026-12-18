@@ -19,6 +19,8 @@ export const busy = (ms: number): void => {
 }
 
 export const leftOf = (el: Element): number => el.getBoundingClientRect().left
+/** Where `el` is drawn, from `host`'s left. */
+export const leftIn = (host: Element, el: Element): number => leftOf(el) - leftOf(host)
 export const topOf = (el: Element): number => el.getBoundingClientRect().top
 export const widthOf = (el: Element): number => el.getBoundingClientRect().width
 export const opacityOf = (el: HTMLElement): number => Number(el.style.opacity || "0")

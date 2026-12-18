@@ -26,6 +26,8 @@
 //   one there at first has no entrance, and the next is at its Starting style the first time it's seen.
 // - HP14: wards made by hooks, under a `<Presence>` round what its author doesn't take away. A page's root
 //   and a ward inside it both run their exits after the page's owner has ended, with nothing built for it.
+// - HP77, HP78 (#1145): a presence's value, and a list's row, that leave before the `layout` Feature arrives leave by
+//   their own exits: as it lands, the twin inside starts no flight, and its card stays home.
 import { DomLive } from "@wardic/dom"
 import { createHover, domAnimation, layout, wardic, WardicProvider } from "@wardic/solid"
 import * as Bool from "effect/Boolean"
@@ -35,8 +37,9 @@ import type { JSX } from "@solidjs/web"
 import { type Accessor, children, createEffect, createMemo, createSignal, flush, For, Loading, Show, untrack } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { createRune, createPresence, createPresenceRef, type HookWard, makeWard, type AnyRune, Presence, type PresenceRef, type RowWard } from "../src/hooks/index.ts"
-import { raf, until } from "./browser-helpers.ts"
+import { leftIn, raf, until } from "./browser-helpers.ts"
 import { allowDiagnostic } from "./diagnostics.ts"
+import { heldLayout, readThroughLateLayout, twinFliesOut } from "./held-layout.ts"
 import { mount } from "./mount.tsx"
 
 const { createWard, createWards } = makeWard({ env: DomLive, features: [domAnimation, layout] })
@@ -3186,3 +3189,109 @@ const closedMidFlight = async (host: HTMLElement, open: () => void, close: () =>
   )
   return { atRest, trace: `closed at ${at}, then (the view's twin / the twin inside it) ${trace.join(" ")}` }
 }
+
+/** What leaves fades over 0.3 s: long enough for the Feature to land while it's still on the page. */
+const FADES = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { type: "tween", duration: 0.3 } } as const
+
+/**
+ * A twin in `host` leaving by `leave` before the held `layout` arrives, let in by `arrive` ({@link readThroughLateLayout}):
+ * how far its card went from home at most, and whether a twin shown again by `open` then flies out from it, the
+ * Feature on the page by then (#1145).
+ */
+const lateLanding = async (host: HTMLElement, leave: () => void, arrive: () => void, open: () => void): Promise<{ readonly cardOut: number; readonly flew: boolean }> => {
+  const card = host.querySelector<HTMLElement>("[data-card]")!
+  const big = (): HTMLElement | null => host.querySelector<HTMLElement>("[data-big]")
+  const home = leftIn(host, card)
+  await until(() => big() !== null, 2000, "the twin on the page")
+  const leaving = big()!
+  await raf()
+  await raf()
+  let cardOut = 0
+  await readThroughLateLayout(
+    leave,
+    arrive,
+    () => !leaving.isConnected,
+    () => {
+      cardOut = Math.max(cardOut, Math.abs(leftIn(host, card) - home))
+    },
+  )
+  const flew = await twinFliesOut(
+    open,
+    () => {
+      const again = big()
+      if (again === null) return undefined
+      return leftIn(host, again)
+    },
+    REST,
+  )
+  return { cardOut, flew }
+}
+
+describe("a leave started before the layout Feature arrives (#1145)", () => {
+  it("HP77: a presence's value closed before the layout Feature arrives leaves by its own exit: as it lands, the card stays home", async () => {
+    const { load, arrive } = heldLayout()
+    const late = makeWard({ env: DomLive, features: [domAnimation, load] })
+    const [open, setOpen] = createSignal<string | undefined>(undefined)
+    const View = (): JSX.Element => {
+      const frame = late.createWard(FADES)
+      const shown = createPresence(frame, open)
+      const card = late.createWard({ layoutId: "late" })
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <div class="hp-home" data-card {...card} />
+          <Show when={shown()} keyed>
+            {(name) => {
+              const big = late.createWard({ layoutId: "late" })
+              return (
+                <div data-view={name} {...frame}>
+                  <div class="hp-big" data-big {...big} />
+                </div>
+              )
+            }}
+          </Show>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    setOpen("a")
+    flush()
+    const { cardOut, flew } = await lateLanding(host, () => setOpen(undefined), arrive, () => setOpen("b"))
+    expect(cardOut, "the card at home on every frame, as the Feature landed and after the view went").toBeLessThan(1)
+    expect(flew, "the layout on the page by then: the next value's twin flies out from the card").toBe(true)
+    unmount()
+  })
+
+  it("HP78: a list's row taken out before the layout Feature arrives leaves by its own exit: as it lands, the card stays home", async () => {
+    const { load, arrive } = heldLayout()
+    const late = makeWard({ env: DomLive, features: [domAnimation, load] })
+    const [items, setItems] = createSignal<ReadonlyArray<string>>([])
+    const View = (): JSX.Element => {
+      const rows = late.createWards(items, FADES)
+      const card = late.createWard({ layoutId: "late" })
+      return (
+        <section style={{ position: "relative", width: "600px", height: "400px" }}>
+          <style>{TWIN_CSS}</style>
+          <div class="hp-home" data-card {...card} />
+          <For each={rows()}>
+            {(row) => {
+              const big = late.createWard({ layoutId: "late" })
+              return (
+                <div data-row={row.item} {...row}>
+                  <div class="hp-big" data-big {...big} />
+                </div>
+              )
+            }}
+          </For>
+        </section>
+      )
+    }
+    const { host, unmount } = mount(() => <View />)
+    setItems(["a"])
+    flush()
+    const { cardOut, flew } = await lateLanding(host, () => setItems([]), arrive, () => setItems(["b"]))
+    expect(cardOut, "the card at home on every frame, as the Feature landed and after the row went").toBeLessThan(1)
+    expect(flew, "the layout on the page by then: the next row's twin flies out from the card").toBe(true)
+    unmount()
+  })
+})
