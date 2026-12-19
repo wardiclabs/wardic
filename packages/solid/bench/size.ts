@@ -335,11 +335,14 @@ const GATE = 1.01
 // core, Solid's copies gone (core +4.6, solid -3.8 KB minified). #1126 (the owner's word at its size check, past the
 // grill's 0.2 KB, Q9), raised to its size to two places, `f-slim` to 206.28 (211,229 B), 209 B gzip over
 // `origin/solid-next` (fd37f2c8): a focus a key makes visible told again, its keys heard while a focus that doesn't
-// show is on the element.
+// show is on the element. #1128 (the owner's word at its size check, past the grill's 0.2 KB, Q5), raised to its size
+// to two places, `f-slim` to 206.61 (211,566 B), 337 B gzip over `origin/solid-next` (381d5419): a Ward mounting on a
+// Subject takes over the animations from code under way on it, with the keys each still draws, and one played again
+// after the mount runs through it.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
   "s2-slim": 145.3,
-  "f-slim": 206.28,
+  "f-slim": 206.61,
   "t2-attach": 261.1,
   "t2-features": 267.5,
   "t2-attach-features": 266.0,
