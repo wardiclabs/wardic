@@ -13,13 +13,20 @@
 // - S3: coming and going (Q5, Q29): a `show` ward's Subject hidden once its exit has landed and shown as it
 //   comes back, `visible` untouched at the attach and at the component's end, and hidden at once where its
 //   `show` is off from the start; given `parent`, it joins and leaves the scene, disposed after with `dispose`.
-import { animate, createStage, createWard, type StageWard } from "@wardic/solid/three"
+import { animate, createFrameEffect, createRune, createStage, createWard, type StageWard } from "@wardic/solid/three"
 import * as WardicThree from "@wardic/three/WardicThree"
 import { createEffect, createRoot, createSignal, DEV, flush, untrack } from "solid-js"
 import { Group } from "three"
 import { describe, expect, it, vi } from "vitest"
 import { allowDiagnostic } from "../diagnostics.ts"
 import { coded, later, LINEAR, meshOf, mounted, stageOf } from "./harness.tsx"
+
+/** Turn the vase's spin: a turn every 40 s, on and on. */
+const SPIN = { rotateY: [0, 360] }
+const SPINNING = { duration: 40, ease: "linear", repeat: Infinity } as const
+
+/** `radians` in degrees. */
+const degreesOf = (radians: number): number => (radians * 180) / Math.PI
 
 describe("a ward before and after its attach (S1)", () => {
   it("S1: before its attach nothing moves, and a read gives its initial, else the key's identity, else nothing", async () => {
@@ -114,6 +121,59 @@ describe("a ward before and after its attach (S1)", () => {
     void animate(crate, { x: 3 }, LINEAR)
     await frames(14)
     expect(mesh.position.x, "after the attach it runs").toBeCloseTo(3)
+  })
+
+  // #1128: the Turn the vase page's spin, begun before the ward had mounted its Subject, was never stopped by
+  // a later `animate`, which landed and then gave way to it again.
+  it("S1: animate in its component's body, after the attach, runs on as the ward mounts, and a later one takes its keys", async () => {
+    const { mesh, stage, frames } = stageOf()
+    let turns!: StageWard
+    mounted(() => {
+      turns = createWard()
+      stage.attach(turns, mesh)
+      void animate(turns, SPIN, SPINNING)
+    })
+    await frames(3)
+    expect(mesh.rotation.y, "it spins").toBeGreaterThan(0)
+    void animate(turns, { rotateY: 90 }, { duration: 0 })
+    await frames(3)
+    expect(degreesOf(mesh.rotation.y)).toBeCloseTo(90)
+  })
+
+  it("S1: a pan's moves turn a Subject spinning from its component's body, as Turn the vase's do", async () => {
+    const { scene, mesh, stage, frames } = stageOf()
+    const turntable = new Group()
+    turntable.add(mesh)
+    scene.add(turntable)
+    // Turn the vase's rune: each move turns it by how far the pointer has gone since the pan began.
+    const turnsByPan = (turns: StageWard) =>
+      createRune((ward) => {
+        const turned = turns.read("rotateY")
+        let from: number | undefined
+        createFrameEffect(ward.when("pan"), (pan) => {
+          if (from === undefined) from = turned() as number
+          void animate(turns, { rotateY: from + pan.offset.x * 0.5 }, { duration: 0 })
+        })
+        return {}
+      })
+    let turns!: StageWard
+    mounted(() => {
+      turns = createWard()
+      stage.attach(turns, turntable)
+      stage.attach(createWard(turnsByPan(turns)), mesh)
+      void animate(turns, SPIN, SPINNING)
+    })
+    await frames(3)
+    stage.pointer.over(mesh)
+    stage.pointer.down()
+    const at = stage.pointer.position()
+    const before = degreesOf(turntable.rotation.y)
+    stage.pointer.at(at.x + 40, at.y)
+    await frames(1)
+    stage.pointer.at(at.x + 80, at.y)
+    await frames(5)
+    expect(degreesOf(turntable.rotation.y), "turned 0.5° a pixel, and held").toBeCloseTo(before + 40, 0)
+    stage.pointer.up()
   })
 
   it("S1: a ward read bare in its component's body, then attached: the component runs once, and an effect still follows the attach", async () => {

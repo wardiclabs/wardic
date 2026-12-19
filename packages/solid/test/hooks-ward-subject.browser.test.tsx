@@ -373,6 +373,26 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
     expect(box.x, "nothing moved").toBe(0)
     expect(reported, "once for the box, once for the ward").toBe(2)
   })
+
+  // #1128: begun before the ward mounted its element, a run went on on a spine of its own, which a later run
+  // through the ward's never took a key from.
+  it("WS11: a run begun from the element's `ref`, before its ward mounts, runs on under it, and a later run takes its key", async () => {
+    let early!: WardicPlaybackControls
+    let run!: () => PromiseLike<unknown>
+    const { host } = mount(() => {
+      const card = createWard()
+      const [, animate] = createAnimate()
+      run = () => animate(card, { x: -50 }, LINEAR)
+      return <div {...card} ref={[card, (el: HTMLElement) => void (early = animate(el, { x: 100 }, { type: "tween", duration: 1, ease: "linear" }))]} />
+    })
+    const card = host.querySelector("div")!
+    await wait(150)
+    expect(xOf(card), "it runs").toBeGreaterThan(5)
+    await run()
+    await wait(1100)
+    expect(xOf(card), "the later run's, held").toBeCloseTo(-50, 0)
+    expect(early.state).toBe("idle")
+  })
 })
 
 /** A Stage over `@wardic/object`, as `scene-hooks.stage.test.tsx` makes one: its wards a Stage's, to hand the page. */
