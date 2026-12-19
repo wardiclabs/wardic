@@ -1,5 +1,12 @@
 # @wardic/test
 
+## 1.4.4
+
+### Patch Changes
+
+- Updated dependencies [ea9e97d]
+  - @wardic/core@1.4.4
+
 ## 1.4.3
 
 ### Patch Changes
