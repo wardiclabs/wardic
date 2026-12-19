@@ -35,6 +35,8 @@
 //   point, then at each move over the element; after the leave a move tells nothing.
 // - GX20 (#397): at the enter, `hoverStart` is told before `hover`.
 // - GX21 (#397): touch never hovers: a finger's enter and moves tell no `hover`.
+// - GX22 (#1126): a `wardic.button`'s `whileFocus` at a click's focus that a key then shows, as the browser's
+//   `:focus-visible` does, not at the click.
 import { DomLive } from "@wardic/dom"
 import { Reorder, type Ward, ward, type WardConfig, wardic, WardicProvider } from "@wardic/solid"
 import type { JSX } from "@solidjs/web"
@@ -44,6 +46,7 @@ import { commands } from "vitest/browser"
 import "./browser-commands.ts"
 import { CLEAR, raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
+import { centreOf, mouse } from "./real-mouse.ts"
 
 const BOX = { ...CLEAR, width: "60px", height: "60px" } as const
 
@@ -583,5 +586,32 @@ describe("a ward's in-view and focus layers on Solid 2 (#273)", () => {
     finger("pointerenter", 130, 140)
     finger("pointermove", 140, 145)
     expect(await settledWithin(touched, 10), "a finger hovers nothing").toBe(false)
+  })
+
+  it("GX22: a wardic.button's whileFocus at a click's focus that a key then shows", async () => {
+    let el!: HTMLElement
+    const { unmount } = mount(() => (
+      <WardicProvider env={DomLive}>
+        <wardic.button
+          ref={(n: HTMLButtonElement) => (el = n)}
+          initial={{ opacity: 0.2 }}
+          animate={{ opacity: 0.2 }}
+          whileFocus={{ opacity: 1 }}
+          transition={{ type: "tween", duration: 0.05 }}
+          // Hit by the real mouse: not `CLEAR`'s.
+          style={{ width: "60px", height: "60px" }}
+        />
+      </WardicProvider>
+    ))
+    for (let i = 0; i < 3; i++) await raf()
+    await mouse.down(centreOf(el))
+    await mouse.up(centreOf(el))
+    expect(document.activeElement, "focused by the click").toBe(el)
+    for (let i = 0; i < 6; i++) await raf()
+    expect(Number(el.style.opacity), "a click's focus doesn't show").toBe(0.2)
+    await commands.realKey("press", "a")
+    expect(el.matches(":focus-visible"), "the browser shows it after a key").toBe(true)
+    await until(() => Number(el.style.opacity) === 1, 2000, "whileFocus at the key")
+    unmount()
   })
 })
