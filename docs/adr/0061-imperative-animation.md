@@ -712,3 +712,46 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 - **Mutation:** with the gone check taken out, WS8 fails, the run taking its 0.3 s on the detached element.
 
 **Size:** no Solid app bundles `createAnimate`. `f-slim` grew under 0.1 KB gzip (202.6 → 202.7), at its budget.
+
+## Amendment (#1128, 2026-12-19): a Ward mounting on a Subject takes over the animations running on it
+
+**What happened.** On the Solid 2 storefront's Turn the vase, dragging the vase didn't turn it.
+- **Not the pan:** in a real Chromium a 20-move drag told `when("pan")` 20 times, and each move's `animate(turns, { rotateY }, { duration: 0 })` landed and resolved. By the next frame the turntable was back on its spin's track.
+- **The cause:** the spin starts in the component's body, right after `stage.attach(turns, turntable)`, and the Stage's ward mounts its Subject later, in an effect. A call is routed by `registerAnimatable`'s map, so the spin ran on the turntable's plain spine (decision 4), with a gate id of its own. Every later call went through the ward's spine, and decision 3's latest-wins takes a key within one spine only, so the spin was never stopped and its frames won.
+- **Every Environment had it:** an object, a page element animated from its `ref` before its ward mounts, a scene's Subject. A call made after the mount kept latest-wins, and `main`'s demo, whose turntable has no ward, never hit it.
+
+**Decided** (#1128's grill, Q1–Q13 each as recommended):
+1. **A call made before the mount behaves as one made after it** (Q1). A ward mounting on a Subject takes over the Imperative animations running on its plain spine (Q2, A: in core, for every Environment and binding). Rejected: a take across spines, a scene's `animate` waiting for the mount, and the Stage's ward mounting at the attach.
+2. **Its keys are noted with the ward's own target** (Q6), as a call made just after the mount's are: a key the ward's target names stays the animation's until that target changes. A take-over comes before the ward's first Retarget, so each key it takes is noted at that Retarget.
+3. **Its controls work on** (Q7): the promise, `state`, `ended`, `stop`, `cancel`, `complete`, `pause`, `play`, seeking and `onComplete`. It lands, or ends taken over, as it would have on its own spine.
+4. **Only what's running is taken over at the mount** (Q8). A call that landed has handed nothing over: its values are the Subject's, which the ward starts from as from any. The ward's `initial` is still written as it mounts.
+5. **The demo stays as it is** (Q13): a spin begun in the component's body reads naturally, and is what a Motion port writes.
+
+**Reviewed** (two-axis review, standards and spec), and fixed before the PR:
+- **A key a later call had taken stays that call's.** The first cut took every key the animation named, so a call that had lost `x` to a later one before the mount took it back as it was moved: the later call had landed, and nothing took `x` again. Q1 asks for what a call made after the mount does, which keeps the loss. It now takes only the keys its legs still draw.
+- **An early call played again after the mount runs through the ward's spine.** One not running at the mount (landed, stopped or cancelled) and then played, sought or cancelled ran on its plain spine again, back in the gate, and fought the ward. Q1 again: it now moves as it runs, and takes every key there, as a call made then does.
+- **Left alone, and filed:** a plain spine's values go stale while a ward animates its Subject, so a plain call after the ward leaves starts from them (#1152, older than this); and on the page a ward's `transform` drops a key a landed plain call set (#1153, older too). Forgetting the moved keys' values fixed #1152 on objects and scenes but not on the page, whose plain spine reads its start links once.
+- **Standards:** the Set walked with `Iter.forEach`, guards for `&&`, its get-or-make one helper; the note's type `Spine.TakenNote`; `takeEach` given its notes, so the move notes as a run does.
+
+**Built:**
+- **`registerAnimatable`** takes over the Subject's animations under way, in the order they last ran (`underWay`, a Set per Subject, an animation moved to its end at each run), so the latest keeps the keys they share. It makes the ward's spine's host only when there are some. The Set is the Subject's, whatever its gate, as `wardedSubjects` routes every call to the Subject through the ward's spine.
+- **The plain wrapper** (`trackOf`): taken over, it leaves the gate and `underWay`, and from then runs only through the ward's spine. Not under way, its next `run` or `cancel` finds the ward (`wardedSubjects`) and moves there first.
+- **`imperativeTrackOf`** binds what its legs, landing and controls work with to a host it can change (`rehost`, the same names as the `let` that first binds them):
+  - **`moveTo(host)`,** under way: its legs end where they are on the plain spine, as a run's do. It takes the keys its legs still draw, and the built legs start again from the Playhead's time, so the motion goes on unbroken. A key it had lost is given up again at once, whatever drew it on the ward's spine kept (a binding may register after its first Retarget), so its legs draw only the rest and it ends taken over, as it would have.
+  - **`rehost(host)`,** not under way: its next run takes every key there.
+  - **The note** (Q6, `takenOverNotesOf`): the ward's last Retarget's target, or, before its first, `Spine.NOTED_AT_RETARGET`, which that Retarget replaces with its target for the key.
+- **The spine** gains that one branch in its Retarget's loop over the keys an Imperative animation holds. The loop was already the Retarget's side of decision 3; ADR-0067's *Amendment (#746)* moved the track out of the spine, not this loop. Every app ships the branch.
+
+**Tests** (each failed first, on `solid-next` 381d5419 or on the review's first cut, or was mutation-checked):
+- **W11** in core's shared ward cases (`ward-cases.ts`), on objects in Node and on the page in Chromium. The harness reads `opacity` too, a key the page draws apart from its transform, so #1153 doesn't decide a case:
+  - a call begun before the attach runs on, and a later one takes its key, which holds, the first ending `{ landed: false }`;
+  - its controls under the ward: a pause holds it, and a cancel puts its key back where it began. Mutation: the gate id left the plain spine's, the cancel landed at 5, not 0;
+  - a seek runs it from there, and `complete()` lands it, `finished` resolving and `state` `"finished"`;
+  - a key a later call took before the attach stays that call's, and the one taken over ends without landing. On the first cut `x` went back to 100;
+  - one that had landed, played again after the attach, takes its key from a call made since. On `solid-next` and the first cut, `x` ended at the later call's 0;
+  - a key the ward's own target names stays the call's until that target changes. Mutation: with the note left out, the ward took the key back at once.
+- **The Stage** (`ward.three.test.tsx`, Node): a spin begun in the component's body after the attach, then an instant call, which holds (0.9° on `solid-next`, where 90° was asked); and Turn the vase's rune, a pan's moves turning the spinning turntable 0.5° a pixel (1.35° on `solid-next`, where 40.45° was asked).
+- **The page** (`hooks-ward-subject.browser.test.tsx`, **WS11**): a run begun from the element's `ref`, before its ward mounts, then a later run, which holds (100 on `solid-next`, where -50 was asked).
+- **Mutations** (one at a time, against W11 on objects): six; four caught. The two missed are kept as guards: the wrapper's `moved`, which `run` finds again through `wardedSubjects` while the ward is on; and keeping a lost key's owner on the ward's spine, which only a binding registering after its first Retarget meets.
+
+**Size:** core grows 158 B minified in every app (the spine's branch) and 1.1 KB in the apps with an Imperative animation. Over `origin/solid-next` (381d5419), gzip: `f-slim` 337 B, the scene apps 361–433 B, the Solid 2 apps 31–85 B. Past the grill's 0.2 KB an app (Q5), so the owner was asked, and accepted it at its size check: `f-slim` raised to 206.61 and eight Solid 2 budgets to their sizes; the scene apps stay inside their own.

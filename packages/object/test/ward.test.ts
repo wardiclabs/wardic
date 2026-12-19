@@ -15,6 +15,7 @@ import { wardCases } from "../../core/test/ward-cases.ts"
 interface Box {
   x: number
   y: number
+  opacity: number
 }
 
 const FRAME = 1000 / 60
@@ -33,7 +34,7 @@ wardCases<Box>({
       offShow: (subject) => off.has(subject),
     }
   },
-  subject: (x = 0, y = 0) => ({ x, y }),
+  subject: (x = 0, y = 0) => ({ x, y, opacity: 1 }),
   valueOf: (subject, key) => subject[key],
 })
 

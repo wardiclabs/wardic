@@ -154,8 +154,16 @@ const box = (): HTMLElement => {
   return element
 }
 
-/** An element's drawn translate on `key`'s axis: as written on it, so one off show (`display: none`) still reads. */
-const drawn = (element: HTMLElement, key: "x" | "y"): number => {
+/** An element's opacity as written on it: 1 where none is. */
+const opacityOf = (element: HTMLElement): number => {
+  const written = element.style.opacity
+  if (written === "") return 1
+  return Number(written)
+}
+
+/** An element's drawn translate on `key`'s axis, or its opacity: as written on it, so one off show (`display: none`) still reads. */
+const drawn = (element: HTMLElement, key: "x" | "y" | "opacity"): number => {
+  if (key === "opacity") return opacityOf(element)
   const transform = element.style.transform
   if (transform === "") return 0
   if (transform === "none") return 0

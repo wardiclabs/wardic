@@ -10,7 +10,8 @@
  * - **A plain Subject** animates through a spine of its own (#433's Q4), with no config, presence or
  *   layout node: it starts from the Subject's Own value (ADR-0022) and keeps its values for the next
  *   call, velocity included. It's in the gate only while it animates, so the gate keeps nothing of a
- *   Subject it isn't animating.
+ *   Subject it isn't animating. A Ward mounting on it takes over its animations under way, which run
+ *   on through the Ward's spine as a call made then would.
  * - **The controls** are Motion's (`AnimationPlaybackControls`): awaitable, with `stop`, `cancel`,
  *   `complete`, `pause`, `play`, `speed`, `time` and `duration`, every Subject's legs run through one
  *   `Playback.Playhead`. Its `finished` resolves at a landing or `complete()`, never at a `stop()` or a
@@ -53,6 +54,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import { constTrue, constVoid, identity } from "effect/Function"
+import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rec from "effect/Record"
@@ -65,12 +67,43 @@ type Animatable = Pick<Spine.SubjectSpine, "host">
 // Module state (#460, Q7): each Ward's Subject's animatable, held weakly by the Subject.
 const wardedSubjects = new WeakMap<object, Animatable>()
 
+/** An animation of a plain Subject under way, which a Ward mounting on it takes over: onto its spine's `host`. */
+type TakeOver = (host: Spine.SpineHost) => void
+
+/** Each Subject's animations under way on a plain spine, in the order they last ran. */
+// Module state (#460, Q7): held weakly by the Subject. #1128: what a Ward mounting on it takes over, whatever their
+// gate, as every call to it goes through the Ward's spine once it's registered.
+const underWay = new WeakMap<object, Set<TakeOver>>()
+
+/** `subject`'s animations under way on a plain spine: none at first. */
+const underWayOf = (subject: object): Set<TakeOver> => {
+  const known = underWay.get(subject)
+  if (Predicate.isNotUndefined(known)) return known
+  const made = new Set<TakeOver>()
+  underWay.set(subject, made)
+  return made
+}
+
+/** `subject`'s animations under way, taken over by `spine`, its host made only when there are some. */
+const takeOverUnderWay = (subject: object, spine: Animatable): void => {
+  const running = underWay.get(subject)
+  if (Predicate.isUndefined(running)) return
+  if (running.size === 0) return
+  const host = spine.host()
+  // Each deletes only itself as it's taken over.
+  Iter.forEach(running, (takeOver) => takeOver(host))
+}
+
 /**
  * Register a mounted Ward's Subject's spine for the Imperative animations of its Subject (#433): until
- * the returned function, which its unmount calls.
+ * the returned function, which its unmount calls. Those under way already run on through it, in the
+ * order they last ran, so the latest keeps the keys they share; one played again later runs through it too.
  */
+// #1128 (ADR-0061, *Amendment (#1128)*): an animation begun before the mount ran on its plain spine, and one
+// after it through this one never took a key from it.
 export const registerAnimatable = (subject: object, spine: Animatable): (() => void) => {
   wardedSubjects.set(subject, spine)
+  takeOverUnderWay(subject, spine)
   return () => {
     if (wardedSubjects.get(subject) === spine) wardedSubjects.delete(subject)
   }
@@ -316,7 +349,7 @@ const lastTargetsOf = (host: Spine.SpineHost): Values.Values => UndefinedOr.matc
  */
 // #973 (ADR-0061, *Amendment (#973)*, Q3): read here, a key refused at the call had already taken the keys
 // before it, of its Subject and of a list's earlier Subjects, ending the animations that drew them.
-const takeKey = (host: Spine.SpineHost, taking: Map<string, number | string | undefined>, key: string, noted: number | string | undefined, like: number | string, started: Record<string, string>): void => {
+const takeKey = (host: Spine.SpineHost, taking: Map<string, Spine.TakenNote>, key: string, noted: Spine.TakenNote, like: number | string, started: Record<string, string>): void => {
   taking.set(key, noted)
   host.returning().delete(key)
   // Its Timeline value stops while the animation draws the key (#240).
@@ -342,6 +375,22 @@ const endFree = (owner: Spine.Running | undefined): boolean => {
   return owner.done
 }
 
+/** An Imperative animation's track of a plain Subject, which a Ward on the Subject takes over. */
+interface MovingTrack extends Spine.ImperativeTrack {
+  /** Under way: its legs ended where they are, and run on through `next` from the Playhead's time, with the keys it still draws. */
+  readonly moveTo: (next: Spine.SpineHost) => void
+  /** Not under way: it runs through `next` from now on, its next run taking every key, as a call made then does. */
+  readonly rehost: (next: Spine.SpineHost) => void
+}
+
+/**
+ * What a Ward's spine notes a key it takes over with: its last Retarget's target for the key, or, before its first,
+ * that Retarget's, as a call made just after the mount is noted.
+ */
+// #1128 (ADR-0061, *Amendment (#1128)*, Q6).
+const takenOverNotesOf = (host: Spine.SpineHost, keys: Values.Values): Readonly<Record<string, Spine.TakenNote>> =>
+  UndefinedOr.match(host.lastResolution(), { onUndefined: () => Rec.map(keys, () => Spine.NOTED_AT_RETARGET), onDefined: (last) => last.resolved })
+
 /**
  * An **Imperative animation** of a Subject (#433), through its spine's `host`: it takes `target`'s
  * keys from whatever runs them, each noted with the target the Override stack has for it now, so a
@@ -355,8 +404,14 @@ const endFree = (owner: Spine.Running | undefined): boolean => {
  */
 // #746 (ADR-0067, *Amendment (#746)*, decision 10): here, not in the spine, so an app that never animates
 // imperatively ships none of it; the spine hands over what it takes (`SpineHost`).
-const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, given: Config.WardicTransition | undefined, head: Playback.Playhead, hooks: Spine.ImperativeHooks): Spine.ImperativeTrack => {
-  const { snapshot, owners, keepTheRest, subject, positionalKeys, defaultTransition, unitScale, readVelocity, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, subjectRules, measuredPairs, variableValues } = host
+const imperativeTrackOf = (builtOn: Spine.SpineHost, target: VariantTarget.Target, given: Config.WardicTransition | undefined, head: Playback.Playhead, hooks: Spine.ImperativeHooks): MovingTrack => {
+  const { keepTheRest, subject, positionalKeys, defaultTransition, unitScale, readVelocity, measuredPairs, variableValues } = builtOn
+  // The spine it runs through, and what its legs, landing and controls work with: a plain Subject's until a
+  // Ward on it takes it over (#1128), then the Ward's. The names are `rehost`'s too, kept in step.
+  let host = builtOn
+  let { snapshot, owners, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, subjectRules } = builtOn
+  // Moved onto a Ward's spine while it wasn't under way: its next run takes every key there (#1128).
+  let takesAll = false
   /** A leg of an Imperative animation, forked as a Retarget's are; it lands on its track. */
   // Data-first: a pipe's curried forms are two closures more for every leg (#618, H1).
   const runImperative = (running: Spine.Running, program: Effect.Effect<unknown, never, WardicServices.WardicServices>): void => {
@@ -421,14 +476,14 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
    * Its **Transition end** set (#896, ADR-0061 *Amendment (#896)*, Q2 and Q4): each key no leg draws
    * now taken as the keys it animates are, started where it's drawn, then set at once.
    */
-  // Each of `values`' keys `only` picks taken as the call took its own (`takeKey`), noted with the
-  // Override stack's targets now: an end's keys as it's set, a run's again as it starts (#951).
-  const takeEach = (values: Values.Values, only: (key: string) => boolean): void => {
+  // Each of `values`' keys `only` picks taken as the call took its own (`takeKey`), noted with `notes`: the
+  // Override stack's targets now for an end's keys as it's set and a run's again as it starts (#951), a Ward's as it
+  // takes the animation over (#1128).
+  const takeEach = (values: Values.Values, only: (key: string) => boolean, notes: Readonly<Record<string, Spine.TakenNote>>): void => {
     const takingNow = host.taking()
-    const targetsNow = lastTargetsOf(host)
     const startedNow: Record<string, string> = {}
     Arr.forEach(Rec.keys(values), (key) => {
-      if (only(key)) takeKey(host, takingNow, key, targetsNow[key], UndefinedOr.getOrThrow(values[key]), startedNow)
+      if (only(key)) takeKey(host, takingNow, key, notes[key], UndefinedOr.getOrThrow(values[key]), startedNow)
     })
   }
   // Whether an end's `key` can still be set, else reported: one its Subject has lost, or can no longer
@@ -446,7 +501,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   const writeEnds = (values: Values.Values): void => {
     const free = Rec.filter(values, (_, key) => endFree(owners.get(key)) && settableOrReported(key))
     if (Rec.isEmptyRecord(free)) return
-    takeEach(free, constTrue)
+    takeEach(free, constTrue, lastTargetsOf(host))
     // Kept from an earlier landing a run from its end didn't put back: what they were before any.
     if (Predicate.isUndefined(overwritten)) overwritten = Rec.map(free, (_, key) => UndefinedOr.getOrThrow(snapshot.values[key]))
     setAtRest(free)
@@ -540,14 +595,8 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
   }
   // A key another leg draws: a later animation's, or the Subject's own.
   const drawnByAnother = (key: string): boolean => Predicate.isNotUndefined(owners.get(key))
-  const run = (): void => {
-    runs++
-    end()
-    carried = false
-    // Run again, it takes each of its keys from whatever draws it now, as the call took them (#951): one
-    // leg draws a key. The first run's are taken already.
-    if (runs > 1) takeEach(to, drawnByAnother)
-    if (Bool.not(fromItsEnd())) putBack()
+  // Its legs started from the Playhead's time.
+  const start = (): void => {
     left = legs.length
     Spine.tellStarted(live, legs)
     runnings = Arr.map(legs, (leg) => {
@@ -559,6 +608,53 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
     // A target with no key lands at once.
     if (left === 0) landed()
   }
+  // Run again, it takes each of its keys from whatever draws it now, as the call took them (#951): one leg draws
+  // a key. The first run's are taken already. Moved onto a Ward's spine since its last, it takes every key there,
+  // as a call made then does (#1128).
+  const takeAgain = (): void => {
+    if (takesAll) {
+      takesAll = false
+      return takeEach(to, constTrue, takenOverNotesOf(host, to))
+    }
+    if (runs > 1) takeEach(to, drawnByAnother, lastTargetsOf(host))
+  }
+  const run = (): void => {
+    runs++
+    end()
+    carried = false
+    takeAgain()
+    if (Bool.not(fromItsEnd())) putBack()
+    start()
+  }
+  // Onto a Ward's spine (#1128): what it works with is `next`'s from now on, the names the `let` above binds, kept in step.
+  const rehost = (next: Spine.SpineHost): void => {
+    host = next
+    ;({ snapshot, owners, gate, forget, endLeg, live, own, legProgram, legEnded, turnBack, id, recordFrame, runtime, subjectRules } = next)
+    takesAll = true
+  }
+  // Taken over under way (#1128): its legs end on the plain spine and run on through `next`'s from the Playhead's
+  // time. It takes the keys it still draws; a key a later animation took stays that one's, its leg starting without
+  // it as a take leaves it, and whatever drew the key on the Ward's spine still drawing it (a binding may register
+  // after its first Retarget).
+  const moveTo = (next: Spine.SpineHost): void => {
+    const drawn = Rec.filter(to, (_, key) => drawsNow(owners.get(key)))
+    runs++
+    end()
+    rehost(next)
+    takesAll = false
+    carried = false
+    takeEach(drawn, constTrue, takenOverNotesOf(next, drawn))
+    const lost = Arr.filter(Rec.keys(to), (key) => Bool.not(Object.hasOwn(drawn, key)))
+    const drewThere = Arr.map(lost, (key) => owners.get(key))
+    start()
+    Arr.forEach(lost, (key, i) => {
+      next.giveUp(key, UndefinedOr.getOrThrow(owners.get(key)))
+      owners.set(key, drewThere[i])
+    })
+    next.keepTheRest()
+  }
+  // Whether `owner` is one of its legs.
+  const drawsNow = (owner: Spine.Running | undefined): boolean => Arr.some(runnings, (running) => running === owner)
   const cancel = (): void => {
     runs++
     end()
@@ -580,7 +676,7 @@ const imperativeTrackOf = (host: Spine.SpineHost, target: VariantTarget.Target, 
     end()
     turnBack()
   }
-  return { run, stop, cancel, duration }
+  return { run, stop, cancel, duration, moveTo, rehost }
 }
 
 /**
@@ -647,9 +743,27 @@ const trackOf = <S extends object>(env: AnimateEnv, readied: Readied<S>, given: 
   const hooks = { settled, failed: constVoid }
   const transition = skippedIn(env, overOwn(target.transition, given))
   if (Predicate.isUndefined(plain)) return imperativeTrackOf(host, target, transition, head, hooks)
-  // In the gate while it runs; out once its last animation is done, after the flush of its last frame.
+  // In the gate while it runs; out once its last animation is done, after the flush of its last frame. Under
+  // way, a Ward mounting on its Subject takes it over (#1128): out of the gate, it runs on through the Ward's spine.
   let live = false
+  let moved = false
+  const takeOver: TakeOver = (ward) => {
+    leave()
+    moved = true
+    track.moveTo(ward)
+  }
   const enter = (): void => {
+    if (moved) return
+    // Played again once a Ward is on its Subject, it runs through the Ward's spine.
+    const ward = wardedSubjects.get(subject)
+    if (Predicate.isNotUndefined(ward)) {
+      moved = true
+      return track.rehost(ward.host())
+    }
+    // Last to run, it's the last taken over.
+    const running = underWayOf(subject)
+    running.delete(takeOver)
+    running.add(takeOver)
     if (live) return
     live = true
     // Back in the gate with every value it holds, so a transform it draws keeps the keys it isn't animating.
@@ -662,6 +776,7 @@ const trackOf = <S extends object>(env: AnimateEnv, readied: Readied<S>, given: 
   const leave = (): void => {
     if (Bool.not(live)) return
     live = false
+    underWayOf(subject).delete(takeOver)
     plain.running--
     if (plain.running === 0) env.gate.afterFlush(() => {
       if (plain.running === 0) plain.unregister()

@@ -335,11 +335,14 @@ const GATE = 1.01
 // core, Solid's copies gone (core +4.6, solid -3.8 KB minified). #1126 (the owner's word at its size check, past the
 // grill's 0.2 KB, Q9), raised to its size to two places, `f-slim` to 206.28 (211,229 B), 209 B gzip over
 // `origin/solid-next` (fd37f2c8): a focus a key makes visible told again, its keys heard while a focus that doesn't
-// show is on the element.
+// show is on the element. #1128 (the owner's word at its size check, past the grill's 0.2 KB, Q5), raised to its size
+// to two places, `f-slim` to 206.61 (211,566 B), 337 B gzip over `origin/solid-next` (381d5419): a Ward mounting on a
+// Subject takes over the animations from code under way on it, with the keys each still draws, and one played again
+// after the mount runs through it.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.4,
   "s2-slim": 145.3,
-  "f-slim": 206.28,
+  "f-slim": 206.61,
   "t2-attach": 261.1,
   "t2-features": 267.5,
   "t2-attach-features": 266.0,
@@ -415,16 +418,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // #1126: a focus a key makes visible told again, its keys heard while a focus that doesn't show is on an element or
 // inside it, 157 to 199 B gzip on `s2-drag`, `s2-dom-animation`, `s2-dom-max`, `s2-reorder` and `s2-routes`: each raised
 // to its size to two places, inside the owner's allowance of 0.2 KB an app (its grill, Q9).
+// #1128: a key taken before a spine's first Retarget noted at it, 31 to 85 B gzip on `s2-drag`, `s2-dom-animation`,
+// `s2-dom-max`, `s2-reorder` and `s2-routes`: each raised to its size to two places, inside the owner's allowance of
+// 0.2 KB an app (its grill, Q5).
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 149.8,
   "s2-layout": 168.5,
   "s2-hover": 150.3,
-  "s2-drag": 157.31,
-  "s2-dom-animation": 152.33,
-  "s2-dom-max": 187.21,
+  "s2-drag": 157.37,
+  "s2-dom-animation": 152.4,
+  "s2-dom-max": 187.29,
   "s2-scroll": 153.9,
-  "s2-reorder": 195.14,
-  "s2-routes": 158.58,
+  "s2-reorder": 195.19,
+  "s2-routes": 158.61,
 }
 
 /**
@@ -459,10 +465,12 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // in another order, 2 B gzip on `s2-instance` (177,460 B): raised by the owner's word past its ceiling to 173.31.
 // #1126: a focus a key makes visible told again, 156, 154 and 193 B gzip: each raised to its size to two places, inside
 // the owner's allowance of 0.2 KB an app (its grill, Q9).
+// #1128: a key taken before a spine's first Retarget noted at it, 64, 63 and 56 B gzip: each raised to its size to two
+// places, inside the owner's allowance of 0.2 KB an app (its grill, Q5).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 173.26,
-  "s2-instance": 173.46,
-  "s2-instance-ward": 173.58,
+  "h2-ward-elements": 173.32,
+  "s2-instance": 173.52,
+  "s2-instance-ward": 173.63,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
