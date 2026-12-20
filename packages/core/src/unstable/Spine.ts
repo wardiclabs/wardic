@@ -1009,7 +1009,17 @@ const logsDebugOn = (runtime: WardicServices.Runner<WardicServices.WardicService
  * and deletes only from one that has some.
  */
 // Module state (#460, Q7): a constant: an empty map every spine shares until its first, which none writes.
-const NONE_TAKEN: Map<string, number | string | undefined> = new Map()
+const NONE_TAKEN: Map<string, TakenNote> = new Map()
+
+/**
+ * A key taken before its spine's first Retarget: noted at that Retarget with its target for the key, so the
+ * animation keeps it until that target changes, as one taken after it does.
+ */
+// #1128 (ADR-0061, *Amendment (#1128)*, Q6): an animation a ward takes over as it mounts, before its first Retarget.
+export const NOTED_AT_RETARGET: unique symbol = Symbol()
+
+/** What a key an Imperative animation took is noted with: the Override stack's target for it as it was taken. */
+export type TakenNote = number | string | undefined | typeof NOTED_AT_RETARGET
 
 /**
  * A leg that waits for its name's gate first (#297's PR 2), as Motion runs a variant's `when` per
@@ -2193,7 +2203,7 @@ export interface SpineHost {
   /** Each key's running leg. */
   readonly owners: Owners
   /** Start a take: velocities read from now, and the map the keys an Imperative animation takes go in. */
-  readonly taking: () => Map<string, number | string | undefined>
+  readonly taking: () => Map<string, TakenNote>
   /** The keys a Retarget returns, which a take stops returning. */
   readonly returning: () => Map<string, BaseValue.BaseSource>
   /** The keys a Retarget drove, each with its last target value. */
@@ -2395,7 +2405,7 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
   // then: a Retarget leaves each where the animation leaves it while its target is still that one, and
   // takes it back once it isn't, as a newer animation of Motion's value takes it (latest-wins).
   // Every Subject reads it, nearly none sets it (#460): the shared empty one until the first key taken.
-  let taken: Map<string, number | string | undefined> = NONE_TAKEN
+  let taken: Map<string, TakenNote> = NONE_TAKEN
   // The legs that gave up a key in this Retarget: what each still draws is worked out at its end.
   const losing: Array<Running> = []
   // The landing every running leg counts toward: the last Retarget's.
@@ -2841,8 +2851,12 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     }
     const held = dragHolds(resolution)
     // The keys an Imperative animation took (#433): one whose target here isn't the one it had when
-    // taken is the Override stack's again.
+    // taken is the Override stack's again. One taken before the first is noted with this one's (#1128).
     if (taken.size > 0) Iter.forEach(taken, ([key, was]) => {
+      if (was === NOTED_AT_RETARGET) {
+        taken.set(key, resolved[key])
+        return
+      }
       if (resolved[key] !== was) taken.delete(key)
     })
 

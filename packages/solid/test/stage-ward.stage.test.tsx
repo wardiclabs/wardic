@@ -287,6 +287,30 @@ describe("a ward on a Stage's Subject (#884's PR 4)", () => {
     expect(crate.x).toBe(10)
   })
 
+  // #1128: an animation begun in the ward's component's body, before the ward had mounted its Subject, ran
+  // on beside the ward's spine, and a later `animate` landed and then gave way to it again.
+  it("SW9: the Stage's animate in the ward's component's body runs on as the ward mounts, and a later one takes its key", async () => {
+    const { stage, frames } = makeStage()
+    const crate = box()
+    const Crate = () => {
+      const made = ward(crate, {})
+      void stage.animate(crate, { x: [0, 360] }, { duration: 40, ease: "linear", repeat: Infinity })
+      return made.held
+    }
+    mountTree(() => (
+      <WardicStage value={stage}>
+        <Crate />
+      </WardicStage>
+    ))
+    await tick()
+    await frames(3)
+    expect(crate.x, "it spins").toBeGreaterThan(0)
+    void stage.animate(crate, { x: 90 }, { duration: 0 })
+    await tick()
+    await frames(3)
+    expect(crate.x).toBeCloseTo(90)
+  })
+
   it("SW8: createHover(box) and createPress(box) read the box through the Stage's input; with no Stage, an error", () => {
     const { stage, push } = makeStage()
     const crate = box()

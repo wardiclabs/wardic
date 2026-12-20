@@ -23,10 +23,12 @@
 //   the ward settling too (#951).
 // - CV11: `ended` resolves at any end, with whether it landed: at `complete()`, `cancel()` and `stop()`
 //   (#955).
+// - CV12: a call begun from a ward's element's `ref`, before the ward mounts, runs on under it, and a later
+//   call takes its key (#1128).
 import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import type { JSX } from "@solidjs/web"
-import { createAnimate, ward, type WardicAnimate, type WardicAnimationScope, WardicProvider } from "@wardic/solid"
+import { createAnimate, ward, type WardicAnimate, type WardicAnimationScope, type WardicPlaybackControls, WardicProvider } from "@wardic/solid"
 import { createSignal, isPending, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
@@ -337,5 +339,30 @@ describe("createAnimate on Solid 2 (#433)", () => {
     expect(await Promise.all([completed.ended, cancelled.ended, stopped.ended])).toEqual([{ landed: true }, { landed: false }, { landed: false }])
     await frames(2)
     expect(finishedAny, "finished resolves only at a landing").toBe(false)
+  })
+
+  // #1128: a call begun before its element's ward had mounted ran on beside the ward's spine, and a later
+  // call landed and then gave way to it again.
+  it("CV12: a call begun from a ward's element's ref, before the ward mounts, runs on under it, and a later call takes its key", async () => {
+    let early!: WardicPlaybackControls
+    let later!: WardicAnimate
+    const Card = (): JSX.Element => {
+      const card = ward({ style: BOX })
+      const [, animate] = createAnimate()
+      later = animate
+      return <div id="w" {...card} ref={[card, (el: HTMLElement) => void (early = animate(el, { x: 100 }, { type: "tween", duration: 1, ease: "linear" }))]} />
+    }
+    mount(() => (
+      <WardicProvider env={DomLive}>
+        <Card />
+      </WardicProvider>
+    ))
+    const w = byId("w")
+    await frames(8)
+    expect(xOf(w), "it runs").toBeGreaterThan(5)
+    await later(w, { x: -50 }, { duration: 0.1, ease: "linear" })
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    expect(xOf(w), "the later call's, held").toBeCloseTo(-50, 0)
+    expect(early.state).toBe("idle")
   })
 })

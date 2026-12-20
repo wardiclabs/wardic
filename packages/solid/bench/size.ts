@@ -241,6 +241,12 @@ const GATE = 1.01
  * 208,823; the owner's 0.2 KB an app, its grill's Q11): a focus a key makes visible told again, its keys heard while
  * a focus that doesn't show is on the element, dom's 0.35 KB of it minified in every app with a Wardic element. The
  * others hold, and every app is within the 1% gate, at +0.0% to +0.2%.
+ * #1128 (the owner's word at its size check, past the grill's 0.2 KB an app, Q5) raised `f-slim`'s, `t2-stage`'s and
+ * `t2-features`' to 204.33, 249.12 and 257.29, by what they measured to two places (404, 325 and 378 B gzip over
+ * `main`'s 208,823, 254,769 and 263,080 B, to 209,227, 255,094 and 263,458): a ward mounting on a Subject takes over
+ * the animations from code under way on it, with the keys each still draws, and one played again after the mount
+ * runs through it (ADR-0061, *Amendment (#1128)*), core's 1.0–1.1 KB of it minified in the apps with an
+ * Imperative animation. The others grow at most 73 B and hold, and every app is within the 1% gate, at +0.0% to +0.2%.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).
@@ -261,7 +267,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.6, "s2-slim": 123.3, "f-slim": 203.93, "t2-stage": 248.8, "t2-features": 257.0 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.6, "s2-slim": 123.3, "f-slim": 204.33, "t2-stage": 249.12, "t2-features": 257.29 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
