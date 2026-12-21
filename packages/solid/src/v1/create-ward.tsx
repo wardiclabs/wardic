@@ -955,8 +955,12 @@ export function runSpine(opts: RunSpineOptions): void {
       }
       const spine = Spine.makeSubjectSpine(spineOptions)
       onCleanup(spine.dispose)
-      // Its Imperative animations (#433) go through its spine while it's mounted.
-      onCleanup(Imperative.registerAnimatable(element, spine))
+      // Its Imperative animations (#433) go through its spine while it's mounted. Under a presence, its end is its
+      // element's exit's start, which the presence draws from its record (#1152, ADR-0061 *Amendment (#1152)*, Q14):
+      // what ran through its spine ends there, not handed back to run on over the exit.
+      const unregisterAnimatable = Imperative.registerAnimatable(element, spine)
+      const offAtEnd = UndefinedOr.map(presenceRec, () => "exit" as const)
+      onCleanup(() => unregisterAnimatable(offAtEnd))
       // Its Animation controls (#433) reach it while it's mounted.
       UndefinedOr.map(controls, (c) => onCleanup(AnimationControls.subscribe(c.controls, AnimationControls.controlledSubject(c.set, { custom: () => untrack(cfg).custom, snapshot }, spine.stop))))
       // A child back under its key starts where its leaver is drawn (#286), before its first Retarget.

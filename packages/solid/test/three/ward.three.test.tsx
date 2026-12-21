@@ -308,6 +308,30 @@ describe("attach's rules (S2)", () => {
     expect(other.position.x, "the next Subject ran too").toBeCloseTo(1)
   })
 
+  // #1152: an animation of the Subject through the ward, as the ward moved on to the next, was left on the ward's
+  // spine: it stopped where it was, and never landed.
+  it("S2: an accessor Subject moved on from: the Stage's animation of it through the ward runs on, and a later one takes its keys", async () => {
+    const { scene, mesh, stage, frames } = stageOf()
+    const other = meshOf()
+    scene.add(other)
+    const [which, setWhich] = createSignal(mesh)
+    // eslint-disable-next-line solid/reactivity -- a component's body: the accessor itself is the Subject the ward follows
+    mounted(() => {
+      stage.attach(createWard(), which)
+    })
+    await frames(2)
+    void stage.animate(mesh, SPIN, SPINNING)
+    await frames(3)
+    setWhich(other)
+    await frames(3)
+    const left = mesh.rotation.y
+    await frames(3)
+    expect(mesh.rotation.y, "it spins on").toBeGreaterThan(left)
+    void stage.animate(mesh, { rotateY: 90 }, { duration: 0 })
+    await frames(3)
+    expect(degreesOf(mesh.rotation.y)).toBeCloseTo(90)
+  })
+
   it("S2: it ends with the owner it's called under: the Subject is free for another ward, and the ward for another Subject", async () => {
     const { mesh, stage, frames } = stageOf()
     let crate!: StageWard
