@@ -341,14 +341,18 @@ const GATE = 1.01
 // after the mount runs through it. #1152 (its grill's 0.2 KB an app, Q4), raised to their sizes to two places,
 // `s1-slim` to 102.43 (104,885 B), `f-slim` to 206.79 (211,751 B) and `t2-attach-features` to 266.05 (272,434 B),
 // 81, 185 and 167 B gzip over `origin/solid-next` (d2e35ca2): a Ward off its Subject handing its values back by key,
-// and the animations under way through it, which end where they are at an exit (Q14).
+// and the animations under way through it, which end where they are at an exit (Q14). #1153 (the owner's word at its
+// size check, past the grill's 0.2 KB an app, Q4), raised to their sizes to two places, `s1-slim` to 102.62 (105,081 B),
+// `f-slim` to 207.1 (212,065 B), `t2-features` to 267.57 (273,986 B) and `t2-attach-features` to 266.27 (272,655 B),
+// 196, 314, 194 and 221 B gzip over `origin/solid-next` (40674104): a Ward mounting takes the keys its Environment
+// can't read back from what earlier animations and Wards left, in every app with a Ward (Q9, Q10).
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 102.43,
+  "s1-slim": 102.62,
   "s2-slim": 145.3,
-  "f-slim": 206.79,
+  "f-slim": 207.1,
   "t2-attach": 261.1,
-  "t2-features": 267.5,
-  "t2-attach-features": 266.05,
+  "t2-features": 267.57,
+  "t2-attach-features": 266.27,
 }
 
 /**
@@ -427,16 +431,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // #1152: a Ward off its Subject handing its values back by key, and the animations under way through it, which end
 // where they are at an exit (Q14), 38 to 102 B gzip on `s2-drag`, `s2-dom-animation`, `s2-dom-max` and `s2-routes`:
 // each raised to its size to two places, inside the owner's allowance of 0.2 KB an app (its grill, Q4).
+// #1153: a Ward mounting takes the keys its Environment can't read back from what earlier animations and Wards left, 153
+// to 240 B gzip on `s2-hover`, `s2-drag`, `s2-dom-animation`, `s2-dom-max`, `s2-reorder` and `s2-routes`: each raised to
+// its size to two places by the owner's word, past the grill's 0.2 KB an app (Q4).
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 149.8,
   "s2-layout": 168.5,
-  "s2-hover": 150.3,
-  "s2-drag": 157.44,
-  "s2-dom-animation": 152.5,
-  "s2-dom-max": 187.33,
+  "s2-hover": 150.52,
+  "s2-drag": 157.59,
+  "s2-dom-animation": 152.71,
+  "s2-dom-max": 187.53,
   "s2-scroll": 153.9,
-  "s2-reorder": 195.19,
-  "s2-routes": 158.68,
+  "s2-reorder": 195.37,
+  "s2-routes": 158.92,
 }
 
 /**
@@ -476,10 +483,12 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // #1152: a Ward off its Subject handing its values back by key, and the animations under way through it, which end
 // where they are at an exit (Q14), 39, 52 and 67 B gzip: each raised to its size to two places, inside the owner's
 // allowance of 0.2 KB an app (its grill, Q4).
+// #1153: a Ward mounting takes the keys its Environment can't read back from what earlier animations and Wards left, 252,
+// 225 and 150 B gzip: each raised to its size to two places by the owner's word, past the grill's 0.2 KB an app (Q4).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 173.36,
-  "s2-instance": 173.57,
-  "s2-instance-ward": 173.7,
+  "h2-ward-elements": 173.6,
+  "s2-instance": 173.79,
+  "s2-instance-ward": 173.84,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
