@@ -25,6 +25,10 @@
 // - WS10 (the Stage round's Q21): a run on a scene's Subject (an object with an `is…` flag) or a Stage's
 //   ward starts nothing and resolves at once, and development reports WARDIC_STAGE_SUBJECT_ON_THE_PAGE,
 //   once for each, pointing at the Stage's `animate`.
+// - WS11 (#1128): a run begun from the element's `ref`, before its ward mounts, runs on under it, and a later
+//   run through the ward takes its key.
+// - WS12 (#1152): a ward a child puts on its parent's element, ended with the child, leaves the element where
+//   it drew it, and a run on the element starts there, not from 0.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { createAnimate, createScroll, type Stage, stageWard, type WardicPlaybackControls } from "@wardic/solid"
@@ -392,6 +396,40 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
     await wait(1100)
     expect(xOf(card), "the later run's, held").toBeCloseTo(-50, 0)
     expect(early.state).toBe("idle")
+  })
+
+  // #1152: once a ward a child had put on its parent's element ended with the child, a run on the element started
+  // its transform's keys from 0, not where the ward had left them.
+  it("WS12: a ward a child puts on its parent's element, ended with the child, leaves it where it drew it, and a run starts there", async () => {
+    const [on, setOn] = createSignal(true)
+    let card!: HTMLElement
+    let animate!: ReturnType<typeof createAnimate>[1]
+    const Child = (props: { readonly el: HTMLElement }) => {
+      createWard({ subject: () => props.el, animate: { x: 30 }, transition: LINEAR })
+      return null
+    }
+    mount(() => {
+      const [, run] = createAnimate()
+      animate = run
+      return (
+        <>
+          <div ref={(el: HTMLElement) => void (card = el)} />
+          <Show when={on()}>
+            <Child el={card} />
+          </Show>
+        </>
+      )
+    })
+    await wait(450)
+    expect(xOf(card), "the ward's").toBeCloseTo(30, 0)
+    setOn(false)
+    flush()
+    await wait(50)
+    expect(xOf(card), "where the ward left it").toBeCloseTo(30, 0)
+    void animate(card, { x: 50 }, { type: "tween", duration: 1, ease: "linear" })
+    await wait(60)
+    expect(xOf(card), "on its way from 30").toBeGreaterThan(29)
+    expect(xOf(card), "on its way from 30").toBeLessThan(40)
   })
 })
 

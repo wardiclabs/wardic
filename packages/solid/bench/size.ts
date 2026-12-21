@@ -338,14 +338,17 @@ const GATE = 1.01
 // show is on the element. #1128 (the owner's word at its size check, past the grill's 0.2 KB, Q5), raised to its size
 // to two places, `f-slim` to 206.61 (211,566 B), 337 B gzip over `origin/solid-next` (381d5419): a Ward mounting on a
 // Subject takes over the animations from code under way on it, with the keys each still draws, and one played again
-// after the mount runs through it.
+// after the mount runs through it. #1152 (its grill's 0.2 KB an app, Q4), raised to their sizes to two places,
+// `s1-slim` to 102.43 (104,885 B), `f-slim` to 206.79 (211,751 B) and `t2-attach-features` to 266.05 (272,434 B),
+// 81, 185 and 167 B gzip over `origin/solid-next` (d2e35ca2): a Ward off its Subject handing its values back by key,
+// and the animations under way through it, which end where they are at an exit (Q14).
 const BUDGETS: Readonly<Record<string, number>> = {
-  "s1-slim": 102.4,
+  "s1-slim": 102.43,
   "s2-slim": 145.3,
-  "f-slim": 206.61,
+  "f-slim": 206.79,
   "t2-attach": 261.1,
   "t2-features": 267.5,
-  "t2-attach-features": 266.0,
+  "t2-attach-features": 266.05,
 }
 
 /**
@@ -421,16 +424,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // #1128: a key taken before a spine's first Retarget noted at it, 31 to 85 B gzip on `s2-drag`, `s2-dom-animation`,
 // `s2-dom-max`, `s2-reorder` and `s2-routes`: each raised to its size to two places, inside the owner's allowance of
 // 0.2 KB an app (its grill, Q5).
+// #1152: a Ward off its Subject handing its values back by key, and the animations under way through it, which end
+// where they are at an exit (Q14), 38 to 102 B gzip on `s2-drag`, `s2-dom-animation`, `s2-dom-max` and `s2-routes`:
+// each raised to its size to two places, inside the owner's allowance of 0.2 KB an app (its grill, Q4).
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 149.8,
   "s2-layout": 168.5,
   "s2-hover": 150.3,
-  "s2-drag": 157.37,
-  "s2-dom-animation": 152.4,
-  "s2-dom-max": 187.29,
+  "s2-drag": 157.44,
+  "s2-dom-animation": 152.5,
+  "s2-dom-max": 187.33,
   "s2-scroll": 153.9,
   "s2-reorder": 195.19,
-  "s2-routes": 158.61,
+  "s2-routes": 158.68,
 }
 
 /**
@@ -467,10 +473,13 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // the owner's allowance of 0.2 KB an app (its grill, Q9).
 // #1128: a key taken before a spine's first Retarget noted at it, 64, 63 and 56 B gzip: each raised to its size to two
 // places, inside the owner's allowance of 0.2 KB an app (its grill, Q5).
+// #1152: a Ward off its Subject handing its values back by key, and the animations under way through it, which end
+// where they are at an exit (Q14), 39, 52 and 67 B gzip: each raised to its size to two places, inside the owner's
+// allowance of 0.2 KB an app (its grill, Q4).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 173.32,
-  "s2-instance": 173.52,
-  "s2-instance-ward": 173.63,
+  "h2-ward-elements": 173.36,
+  "s2-instance": 173.57,
+  "s2-instance-ward": 173.7,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */

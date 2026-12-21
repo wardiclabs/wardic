@@ -2384,6 +2384,9 @@ export interface SubjectSpine {
   readonly host: () => SpineHost
   /** End every running leg where it is (#433, **Animation controls**' `stop`): its keys stay there, until the next Retarget. */
   readonly stop: () => void
+  /** Its Snapshot: each key's value as it last drew it. */
+  // #1152 (ADR-0061, *Amendment (#1152)*): where a Ward leaving its Subject leaves it, read without making its `host`.
+  readonly snapshot: Snapshot
 }
 
 /** Each runtime's unit scale, read once: a mount reads a WeakMap, not a run of its own. */
@@ -3619,7 +3622,7 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     turnBack()
   }
 
-  return { retarget, follow, dispose, seed, host, stop }
+  return { retarget, follow, dispose, seed, host, stop, snapshot }
 }
 
 /**

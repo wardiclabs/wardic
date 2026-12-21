@@ -16,7 +16,7 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
 /**
- * Core's ward, case by case, over any Environment (#1124, ADR-0078; 3b's grill Q2): W1 to W11, which
+ * Core's ward, case by case, over any Environment (#1124, ADR-0078; 3b's grill Q2): W1 to W12, which
  * `@wardic/object` runs in Node and `@wardic/dom` in a browser, each giving its own runtime, Subjects and
  * reads. Every case runs through both forms, the binding's unsafe ones and the Effect ones in a Scope (P13),
  * on an Environment built by its layer from the binding's pieces (L1), with a Reactivity that re-reads what
@@ -119,7 +119,7 @@ const FORMS = {
 
 type Form = keyof typeof FORMS
 
-/** W1 to W11 over `under`'s Environment. */
+/** W1 to W12 over `under`'s Environment. */
 export const wardCases = <S extends object>(under: Under<S>): void => {
   const { subject, valueOf } = under
 
@@ -710,6 +710,194 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         target = 80
         await frames(70)
         expect(valueOf(one, "x")).toBeCloseTo(80)
+      })
+    })
+
+    // #1152 (ADR-0061, *Amendment (#1152)*): a plain call after the ward left started each key where the Subject's
+    // plain spine had last drawn it, before the ward, or on the page from 0; a plain call on another key drew the
+    // old values back too.
+    describe("W12: once the ward is off its Subject", () => {
+      /** Detached mid-run, a run of `one`'s `x` to 100 goes on from where it is, and lands: `ended`, its end. */
+      const runsOnThroughTheDetach = async (one: S, detach: () => void, frames: (n: number) => Promise<void>, ended: () => Promise<unknown>): Promise<void> => {
+        const before = valueOf(one, "x")
+        detach()
+        await frames(1)
+        const after = valueOf(one, "x")
+        expect(after, "no jump at the detach").toBeGreaterThan(before - 0.001)
+        expect(after, "no jump at the detach").toBeLessThan(before + 5)
+        await frames(5)
+        expect(valueOf(one, "x"), "it runs on").toBeGreaterThan(after)
+        await frames(70)
+        expect(valueOf(one, "x")).toBeCloseTo(100)
+        expect(await ended()).toEqual({ landed: true })
+      }
+
+      it("a plain call after the ward moves on starts each key where the ward left it", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: 100 }, LINEAR)
+        await frames(10)
+        const ward = make({ animate: { x: 0 }, transition: LINEAR })
+        attach(ward, one)
+        await frames(10)
+        attach(ward, subject())
+        await frames(2)
+        animate(one, { x: 50 }, SLOW)
+        await frames(1)
+        expect(valueOf(one, "x"), "a frame on from 0").toBeGreaterThan(0)
+        expect(valueOf(one, "x"), "a frame on from 0").toBeLessThan(5)
+      })
+
+      it("taken over at the attach, then a call through the ward: once it detaches, a plain call starts from the ward's", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: 100 }, SLOW)
+        await frames(3)
+        const detach = attach(make({}), one)
+        await frames(3)
+        animate(one, { x: -50 }, LINEAR)
+        await frames(10)
+        detach()
+        await frames(2)
+        animate(one, { x: 50 }, SLOW)
+        await frames(1)
+        expect(valueOf(one, "x"), "a frame on from -50").toBeGreaterThan(-50)
+        expect(valueOf(one, "x"), "a frame on from -50").toBeLessThan(-45)
+      })
+
+      it("with no plain call before the ward, a plain call after it detaches starts where the ward left it", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        const detach = attach(make({ animate: { x: 30 }, transition: LINEAR }), one)
+        await frames(10)
+        detach()
+        await frames(2)
+        animate(one, { x: 50 }, SLOW)
+        await frames(1)
+        expect(valueOf(one, "x"), "a frame on from 30").toBeGreaterThan(30)
+        expect(valueOf(one, "x"), "a frame on from 30").toBeLessThan(35)
+      })
+
+      it("a plain call on another key leaves each key the ward drew where it left it", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: 100, opacity: 0.5 }, LINEAR)
+        await frames(10)
+        const detach = attach(make({ animate: { x: 0 }, transition: LINEAR }), one)
+        await frames(10)
+        detach()
+        await frames(2)
+        animate(one, { y: 20 }, LINEAR)
+        await frames(10)
+        expect(valueOf(one, "x"), "the ward's").toBeCloseTo(0)
+        expect(valueOf(one, "y")).toBeCloseTo(20)
+        expect(valueOf(one, "opacity"), "the first call's, which the ward left").toBeCloseTo(0.5)
+      })
+
+      it("two wards in turn, the second drawing another key: a plain call then leaves each key where the last ward to draw it left it", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: 100 }, LINEAR)
+        await frames(10)
+        const first = attach(make({ animate: { x: 0 }, transition: LINEAR }), one)
+        await frames(10)
+        first()
+        await frames(2)
+        const second = attach(make({ animate: { opacity: 0.5 }, transition: LINEAR }), one)
+        await frames(10)
+        second()
+        await frames(2)
+        animate(one, { y: 20 }, LINEAR)
+        await frames(10)
+        expect(valueOf(one, "x"), "the first ward's").toBeCloseTo(0)
+        expect(valueOf(one, "opacity"), "the second's").toBeCloseTo(0.5)
+        expect(valueOf(one, "y")).toBeCloseTo(20)
+      })
+
+      it("a call through the ward that landed, played again after the ward detaches, runs from its start and lands", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        const detach = attach(make({}), one)
+        await frames(2)
+        const through = animate(one, { x: 100 }, LINEAR)
+        await frames(10)
+        expect(valueOf(one, "x"), "landed").toBeCloseTo(100)
+        detach()
+        await frames(2)
+        through.play()
+        await frames(3)
+        expect(valueOf(one, "x"), "played again from its start").toBeLessThan(90)
+        await frames(10)
+        expect(valueOf(one, "x")).toBeCloseTo(100)
+        expect(await through.ended).toEqual({ landed: true })
+      })
+
+      it("taken over at the attach, it runs on as the ward detaches mid-run, from where it is, and lands", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        const early = animate(one, { x: 100 }, SLOW)
+        await frames(3)
+        const detach = attach(make({}), one)
+        await frames(3)
+        await runsOnThroughTheDetach(one, detach, frames, () => early.ended)
+      })
+
+      it("taken over at the attach and run on past the detach, a later plain call takes its key, which holds", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        const early = animate(one, { x: 100 }, SLOW)
+        await frames(3)
+        const detach = attach(make({}), one)
+        await frames(3)
+        detach()
+        await frames(3)
+        animate(one, { x: -50 }, LINEAR)
+        await frames(70)
+        expect(valueOf(one, "x")).toBeCloseTo(-50)
+        expect(early.state).toBe("idle")
+        expect(await early.ended).toEqual({ landed: false })
+      })
+
+      it("a call through the ward runs on as it detaches mid-run, from where it is, and lands", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        const detach = attach(make({}), one)
+        await frames(2)
+        const through = animate(one, { x: 100 }, SLOW)
+        await frames(3)
+        await runsOnThroughTheDetach(one, detach, frames, () => through.ended)
+      })
+
+      it("run on past the detach, its controls reach it: a pause holds it, and a cancel puts its key back where it began", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        const detach = attach(make({}), one)
+        await frames(2)
+        const through = animate(one, { x: 100 }, SLOW)
+        await frames(3)
+        detach()
+        await frames(3)
+        through.pause()
+        const held = valueOf(one, "x")
+        await frames(5)
+        expect(valueOf(one, "x"), "paused").toBe(held)
+        through.play()
+        await frames(5)
+        expect(valueOf(one, "x"), "played on").toBeGreaterThan(held)
+        through.cancel()
+        await frames(2)
+        expect(valueOf(one, "x")).toBe(0)
+        expect(await through.ended).toEqual({ landed: false })
       })
     })
   })

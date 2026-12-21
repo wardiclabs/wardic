@@ -23,12 +23,15 @@
 //   the ward settling too (#951).
 // - CV11: `ended` resolves at any end, with whether it landed: at `complete()`, `cancel()` and `stop()`
 //   (#955).
+// - CV13 (#1152, Q14): a call running through a `wardic.div` as its exit starts ends there, without landing, and
+//   the exit draws its key from where it is. (CV12 is `main`'s, #1128's port.)
 import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import type { JSX } from "@solidjs/web"
-import { createAnimate, ward, type WardicAnimate, type WardicAnimationScope, WardicProvider } from "@wardic/solid"
+import { createAnimate, ward, wardic, type WardicAnimate, type WardicAnimationScope, WardicProvider } from "@wardic/solid"
 import { createSignal, isPending, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
+import { Presence } from "../src/hooks/index.ts"
 import { raf, until } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
@@ -337,5 +340,28 @@ describe("createAnimate on Solid 2 (#433)", () => {
     expect(await Promise.all([completed.ended, cancelled.ended, stopped.ended])).toEqual([{ landed: true }, { landed: false }, { landed: false }])
     await frames(2)
     expect(finishedAny, "finished resolves only at a landing").toBe(false)
+  })
+
+  // #1152 (ADR-0061, *Amendment (#1152)*, Q14): a `wardic.div` comes off its element as its exit starts, and what ran
+  // through its spine was handed back, onto a plain spine whose gate entry came after the exit's: it held its key
+  // against the exit, and the element never left where the call had it.
+  it("CV13: a call running through a ward as its element's exit starts ends there, without landing, and the exit draws its key", async () => {
+    const [shown, setShown] = createSignal(true)
+    let el!: HTMLElement
+    const { animate } = mountScope(() => (
+      <Presence>
+        <Show when={shown()}>
+          <wardic.div ref={(n: HTMLElement) => void (el = n)} initial={{ x: 0 }} exit={{ x: 0, transition: { duration: 0.5, ease: "linear" } }} style={BOX} />
+        </Show>
+      </Presence>
+    ))
+    await frames(3)
+    const flying = animate(el, { x: 300 }, { duration: 2, ease: "linear" })
+    await until(() => xOf(el) > 30)
+    const at = xOf(el)
+    setShown(false)
+    await frames(4)
+    expect(xOf(el), "the exit's, back toward 0").toBeLessThan(at)
+    expect(await flying.ended).toEqual({ landed: false })
   })
 })
