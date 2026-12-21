@@ -1971,6 +1971,12 @@ export interface StartLinks {
   readonly ownValue: BaseValue.ValueLookup
   readonly linksFor: (like: number | string) => Pick<BaseValue.BaseSources, "style" | "own">
   readonly startLinkOf: (key: string, like: number | string) => Option.Option<BaseValue.BaseValue>
+  /**
+   * Whether `key`'s Own value is read back from the Subject: one that isn't is the key's identity whatever the
+   * Subject shows, as several keys drawn as one value are. With none, every key's is.
+   */
+  // #1153 (ADR-0061, *Amendment (#1153)*, Q10): what a Ward mounting takes from earlier animations of its Subject.
+  readonly readsBack?: ((key: string) => boolean) | undefined
 }
 
 /**
@@ -1993,7 +1999,7 @@ export const heldOnce = (links: StartLinks, ownValues: OwnValues.Shape): StartLi
     style: links.linksFor(like).style,
     own: (key) => Option.flatMap(ownValue(key), (raw) => ownValues.valueLike(raw, like)),
   })
-  return { ownValue, linksFor, startLinkOf: (key, like) => BaseValue.start(key, linksFor(like)) }
+  return { ownValue, linksFor, startLinkOf: (key, like) => BaseValue.start(key, linksFor(like)), readsBack: links.readsBack }
 }
 
 /**
@@ -2387,6 +2393,9 @@ export interface SubjectSpine {
   /** Its Snapshot: each key's value as it last drew it. */
   // #1152 (ADR-0061, *Amendment (#1152)*): where a Ward leaving its Subject leaves it, read without making its `host`.
   readonly snapshot: Snapshot
+  /** Whether its Subject's Own value for `key` is read back from it: its links' {@link StartLinks.readsBack}, none where every key's is. */
+  // #1153 (ADR-0061, *Amendment (#1153)*, Q10): read without making its `host`.
+  readonly readsBack: ((key: string) => boolean) | undefined
 }
 
 /** Each runtime's unit scale, read once: a mount reads a WeakMap, not a run of its own. */
@@ -3622,7 +3631,7 @@ export const makeSubjectSpine = (options: SubjectSpineOptions): SubjectSpine => 
     turnBack()
   }
 
-  return { retarget, follow, dispose, seed, host, stop, snapshot }
+  return { retarget, follow, dispose, seed, host, stop, snapshot, readsBack: links.readsBack }
 }
 
 /**

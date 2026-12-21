@@ -179,6 +179,9 @@ wardCases<HTMLElement>({
   },
   subject: () => box(),
   valueOf: drawn,
+  setOpacity: (element, opacity) => {
+    element.style.opacity = String(opacity)
+  },
 })
 
 /**

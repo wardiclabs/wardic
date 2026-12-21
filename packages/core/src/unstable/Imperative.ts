@@ -53,7 +53,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
-import { constTrue, constVoid, identity } from "effect/Function"
+import { constFalse, constTrue, constVoid, identity } from "effect/Function"
 import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -61,7 +61,7 @@ import * as Rec from "effect/Record"
 import * as UndefinedOr from "effect/UndefinedOr"
 
 /** What an Imperative animation animates a Ward's Subject through: what its spine hands over (`host`), and what it last drew. */
-type Animatable = Pick<Spine.SubjectSpine, "host" | "snapshot">
+type Animatable = Pick<Spine.SubjectSpine, "host" | "snapshot" | "readsBack">
 
 /** Each mounted Ward's Subject's spine (Motion's `visualElementStore`), by its Subject. */
 // Module state (#460, Q7): each Ward's Subject's animatable, held weakly by the Subject.
@@ -124,6 +124,7 @@ const handBack = (subject: object, values: Values.Values): void => {
  * Once it's unregistered, those still under way run on, and an animation of the Subject starts each key where
  * the Ward left it. Called with `"exit"` as the Subject's exit starts, drawn by its presence and not the Ward,
  * those under way end where they are instead, as one a later animation takes every key from, so the exit draws it.
+ * The Ward starts from where earlier animations and Wards left its Subject: each value they set that it has none of.
  */
 // #1128 (ADR-0061, *Amendment (#1128)*): an animation begun before the mount ran on its plain spine, and one
 // after it through this one never took a key from it. #1152 (ADR-0061, *Amendment (#1152)*): its values, then the
@@ -131,6 +132,7 @@ const handBack = (subject: object, values: Values.Values): void => {
 // one held a key against the exit, the plain spine's gate entry coming after the presence's.
 export const registerAnimatable = (subject: object, spine: Animatable): ((off?: "exit") => void) => {
   wardedSubjects.set(subject, spine)
+  takeEarlier(subject, spine)
   moveUnderWay(subject, spine, false)
   return (off) => {
     if (wardedSubjects.get(subject) !== spine) return
@@ -293,6 +295,19 @@ interface Plain {
 // Module state (#460, Q7): each gate's plain Subjects, held weakly by the gate.
 const plainByGate = new WeakMap<FlushGate.Shape, WeakMap<object, Plain>>()
 
+/** The Subjects with a plain spine in any gate: with those a Ward came off, the ones a Ward mounting has values to take from. */
+// Module state (#460, Q7): held weakly by the Subject. #1153: so a Ward mounting on any other makes no `host` for it,
+// about 0.5 KB a host (Spine's `host`, #746).
+const plainSubjects = new WeakSet<object>()
+
+/**
+ * What the Subject's plain spine in a gate holds, as a Ward mounting there takes it ({@link leftOnPlain}): set as the
+ * first plain spine is made.
+ */
+// Module state (#460, Q7): set once, as Spine's Batch member holds are (#746's way), so an app that animates nothing from
+// code ships none of it (#1153's size).
+let fromPlain: ((subject: object, gate: FlushGate.Shape) => Values.Values | undefined) | undefined
+
 /** The plain Subjects' gate ids, counted. */
 // Module state (#460, Q7): an id counter, unique across every gate.
 let plainIds = 0
@@ -339,7 +354,58 @@ const plainOf = <S extends object>(env: AnimateEnv, subjects: Subjects<S>, subje
   })
   const plain: Plain = { spine, snapshot, id, running: 0, unregister: constVoid, took: {} }
   bySubject.set(subject, plain)
+  plainSubjects.add(subject)
+  fromPlain = leftOnPlain
   return plain
+}
+
+/**
+ * What the Subject's plain spine in `gate` holds, brought up to what a Ward off it since handed back first, so it hands
+ * on no value from before that Ward; with none there, nothing.
+ */
+const leftOnPlain = (subject: object, gate: FlushGate.Shape): Values.Values | undefined => {
+  const plain = UndefinedOr.map(plainByGate.get(gate), (bySubject) => bySubject.get(subject))
+  if (Predicate.isUndefined(plain)) return undefined
+  takeHandedBack(plain, subject)
+  return plain.snapshot.values
+}
+
+/** What the Wards off `subject` handed back: each key's last. */
+const handedBackOf = (subject: object): Values.Values =>
+  UndefinedOr.match(handedBack.get(subject), { onUndefined: () => Spine.NO_VALUES, onDefined: (back) => Rec.map(back, (given, key) => UndefinedOr.getOrThrow(given[key])) })
+
+/** Whether a plain call or a Ward has drawn `subject`: what a Ward mounting on it has anything to take from. */
+const drawnBefore = (subject: object): boolean => Bool.or(plainSubjects.has(subject), handedBack.has(subject))
+
+/** Whether `subject` is a Batch member: its keys are its Batch's, which draws them. */
+const isBatchMember = (subject: object): boolean => UndefinedOr.match(Spine.memberHoldsNow(), { onUndefined: constFalse, onDefined: (holds) => holds.isMember(subject) })
+
+/**
+ * Where earlier animations and Wards left `subject`, taken by a Ward mounting on it (`spine`): each value they set
+ * that its Environment can't read back from the Subject, and the Ward's Snapshot has none of, drawn as its own at
+ * rest, so it starts each from there and draws it with its own. Every other key it reads from the Subject, which may
+ * have changed since. Its `initial` and what it carries keep theirs, and a Batch member's keys are its Batch's.
+ */
+// #1153 (ADR-0061, *Amendment (#1153)*): it knew nothing of them, so where several keys are drawn as one value its
+// write dropped theirs and it started one from its identity. Q10: only what can't be read back, as a value the app has
+// changed since a landing was undone. Before its first Retarget, which every binding makes after it registers. An
+// Environment that reads every key back takes nothing, and a Subject no plain call and no Ward has drawn makes no `host`.
+// At rest with no velocity of its own: a key it never drew reads none (`Spine.velocityAt`).
+const takeEarlier = (subject: object, spine: Animatable): void => {
+  const { readsBack, snapshot } = spine
+  if (Predicate.isUndefined(readsBack)) return
+  if (Bool.not(drawnBefore(subject))) return
+  if (isBatchMember(subject)) return
+  const host = spine.host()
+  const left = UndefinedOr.map(fromPlain, (leftOn) => leftOn(subject, host.gate))
+  const taken = Rec.filter(UndefinedOr.match(left, { onUndefined: () => handedBackOf(subject), onDefined: identity }), (_, key) => {
+    if (Object.hasOwn(snapshot.values, key)) return false
+    return Bool.not(readsBack(key))
+  })
+  if (Rec.isEmptyRecord(taken)) return
+  snapshot.values = { ...snapshot.values, ...taken }
+  host.gate.write(host.id, taken)
+  host.recordFrame(taken)
 }
 
 /**

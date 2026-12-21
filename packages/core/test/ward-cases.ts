@@ -16,7 +16,7 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
 /**
- * Core's ward, case by case, over any Environment (#1124, ADR-0078; 3b's grill Q2): W1 to W12, which
+ * Core's ward, case by case, over any Environment (#1124, ADR-0078; 3b's grill Q2): W1 to W13, which
  * `@wardic/object` runs in Node and `@wardic/dom` in a browser, each giving its own runtime, Subjects and
  * reads. Every case runs through both forms, the binding's unsafe ones and the Effect ones in a Scope (P13),
  * on an Environment built by its layer from the binding's pieces (L1), with a Reactivity that re-reads what
@@ -36,6 +36,9 @@ export interface Under<S extends object> {
   /** A Subject's `x`, `y` or `opacity` as drawn. */
   // `opacity` (#1128): a key the page draws apart from its transform.
   readonly valueOf: (subject: S, key: "x" | "y" | "opacity") => number
+  /** A Subject's `opacity` set as an app sets it, outside Wardic. */
+  // #1153, Q10: a value the app changes after an animation lands is the Subject's.
+  readonly setOpacity: (subject: S, opacity: number) => void
 }
 
 const LINEAR = { type: "tween", duration: 0.1, ease: "linear" } as const
@@ -119,9 +122,9 @@ const FORMS = {
 
 type Form = keyof typeof FORMS
 
-/** W1 to W12 over `under`'s Environment. */
+/** W1 to W13 over `under`'s Environment. */
 export const wardCases = <S extends object>(under: Under<S>): void => {
-  const { subject, valueOf } = under
+  const { subject, valueOf, setOpacity } = under
 
   /** A runtime, the ward's Environment on it from its layer, frames the test pumps, and `form`'s make and attach. */
   const harness = (form: Form, checks?: WardDiagnostics.Options, given: (reactivity: Reactivity.Reactivity) => Reactivity.Reactivity = (reactivity) => reactivity) => {
@@ -898,6 +901,90 @@ export const wardCases = <S extends object>(under: Under<S>): void => {
         await frames(2)
         expect(valueOf(one, "x")).toBe(0)
         expect(await through.ended).toEqual({ landed: false })
+      })
+    })
+
+    // #1153 (ADR-0061, *Amendment (#1153)*): a ward attached on a Subject a plain call, or a ward before it, had
+    // animated knew nothing of what they left: where several keys are drawn as one value (the page's transform), its
+    // write dropped theirs, and it started one from its identity. Q10: it takes only what can't be read back.
+    describe("W13: on a Subject a plain call or a ward has animated", () => {
+      it("a call through the ward keeps a key the plain call landed", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: -50 }, LINEAR)
+        await frames(10)
+        attach(make({}), one)
+        await frames(3)
+        animate(one, { y: 30 }, LINEAR)
+        await frames(10)
+        expect(valueOf(one, "x"), "the plain call's").toBeCloseTo(-50)
+        expect(valueOf(one, "y")).toBeCloseTo(30)
+      })
+
+      it("a ward animating a key the plain call landed starts it from there", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: -50 }, LINEAR)
+        await frames(10)
+        attach(make({ animate: { x: 20 }, transition: SLOW }), one)
+        await frames(1)
+        expect(valueOf(one, "x"), "a frame on from -50").toBeLessThan(-45)
+        expect(valueOf(one, "x"), "a frame on from -50").toBeGreaterThan(-50)
+      })
+
+      it("a ward's initial keeps a key the plain call landed, its own written over the rest", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: -50, y: 40 }, LINEAR)
+        await frames(10)
+        attach(make({ initial: { y: 5 } }), one)
+        await frames(3)
+        expect(valueOf(one, "x"), "the plain call's").toBeCloseTo(-50)
+        expect(valueOf(one, "y"), "the ward's initial").toBeCloseTo(5)
+      })
+
+      it("a plain call, a ward, then another ward: the second keeps what the first left, not the plain call's", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { x: 100 }, LINEAR)
+        await frames(10)
+        const first = attach(make({ animate: { x: 30 }, transition: LINEAR }), one)
+        await frames(10)
+        first()
+        await frames(2)
+        attach(make({ initial: { y: 5 } }), one)
+        await frames(3)
+        expect(valueOf(one, "x"), "the first ward's").toBeCloseTo(30)
+        expect(valueOf(one, "y")).toBeCloseTo(5)
+      })
+
+      it("a ward, then another with no plain call between: the second keeps what the first left", async () => {
+        const { make, attach, frames } = harness(form)
+        const one = subject()
+        const first = attach(make({ animate: { x: 30 }, transition: LINEAR }), one)
+        await frames(10)
+        first()
+        await frames(2)
+        attach(make({ initial: { y: 5 } }), one)
+        await frames(3)
+        expect(valueOf(one, "x"), "the first ward's").toBeCloseTo(30)
+        expect(valueOf(one, "y")).toBeCloseTo(5)
+      })
+
+      it("a value the app changed on the Subject since the plain call landed stays the app's", async () => {
+        const { context, make, attach, frames } = harness(form)
+        const { animate } = Context.get(context, Ward.Environment)
+        const one = subject()
+        animate(one, { opacity: 0.5 }, LINEAR)
+        await frames(10)
+        setOpacity(one, 1)
+        attach(make({ initial: { y: 5 } }), one)
+        await frames(3)
+        expect(valueOf(one, "opacity"), "the app's").toBe(1)
       })
     })
   })

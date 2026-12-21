@@ -36,6 +36,9 @@ wardCases<Box>({
   },
   subject: (x = 0, y = 0) => ({ x, y, opacity: 1 }),
   valueOf: (subject, key) => subject[key],
+  setOpacity: (subject, opacity) => {
+    subject.opacity = opacity
+  },
 })
 
 describe("ObjectWard", () => {
