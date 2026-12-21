@@ -25,10 +25,14 @@
 //   (#955).
 // - CV12: a call begun from a ward's element's `ref`, before the ward mounts, runs on under it, and a later
 //   call takes its key (#1128).
+// - CV13 (#1152, Q14): a call running through a `wardic.div` as its exit starts ends there, without landing, and
+//   the exit draws its key from where it is.
+// - CV14 (#1152): a ward a child puts on its parent's element, ended with the child, leaves the element where it
+//   drew it, and a call on the element starts there, not from 0.
 import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import type { JSX } from "@solidjs/web"
-import { createAnimate, ward, type WardicAnimate, type WardicAnimationScope, type WardicPlaybackControls, WardicProvider } from "@wardic/solid"
+import { AnimatePresence, createAnimate, ward, wardic, type WardicAnimate, type WardicAnimationScope, type WardicPlaybackControls, WardicProvider } from "@wardic/solid"
 import { createSignal, isPending, Show } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { raf, until } from "./browser-helpers.ts"
@@ -364,5 +368,55 @@ describe("createAnimate on Solid 2 (#433)", () => {
     await new Promise((resolve) => setTimeout(resolve, 1100))
     expect(xOf(w), "the later call's, held").toBeCloseTo(-50, 0)
     expect(early.state).toBe("idle")
+  })
+
+  // #1152 (ADR-0061, *Amendment (#1152)*, Q14): a `wardic.div` comes off its element as its exit starts, and what ran
+  // through its spine was left there, its promise never settling.
+  it("CV13: a call running through a ward as its element's exit starts ends there, without landing, and the exit draws its key", async () => {
+    const [shown, setShown] = createSignal(true)
+    let el!: HTMLElement
+    const { animate } = mountScope(() => (
+      <AnimatePresence>
+        <Show when={shown()}>
+          <wardic.div ref={(n: HTMLElement) => void (el = n)} initial={{ x: 0 }} exit={{ x: 0, transition: { duration: 0.5, ease: "linear" } }} style={BOX} />
+        </Show>
+      </AnimatePresence>
+    ))
+    await frames(3)
+    const flying = animate(el, { x: 300 }, { duration: 2, ease: "linear" })
+    await until(() => xOf(el) > 30)
+    const at = xOf(el)
+    setShown(false)
+    await frames(4)
+    expect(xOf(el), "the exit's, back toward 0").toBeLessThan(at)
+    expect(await flying.ended).toEqual({ landed: false })
+  })
+
+  // #1152 (ADR-0061, *Amendment (#1152)*): once a ward a child had put on its parent's element ended with the child, a
+  // call on the element started its transform's keys from 0, not where the ward had left them.
+  it("CV14: a ward a child puts on its parent's element, ended with the child, leaves it where it drew it, and a call starts there", async () => {
+    const [on, setOn] = createSignal(true)
+    let card!: HTMLElement
+    const Child = (props: { readonly el: HTMLElement }) => {
+      // eslint-disable-next-line solid/reactivity -- a component's body: the ward takes its parent's element once, as it's made
+      ward(props.el, { animate: { x: 30 }, transition: { duration: 0.3, ease: "linear" } })
+      return null
+    }
+    const { animate } = mountScope(() => (
+      <>
+        <div ref={(el: HTMLElement) => void (card = el)} style={BOX} />
+        <Show when={on()}>
+          <Child el={card} />
+        </Show>
+      </>
+    ))
+    await until(() => Math.abs(xOf(card) - 30) < 0.5)
+    setOn(false)
+    await frames(3)
+    expect(xOf(card), "where the ward left it").toBeCloseTo(30, 0)
+    void animate(card, { x: 50 }, { duration: 1, ease: "linear" })
+    await frames(4)
+    expect(xOf(card), "on its way from 30").toBeGreaterThan(29)
+    expect(xOf(card), "on its way from 30").toBeLessThan(40)
   })
 })

@@ -311,6 +311,35 @@ describe("a ward on a Stage's Subject (#884's PR 4)", () => {
     expect(crate.x).toBeCloseTo(90)
   })
 
+  // #1152: an animation of the Subject through the ward, as the ward's accessor moved on to the next, was left on the
+  // ward's spine: it stopped where it was, and never landed.
+  it("SW10: an accessor Subject moved on from: the Stage's animation of it through the ward runs on, and a later one takes its key", async () => {
+    const { stage, frames } = makeStage()
+    const a = box()
+    const b = box()
+    const [which, setWhich] = createSignal<Box>(a)
+    const Crate = () => ward(which, {}).held
+    mountTree(() => (
+      <WardicStage value={stage}>
+        <Crate />
+      </WardicStage>
+    ))
+    await tick()
+    await frames(2)
+    void stage.animate(a, { x: [0, 360] }, { duration: 40, ease: "linear", repeat: Infinity })
+    await tick()
+    await frames(3)
+    setWhich(b)
+    await frames(3)
+    const left = a.x
+    await frames(3)
+    expect(a.x, "it spins on").toBeGreaterThan(left)
+    void stage.animate(a, { x: 90 }, { duration: 0 })
+    await tick()
+    await frames(3)
+    expect(a.x).toBeCloseTo(90)
+  })
+
   it("SW8: createHover(box) and createPress(box) read the box through the Stage's input; with no Stage, an error", () => {
     const { stage, push } = makeStage()
     const crate = box()

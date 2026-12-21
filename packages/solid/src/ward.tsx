@@ -1032,6 +1032,9 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
 
   // The nearest <AnimatePresence> (ADR-0007), or none.
   const presence = usePresenceContext()
+  // Under one, its owner's end is its element's exit's start: the presence draws the exit from its record.
+  // #1152 (ADR-0061, *Amendment (#1152)*, Q14): what ran through its spine ends there, not handed back to run on over it.
+  const offAtEnd = UndefinedOr.map(presence, () => "exit" as const)
   // The Layout group its `layoutId` goes in (#432): where it's made, or a given ward's.
   const layoutGroup = layoutGroupFor(share, internal.fixed)
 
@@ -1262,7 +1265,8 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     pan: boolean
     inView: boolean
     focus: boolean
-    readonly dispose: () => void
+    /** Its element's mount ended: `"exit"` as the element's exit starts, which its presence draws. */
+    readonly dispose: (off?: "exit") => void
   }
   /** A handler's throw, reported as a fiber's failure is (ADR-0030, decision 4); the watch goes on. */
   const onDefect = (cause: Cause.Cause<never>): void => {
@@ -1381,11 +1385,11 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
     held = PresenceRecord.presenceHold(presence, el, shown)
     return Predicate.isNotUndefined(held)
   }
-  const unmount = (): void => {
+  const unmount = (off?: "exit"): void => {
     unhold()
     if (Predicate.isUndefined(mounted)) return
     const left = mounted.element
-    mounted.dispose()
+    mounted.dispose(off)
     mounted = undefined
     if (justLeft.size === 0) queueMicrotask(forgetJustLeft)
     justLeft.add(left)
@@ -1394,7 +1398,7 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
   // what its accessors mounted at their first calls too (#566).
   // A driving ward's lifecycle is its given ward's, which outlives the element (#349).
   onCleanup(() => {
-    unmount()
+    unmount(offAtEnd)
     if (Predicate.isUndefined(share)) lifecycle.dispose()
     UndefinedOr.map(cleanups, (all) => Arr.forEach(all, runCleanup))
   })
@@ -1647,10 +1651,10 @@ export function wardWith(config: WardConfig, internal: WardInternals): Ward {
       pan: false,
       inView: false,
       focus: false,
-      dispose: () => {
+      dispose: (off) => {
         if (Predicate.isNotUndefined(undrive)) undrive()
         UndefinedOr.map(mountedHook, (end) => end())
-        unregisterAnimatable()
+        unregisterAnimatable(off)
         unsubscribe()
         spine.dispose()
         // Its gesture watches' and drag track's listeners go, a running release stops, and their spans end.
