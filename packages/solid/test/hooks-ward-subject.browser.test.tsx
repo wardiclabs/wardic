@@ -29,6 +29,8 @@
 //   run through the ward takes its key.
 // - WS12 (#1152): a ward a child puts on its parent's element, ended with the child, leaves the element where
 //   it drew it, and a run on the element starts there, not from 0.
+// - WS13 (#1153): a ward a child puts on an element a run has moved keeps what the run landed, its own `initial`
+//   over the rest.
 import * as InputSource from "@wardic/core/InputSource"
 import * as WardicObject from "@wardic/object/WardicObject"
 import { createAnimate, createScroll, type Stage, stageWard, type WardicPlaybackControls } from "@wardic/solid"
@@ -430,6 +432,37 @@ describe("a ward as a subject (the 3.0 bar's Q4)", () => {
     await wait(60)
     expect(xOf(card), "on its way from 30").toBeGreaterThan(29)
     expect(xOf(card), "on its way from 30").toBeLessThan(40)
+  })
+
+  // #1153: a ward put on an element a run had moved knew nothing of it, and its first transform write dropped the run's
+  // `x`.
+  it("WS13: a ward a child puts on an element a run has moved keeps what the run landed, its own initial over the rest", async () => {
+    const [on, setOn] = createSignal(false)
+    let card!: HTMLElement
+    let animate!: ReturnType<typeof createAnimate>[1]
+    const Child = (props: { readonly el: HTMLElement }) => {
+      createWard({ subject: () => props.el, initial: { y: 5 } })
+      return null
+    }
+    mount(() => {
+      const [, run] = createAnimate()
+      animate = run
+      return (
+        <>
+          <div ref={(el: HTMLElement) => void (card = el)} />
+          <Show when={on()}>
+            <Child el={card} />
+          </Show>
+        </>
+      )
+    })
+    await animate(card, { x: -50, y: 40 }, LINEAR)
+    expect(xOf(card), "the run's").toBeCloseTo(-50, 0)
+    setOn(true)
+    flush()
+    await wait(100)
+    expect(xOf(card), "the run's, kept").toBeCloseTo(-50, 0)
+    expect(matrixOf(card).m42, "the ward's initial").toBeCloseTo(5, 0)
   })
 })
 
