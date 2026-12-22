@@ -92,10 +92,10 @@
     }
   },
   "devDependencies": {
-    "@solidjs/web": "2.0.1",
+    "@solidjs/web": "2.0.6",
     "@types/three": "0.187.0",
     "@wardic/solid": "workspace:*",
-    "solid-js": "2.0.1",
+    "solid-js": "2.0.6",
     "three": "0.187.0"
   }
 }
