@@ -44,7 +44,9 @@ export const streamToSignal = <A,>(stream: Stream.Stream<A, never, WardicService
  * Solid 2.0 refuses `onCleanup`, gives its own (#566).
  */
 export const followAtom = <A,>(registry: AtomRegistry.AtomRegistry, atom: Atom.Atom<A>, addCleanup: (cleanup: () => void) => void = onCleanup): Accessor<A> => {
-  const [value, setValue] = createSignal<A>(registry.get(atom) as Exclude<A, Function>)
+  // #1163 (Q4): written by the registry alone, from outside Solid, and so as the ward an Atom reads is torn
+  // down, in a cleanup, where Solid 2.0.5 and later count a write as owned.
+  const [value, setValue] = createSignal<A>(registry.get(atom) as Exclude<A, Function>, { ownedWrite: true })
   addCleanup(registry.subscribe(atom, (next) => setValue(() => next as Exclude<A, Function>)))
   // eslint-disable-next-line solid/reactivity -- the accessor itself is returned, for its caller to read where it tracks
   return LiveStyle.carry(value, atom)

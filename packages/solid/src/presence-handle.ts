@@ -79,7 +79,9 @@ const GONE = "The presence handle was disposed before its next event."
  * tells its controller's exits to, and what a handle given it hears through.
  */
 export const makePresenceHandle = (): { readonly handle: Presence; readonly events: PresenceController.PresenceEvents } => {
-  const [exiting, setExiting] = createSignal(false)
+  // #1163 (Q4): written as the presence is torn down mid-exit too, in its cleanup, where Solid 2.0.5 and
+  // later count a write as owned: a handle that outlives it reads `exiting()` off (PX5).
+  const [exiting, setExiting] = createSignal(false, { ownedWrite: true })
   // The last value written: Solid 2 reads a write from its next flush, so the signal can't say.
   let written = false
   const waiters = new Waiters<PresenceEvents>(GONE)
