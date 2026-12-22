@@ -3,7 +3,7 @@ name: wardic-migrate
 description: Port Wardic 2.x code on Solid 2 to the hooks (`@wardic/solid/hooks`). Use when code names `w.div` or another `w.*`, `wardic.*`, `ward(config)`, `wardRef`, `<AnimatePresence>`, `createWardic`, `<LazyWardic>`, `usePresence`, `useIsPresent`, `usePresenceData`, `reorderGroup`, `<Reorder.Group>`, `createDragControls`, the main entry's `createPresence()`, or a 2.x three.js scene: `@wardic/three/solid`, `createSceneObject`, `stage.createWard`.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.7 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.8 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 # Porting Wardic 2.x to the hooks
 
@@ -211,7 +211,8 @@ See [scopes-and-settings.md](../wardic-solid/scopes-and-settings.md).
 | --- | --- |
 | `<Reorder.Group values onReorder>`, `reorderGroup(config)` | `createReorder({ each, onReorder })`, spread on the list |
 | `<Reorder.Item value>`, `reorderItem(list, config)` | `list.item(value)`, a rune of the row's ward |
-| `<Reorder.Grip>`, `createDragControls()`, `dragListener={false}` | `createGrip(row)`, a rune of the grip's own ward |
+| `<Reorder.Grip>`, `dragListener={false}` | `createGrip(row)`, a rune of the grip's own ward: inside the row or anywhere outside it |
+| `createDragControls()`, `dragControls={controls}` and `controls.start(e, options)`, `stop()`, `cancel()` | `const grip = createGrip(row)`: `grip.start(e, options)`, `grip.stop()`, `grip.cancel()`, for its row alone. A handle elsewhere is the grip's own ward, `createWard(grip)`, made in the component's body |
 | `onReorderEnd` | An effect over `list.when("reorderEnd")` |
 
 ```tsx before

@@ -1,7 +1,7 @@
 ---
 title: Reorder
-description: createReorder, a list its visitor reorders by a drag or from the keyboard, with list.item(value), each row's behaviour; createGrip, a grip a row drags by; and ward.drag, what a behaviour hears.
-api: [createReorder, createGrip, ReorderList, ReorderSource, HookReorderOf, DraggingWard, KeyOptions, Measured, WardDrag]
+description: createReorder, a list its visitor reorders by a drag or from the keyboard, with list.item(value), each row's behaviour; createGrip, a grip a row drags by, and its drag controls; and ward.drag, what a behaviour hears.
+api: [createReorder, createGrip, ReorderList, ReorderSource, HookReorderOf, DraggingWard, GripRune, GripControls, GripStartOptions, KeyOptions, Measured, WardDrag]
 ---
 
 # Reorder
@@ -94,20 +94,42 @@ createEffect(list.when("reorderEnd"), (end) => {
 
 ## Grips: `createGrip(row)`
 
-A grip is what a user drags a row by, inside the row's Subject. `createGrip(row)` makes one, as a rune: a press on its Subject starts `row`'s drag, and while one of `row`'s grips is on the page, `row` drags from its grips alone and hears its keys from them. Where `row`'s behaviour hears keys, each grip is a tab stop, described as the behaviour says. Touch still scrolls the page on the rest of the row. The grip's own motion is a ward of its own:
+A grip is what a user drags a row by. `createGrip(row)` makes one, as a rune: a press on its Subject starts `row`'s drag, and while one of `row`'s grips is on the page, `row` drags from its grips alone and hears its keys from them. Where `row`'s behaviour hears keys, each grip is a tab stop, described as the behaviour says. Touch still scrolls the page on the rest of the row. The grip's own motion is a ward of its own:
 
 ```tsx solid2
 import { createGrip, createWard } from "@wardic/solid/hooks"
 
 const row = createWard(list.item(value), lift)
-const grip = createWard(createGrip(row), gripLook)
-<li {...row}><button {...grip}>⋮⋮</button>{value}</li>
+const grip = createGrip(row)
+const handle = createWard(grip, gripLook)
+<li {...row}><button {...handle}>⋮⋮</button>{value}</li>
 ```
 
 - **`row` is a `DraggingWard`:** any ward one of whose runes gives a `drag`, a behaviour's as its function gives it, marked in its type alone. Given a ward that doesn't drag, development says so, and the grip drives nothing.
-- **It goes inside its row's Subject:** a press on it reaches the row's own drag, as any press inside the row does. Development says so of a grip outside its row: there, a press on it can't reach the row's drag, and while it's on the page the row can't be dragged.
+- **It can sit anywhere:** inside its row's Subject, where a press on it reaches the row's drag as any press inside the row does, or outside it, in a portal, a toolbar or a shadow root, where it hands its own presses to the row's drag. Either way, while it's on the page the row drags from its grips alone (Motion's `dragListener={false}`).
+- **Make its ward in the component's body,** before the markup: a server counts the row's grips as each is given to its ward, before the row renders. Development says so of one given to its ward after its row rendered, in markup after the row.
 - **It writes the `touch-action` of `row`'s axis on its Subject, and nothing else:** a cursor, a `role` or a label are the app's.
 - **It ends with the owner it's made under.**
+
+### Its drag controls
+
+A grip carries its row's drag controls, Motion's `useDragControls`, for a drag started from another element or ended from code:
+
+```tsx solid2
+const grip = createGrip(card)
+const cancelOnEscape = (e: KeyboardEvent) => {
+  if (e.key === "Escape") grip.cancel()
+}
+
+<div class="track" onPointerDown={(e) => grip.start(e, { snapToCursor: true })} />
+<article {...card} onKeyDown={cancelOnEscape}>…</article>
+```
+
+- **`start(event, options?)`:** starts the row's drag from `event`, a pointer pressed elsewhere; call it from that pointer's `pointerdown`. The row follows the pointer as if it had been pressed itself. `snapToCursor` puts its centre under the pointer first, on the axes it drags; `distanceThreshold` is how far the pointer moves before the drag starts, 3 px by default. It does nothing while the row is off the page, is leaving, or is already being dragged.
+- **`stop()`:** ends the drag as letting go of the pointer would: the row is released, and `dragEnd` is told.
+- **`cancel()`:** ends the drag where it is: no release, no `dragEnd`, and `whileDrag` and `dragging()` go off. A `layout` row goes back to its place.
+- **A grip given to no ward is its controls alone:** the row still drags by its body, and `cancel()` cancels that drag.
+- **A grip drives its own row alone.** Motion's controls can drive several elements; give each row its grip.
 
 `<Reorder.Grip>`, from `@wardic/solid`, is a grip of the `<Reorder.Item>` it's inside, built on `createGrip`: a `<button type="button">` by default, or the tag `as` names, its motion props a rune. See [Reorder](/reference/solid/reorder/reorder).
 
@@ -159,6 +181,8 @@ Each listener ends with the owner it's made under. `drag` is on a function rune'
 - **`ReorderSource<T>`:** what it takes, [above](#the-list).
 - **`HookReorderOf`:** `createReorder`'s type, `<T>(source: ReorderSource<T>) => ReorderList<T>`.
 - **`DraggingWard`:** a ward that drags, what `createGrip` takes: any ward one of whose runes gives a `drag`.
+- **`GripRune`:** what `createGrip` returns: a rune for the grip's own ward, carrying its `GripControls`.
+- **`GripControls`**, **`GripStartOptions`:** a grip's `start`, `stop` and `cancel`, and `start`'s options, [above](#its-drag-controls).
 - **`WardDrag`**, **`KeyOptions`**, **`Measured`:** `ward.drag`, `onKey`'s options and `measured()`'s box, [above](#a-behaviour-of-your-own-warddrag).
 
 See also [`createWard`](/reference/solid/hooks/create-ward), [Runes](/reference/solid/hooks/runes), [`createWards`](/reference/solid/hooks/create-wards) and [Scopes](/reference/solid/hooks/scopes).

@@ -209,7 +209,8 @@ See [scopes-and-settings.md](../wardic-solid/scopes-and-settings.md).
 | --- | --- |
 | `<Reorder.Group values onReorder>`, `reorderGroup(config)` | `createReorder({ each, onReorder })`, spread on the list |
 | `<Reorder.Item value>`, `reorderItem(list, config)` | `list.item(value)`, a rune of the row's ward |
-| `<Reorder.Grip>`, `createDragControls()`, `dragListener={false}` | `createGrip(row)`, a rune of the grip's own ward |
+| `<Reorder.Grip>`, `dragListener={false}` | `createGrip(row)`, a rune of the grip's own ward: inside the row or anywhere outside it |
+| `createDragControls()`, `dragControls={controls}` and `controls.start(e, options)`, `stop()`, `cancel()` | `const grip = createGrip(row)`: `grip.start(e, options)`, `grip.stop()`, `grip.cancel()`, for its row alone. A handle elsewhere is the grip's own ward, `createWard(grip)`, made in the component's body |
 | `onReorderEnd` | An effect over `list.when("reorderEnd")` |
 
 ```tsx before

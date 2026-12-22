@@ -6,7 +6,7 @@ api: [createDragControls, WardicDragControls, WardicDragControlsOptions]
 
 # createDragControls
 
-> **Deprecated on Solid 2,** and gone at 3.0. The hooks take no `dragControls`: a grip, [`createGrip(ward)`](/reference/solid/hooks/reorder), drags a ward from another element. Drag controls for the hooks are tracked in [#1129](https://github.com/wardiclabs/wardic/issues/1129).
+> **Deprecated on Solid 2,** and gone at 3.0. The hooks take no `dragControls`: a grip, [`createGrip(ward)`](/reference/solid/hooks/reorder), drags a ward from another element, inside it or anywhere outside it, and carries its drag controls, `start`, `stop` and `cancel` ([its drag controls](/reference/solid/hooks/reorder#its-drag-controls)).
 
 Makes drag controls, which start an element's drag from somewhere else, such as a handle or a track. Give them to each element they drive as `dragControls`, then call `start` from a pointer's `pointerdown`.
 

@@ -214,3 +214,21 @@ export const HGrip = (): JSX.Element => {
     </section>
   )
 }
+
+/** The grip `HGripApi` makes for its API alone, on this side (#1129, GP12). */
+export const apiGrips: Array<{ readonly cancel: () => void }> = []
+
+/**
+ * A row that drags by its body, and a grip of it made for its API alone, given to no ward (#1129, GP12): the server
+ * renders the row as one with no grips, as the client does.
+ */
+export const HGripApi = (): JSX.Element => {
+  const row = createWard({ drag: "x", dragSnapToOrigin: true, transition: { duration: 0.05 } })
+  apiGrips.push(createGrip(row))
+  return (
+    <section>
+      <style>{".hga-row{position:fixed;left:200px;top:120px;width:60px;height:60px;background:teal}"}</style>
+      <div class="hga-row" data-k="row" {...row} />
+    </section>
+  )
+}

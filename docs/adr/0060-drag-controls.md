@@ -174,3 +174,34 @@ The hover + press saving, 0.26 KB, is the adopted feed's, as estimated. A Reorde
 - **A hover + press element:** −0.1% / −0.2%.
 - **Everything else is within its gate,** warm mount +1.4% / +3.3% among it, on a page that makes no drag watch.
 
+## Amendment (#1129, 2026-12-22): the hooks' drag controls are a grip's
+
+**What happened.** The hooks have no `dragControls` or `dragListener` (the hooks probe's Q30): `createGrip(row)` took their place, a handle inside the row. `createDragControls` stays for the 2.x elements, deprecated, and goes at 3.0. That left a hooks app without three things it did: a handle outside the dragged element (a portal, a toolbar, a shadow root); a drag started from another element, with `snapToCursor` and `distanceThreshold` (a scrubber's track); and `stop()` and `cancel()` from code (Escape, a closing dialog).
+
+**Decided (#1129's grill, Q1–Q13, each as recommended).**
+1. **The grip carries them (Q1).** `createGrip(row)` gives back a rune that is also `{ start, stop, cancel }` (core's `Rune.withApi`). A grip drives its own row alone: Motion's controls can drive several elements, which is left out. Rejected: #431's `dragControls` and `dragListener` keys back on the hooks (cheapest, since dom's ward still reads them, but a page's keys grown onto the ward against "capabilities ship as runes"), and controls that don't hand presses on from a grip outside the row.
+2. **A grip outside its row drives it (Q1).** One inside works as before: a press on it walks up to the row's drag. One outside the row's element hands its own presses to the row's drag, as `start` does, and keeps its `touch-action`, tab stop and keys. On the page, it makes the row drag from its grips alone, which is Motion's `dragListener={false}` with no flag. `WARDIC_GRIP_OUTSIDE_ROW` is now a scene's alone.
+3. **A row pays nothing for them until they're used (Q2).** Below, *Built*.
+4. **`stop()` and `cancel()` read as core's ward has them (Q3).** `stop()` is a release, as letting go is: `dragEnd` told, `whileDrag` off, and `dragging()` as a pointer's release leaves it. `cancel()` ends the drag where it is: no `dragEnd`, `whileDrag` and `dragging()` off at once (#1124's PR 4, `DRAG_CANCELLED`), and a `layout` row back to its place.
+5. **The page's grip alone, the Solid hooks alone (Q4, Q5).** A scene's grip and Effect UI's `grip` part are unchanged.
+6. **A server counts a grip as it's given to a ward (Q6),** not as `createGrip` is called: a grip given to no ward is its controls alone, and its row renders as one with no grips. A grip's ward given after its row rendered is told so in development (`WARDIC_GRIP_AFTER_ROW`).
+7. **`snapToCursor` and `distanceThreshold` on `start` alone (Q7).** A grip outside its row starts with the defaults.
+8. **Where there's nothing to do, nothing (Q8):** `start` while the row is off the page, leaving, or held by a drag, from a pointer that isn't pressed, or on a server; `stop` and `cancel` with no drag on; the controls of a grip of a row that doesn't drag.
+
+**Built.**
+- **Core.** `DragStart.startEndable` and `DragStart.watchEndable` start a drag watch that `DragStart.endsOf` ends from outside its pointer, its ends made when they're asked for: what #539 kept off a plain watch is made at the first `stop` or `cancel`, not at its start. A drag's ends now stop as its Scope starts closing, read from the Scope's state, where #539's kept a flag a finalizer set. `DragRecognizer.watchDrag` is `watchEndable` with the ends of an adoptable watch.
+- **dom.** A drag track given no Drag controls keeps what its own are made of, `OwnTrack`: references to its options, state, Scope, its own presses' drag, its samples' and grabs' handlers, its input, and the runtime's context where it started with no Effect run. `DragTrackControls.controlledDragOf(element)` makes the controls from it at their first use, a module of its own, so an app that never asks ships none of it. The first `start` starts a drag of the downs handed to the element alone on the adoptable feed (`listen: false`), beside its own presses' drag, which goes on as it was. Its samples go to the track's own handlers, and its downs and their ends to the track's own grabs. The first `stop` or `cancel` makes the ends of its own presses' drag.
+- **solid.** A grip outside its row hands its presses on, and the page is watched by one `MutationObserver` for a grip outside its row leaving it, as the row's element is watched for one inside it (HR16). Both are given to the row's site by `createGrip`, so an app with function runes and no grip ships none of it.
+
+**Found while building.**
+- **`dragging()` at a release.** On a row that springs back (`dragSnapToOrigin`, no momentum), a pointer's release turns `dragging()` off as it lets go, not as the row lands. The grill's Q3 said it stayed on until it landed; `stop()` does as the pointer's release does, and GC4 pins it so.
+- **A server renders a row's children before the row.** A grip's ward made in the markup inside its row counts in time; one made in markup after the row, a toolbar beside it, comes too late, and is what development tells of.
+
+**Pinned by:** GC1–GC7 (`hooks-grip-controls.browser.test.tsx`), GA3 rewritten (an outside grip drives its row, nothing said, and taken off the page by the app, the row drags by its body: its page watcher, seen to fail without it), GP10 and GP11 (`hooks-grip.ssr.test.tsx`), GP12 (`hooks-grip.hydrate.browser.test.tsx`). Every grip, drag controls, Reorder and drag test on both bindings unchanged and passing.
+
+**Measured** (`bench:solid --binding 2` against `solid-next`, 11 paired reps, quiet host; every gate passes).
+- **Solid 2's page:** mount +2.2% [−3.5% – +3.3%], retarget −1.3%, at rest −0.6%, unmount −0.4%; allocated +0.1%. Kept at rest: a hover + press element +0.0%, a Reorder item +0.5% (29.47 → 29.60 KB). That's what a drag track keeps for its own controls (`OwnTrack` and its own presses' drag, about 0.13 KB): a row that drags pays it whether or not its controls are ever asked for.
+- **The hooks page** (no drag): mount −0.7%, retarget +0.8%, at rest −0.7%, unmount +3.0% [+0.8% – +4.2%]; allocated +0.1%, kept at rest +0.0%.
+
+**Size** (`bun run size` against `solid-next`, gzip KB). An app that drags and has no grip ships less than before: `s2-drag` −0.15, `s1-drag` −0.10. A hooks app with no grip, +0.16 to +0.19 (`h2-runes`, function runes, +0.22), most of it the minifier's names. An app with a grip ships its controls: `s2-reorder` +0.89. Five budgets (`t2-attach`, `t2-features`, `t2-attach-features`, `s2-dom-max`, `s2-reorder`) were over on `solid-next` before this change.
+

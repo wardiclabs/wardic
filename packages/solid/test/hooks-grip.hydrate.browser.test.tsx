@@ -2,6 +2,8 @@
 //
 // - GP7: hydration claims the server's list, its rows and their grips, with no mismatch, and then a row
 //   drags by its grip, not by its body.
+// - GP12 (#1129): a row with a grip made for its API alone renders on the server as the client renders it, with its
+//   own touch-action, and hydrated, it drags by its body and the grip's `cancel()` ends the drag where it is.
 import * as Arr from "effect/Array"
 import { afterEach, describe, expect, it } from "vitest"
 import * as F from "./hooks-first-hydrate-fixtures.tsx"
@@ -39,5 +41,30 @@ describe("createGrip hydrated (probe: behaviour-runes)", () => {
     expect(F.gripped, "not by its body").toEqual([])
     await pressAndDrag(centreOf(page.host.querySelector<HTMLElement>('[data-grip="a"]') as HTMLElement))
     expect(F.gripped, "by its grip").toEqual(["bac"])
+  })
+
+  it("GP12: a row with a grip made for its API alone renders on the server with its own touch-action, and hydrated, drags by its body until cancel()", async () => {
+    const page = await hydrateFixture2("HGripApi", F.HGripApi, { file: FIXTURES })
+    hydrated = page
+    try {
+      const served = new DOMParser().parseFromString(page.html, "text/html").querySelector<HTMLElement>('[data-k="row"]')
+      expect(served?.style.getPropertyValue("touch-action"), "the server counted no grip: the row's own").toBe("pan-y")
+      expect(page.claimed("row"), "claimed").toBe(true)
+      await settle()
+      const row = page.host.querySelector<HTMLElement>('[data-k="row"]') as HTMLElement
+      expect(row.style.getPropertyValue("touch-action"), "hydrated, the same").toBe("pan-y")
+      const from = centreOf(row)
+      await mouse.down(from)
+      await glide(from, add(from, 60, 0), 6)
+      await settle()
+      expect(new DOMMatrix(getComputedStyle(row).transform).e, "by its body").toBeCloseTo(60, 0)
+      F.apiGrips.at(-1)?.cancel()
+      await wait(300)
+      expect(new DOMMatrix(getComputedStyle(row).transform).e, "cancelled where it was, no snap back").toBeCloseTo(60, 0)
+      await mouse.up(add(from, 60, 0))
+      await settle()
+    } finally {
+      F.apiGrips.length = 0
+    }
   })
 })

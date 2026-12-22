@@ -7,14 +7,14 @@
 //   body again once the grip is gone.
 // - GA2: a grip made with its row, before the row is on the page, its element hidden and shown by the app while its ward
 //   lives on: the row drags by its body while the grip is off the page, and by the grip alone while it's on.
-// - GA3: a grip made with its row and rendered outside it is told so in development, once.
+// - GA3 (rewritten by #1129): a grip made with its row and rendered outside it drives the row by its own presses,
+//   and nothing is said of it; taken off the page by the app while its ward lives on, the row drags by its body again.
 import type { JSX } from "@solidjs/web"
 import { createSignal, flush, Show, untrack } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createGrip, createWard, type DraggingWard } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { until } from "./browser-helpers.ts"
-import { allowDiagnostic } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
 
@@ -113,30 +113,54 @@ const mountRow = async (initiallyShown: boolean, madeInRow: boolean) => {
 }
 
 describe("a grip with no function rune on the page (#1124's PR 4, Q50)", () => {
-  // First in its file: its row brings `drag` as it's made, so the grip's `ref` runs before the row is mounted, and the
-  // word is its row's site's to say once it is.
-  it("GA3: a grip made with its row and rendered outside it is told so in development, once", async () => {
-    allowDiagnostic("WARDIC_GRIP_OUTSIDE_ROW", "GA3 makes it on purpose")
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  // First in its file: its row brings `drag` as it's made, so the grip's `ref` may run before the row is mounted, and
+  // what the grip hears is its row's site's to give once it is.
+  // Rewritten by #1129: it was told in development that it couldn't drag its row.
+  it("GA3: a grip made with its row and rendered outside it drives the row, nothing said; taken off the page, the row drags by its body", async () => {
+    const warn = vi.spyOn(console, "warn")
     try {
-      mount(() => {
-        const row = createWard({ drag: "x" }) as DraggingWard
+      const [shown, setShown] = createSignal(true)
+      const { host } = mount(() => {
+        const row = createWard({ drag: "x", dragSnapToOrigin: true, dragMomentum: false, transition: { type: "tween", duration: 0.05 } }) as DraggingWard
         const grip = createWard(createGrip(row))
         return (
           <div>
-            <style>{CSS}</style>
-            <div class="ga-row" {...row}>
+            <style>{CSS + ".ga-beside{position:absolute;left:40px;top:120px}"}</style>
+            <div class="ga-row" data-row {...row}>
               row
             </div>
-            <button class="ga-grip" {...grip} />
+            <Show when={shown()}>
+              <div class="ga-beside">
+                <button class="ga-grip" data-grip {...grip} />
+              </div>
+            </Show>
           </div>
         )
       })
-      await until(() => warn.mock.calls.some((call) => String(call[0]).includes("createGrip")), 2000, "the word said")
       await settle()
-      const told = warn.mock.calls.filter((call) => String(call[0]).includes("createGrip"))
-      expect(told, "told once").toHaveLength(1)
-      expect(String(told[0]?.[0])).toContain("isn't inside its row's element")
+      const row = host.querySelector<HTMLElement>("[data-row]") as HTMLElement
+      /** The most `row` is drawn right while it's pressed at `from` and dragged. */
+      const draggedFrom = async (from: { readonly x: number; readonly y: number }): Promise<number> => {
+        await until(() => Math.abs(xOf(row)) < 0.5, 3000, "the row at its place")
+        let most = 0
+        let watching = true
+        const watch = (): void => {
+          most = Math.max(most, xOf(row))
+          if (watching) requestAnimationFrame(watch)
+        }
+        requestAnimationFrame(watch)
+        await pressAndDrag(from)
+        watching = false
+        return most
+      }
+      const grip = host.querySelector<HTMLElement>("[data-grip]") as HTMLElement
+      expect(await draggedFrom(centreOf(grip)), "by its grip outside it").toBeGreaterThan(30)
+      expect(await draggedFrom(add(centreOf(row), 40, 0)), "not by its body").toBeLessThan(5)
+      expect(warn.mock.calls.filter((call) => String(call[0]).includes("createGrip")), "nothing said").toHaveLength(0)
+      setShown(false)
+      flush()
+      await settle()
+      expect(await draggedFrom(add(centreOf(row), 40, 0)), "its grip off the page: by its body again").toBeGreaterThan(30)
     } finally {
       warn.mockRestore()
     }

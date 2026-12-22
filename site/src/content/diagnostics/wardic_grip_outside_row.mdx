@@ -1,16 +1,16 @@
 ---
 title: WARDIC_GRIP_OUTSIDE_ROW
-description: "A grip was rendered outside its row's Subject."
+description: "A scene's grip was attached to a Subject that isn't its row's or below it."
 ---
 
 {/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
 
 # WARDIC_GRIP_OUTSIDE_ROW
 
-A grip was rendered outside its row's Subject.
+A scene's grip was attached to a Subject that isn't its row's or below it.
 
-**Why:** A press on a grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.
+**Why:** A press on a scene's grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on show the row drags from its grips alone, so the row can't be dragged at all. On the page a grip can sit anywhere: one outside its row starts the row's drag itself.
 
-**Fix:** Render the grip inside its row's Subject, as one of its children.
+**Fix:** Make the grip's Subject a child of the row's.
 
 [Every diagnostic](/diagnostics)

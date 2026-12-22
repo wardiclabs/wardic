@@ -3,7 +3,7 @@ name: wardic-diagnostics
 description: Map a Wardic diagnostic code to its repair. Use when a console warning, a thrown error, a test failure or a captured Solid artifact names a `[WARDIC_…]` code.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.7 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.8 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 <!-- Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. -->
 
@@ -487,13 +487,32 @@ A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
 
 **Fix:** Give the ward `drag` (`createRune({ drag: "x" })`), or have the behaviour return `drag` in the rune it makes.
 
-### WARDIC_GRIP_OUTSIDE_ROW
+### WARDIC_GRIP_AFTER_ROW
 
-A grip was rendered outside its row's Subject.
+On a server, a grip was given to its ward after its row rendered.
 
-**Why:** A press on a grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.
+**Why:** A row with a grip on the page renders differently: no `touch-action` of its own, and its grips the tab stops. A server counts a grip as it's given to a ward, and renders the markup in order, so a grip's ward made in the markup after its row, in a toolbar beside it, is counted once the row has rendered: the server's row is one with no grips while the browser's has one.
 
-**Fix:** Render the grip inside its row's Subject, as one of its children.
+**Fix:** Make the grip's ward in the component's body, before the markup, and spread it in the markup.
+
+**Before:**
+
+```tsx before
+const grip = createGrip(card)
+
+<article {...card}>…</article>
+<header {...createWard(grip)}>Drag</header>
+```
+
+**After:**
+
+```tsx solid2
+const grip = createGrip(card)
+const handle = createWard(grip)
+
+<article {...card}>…</article>
+<header {...handle}>Drag</header>
+```
 
 ### WARDIC_GRIP_ROW_DOESNT_DRAG
 
@@ -658,6 +677,14 @@ createFrameEffect(
   },
 )
 ```
+
+### WARDIC_GRIP_OUTSIDE_ROW
+
+A scene's grip was attached to a Subject that isn't its row's or below it.
+
+**Why:** A press on a scene's grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on show the row drags from its grips alone, so the row can't be dragged at all. On the page a grip can sit anywhere: one outside its row starts the row's drag itself.
+
+**Fix:** Make the grip's Subject a child of the row's.
 
 ### WARDIC_GRIP_ROW_NOT_ATTACHED
 

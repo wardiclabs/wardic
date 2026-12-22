@@ -310,11 +310,11 @@ export type { WardicDragTransition, WardicLayoutBox, WardicScaleCorrector, Wardi
 export type { WardicBoundingBox, WardicDragConstraints, WardicMeasureDragConstraints } from "@wardic/dom/unstable/DragConstraints"
 // Drag controls (#431, Motion's `useDragControls`): a drag started from a handle or a track.
 export {
-  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
+  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward, which carries `start`, `stop` and `cancel`. */
   createDragControls,
-  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
+  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, whose controls are its `GripControls`. */
   type WardicDragControls,
-  /** @deprecated `createDragControls` goes at 3.0: `createGrip(row)` from `@wardic/solid/hooks`, a rune of the grip's own ward. */
+  /** @deprecated `createDragControls` goes at 3.0: `GripStartOptions` from `@wardic/solid/hooks`, a grip's `start`'s options. */
   type WardicDragControlsOptions,
 } from "@wardic/dom/unstable/DragControls"
 // Imperative animation (#433, Motion's `useAnimate`): an Animation scope with `settled()`, its `animate` and its Playback controls.

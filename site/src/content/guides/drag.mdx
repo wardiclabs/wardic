@@ -39,7 +39,7 @@ A drag claims its axes as it starts, so a draggable inside a draggable drags on 
 
 ## Dragged by a grip
 
-`createGrip(card)` is a rune for an element inside the card that the card is dragged by, such as a handle. A press on the grip starts the card's drag, and while one of its grips is on the page, the card drags from its grips alone. The grip has a ward of its own:
+`createGrip(card)` is a rune for an element the card is dragged by, such as a handle, inside the card or anywhere outside it. A press on the grip starts the card's drag, and while one of its grips is on the page, the card drags from its grips alone. The grip has a ward of its own:
 
 ```tsx solid2
 import { createGrip, createRune, createWard } from "@wardic/solid/hooks"
@@ -54,7 +54,7 @@ const handle = createWard(createGrip(sheet))
 </div>
 ```
 
-The hooks take no `dragControls` or `dragListener`: a grip is their way. On Solid 1, `createDragControls()` starts a drag from another element: `controls.start(event)` in its `onPointerDown`, with `dragControls={controls}` and `dragListener={false}` on the dragged one. On Solid 2 it's deprecated, for a `w.*` element, a `ward(config)` or a `Reorder.Item` alone, and goes at 3.0.
+The hooks take no `dragControls` or `dragListener`: a grip is their way. It carries the card's drag controls too: `grip.start(e)` from another element's `onPointerDown`, a scrubber's track, and `grip.stop()` and `grip.cancel()` from code, as an Escape does ([its drag controls](/reference/solid/hooks/reorder#its-drag-controls)). On Solid 1, `createDragControls()` starts a drag from another element: `controls.start(event)` in its `onPointerDown`, with `dragControls={controls}` and `dragListener={false}` on the dragged one. On Solid 2 it's deprecated, for a `w.*` element, a `ward(config)` or a `Reorder.Item` alone, and goes at 3.0.
 
 ## Inside a zoomed parent
 

@@ -44,7 +44,7 @@ function Card() {
 | `<MotionConfig transition reducedMotion>` | `createConfigScope({ transition, reducedMotion })`, a rune and `within`; for the whole page, `setupWard` |
 | `<LazyMotion features>`, `m.div` | Nothing: each ward loads the Features its config uses. For Features at once, `makeWard({ features })` |
 | `<Reorder.Group values onReorder>`, `<Reorder.Item value>` | `createReorder({ each, onReorder })` on the list, `list.item(value)` on each row |
-| `useDragControls`, `dragListener={false}` | `createGrip(row)`, the grip's own ward |
+| `useDragControls`, `dragListener={false}` | `createGrip(row)`, the grip's own ward, anywhere on the page; its `start(e, { snapToCursor, distanceThreshold })`, `stop()` and `cancel()` are the controls'. See reorder-and-grips.md |
 | `onHoverStart`, `onTap`, `onAnimationComplete`, … | The ward's events: an effect over `ward.when("hoverStart")`, or `await ward.next("settled")`. See [events.md](events.md) |
 | Hover or press state kept by hand | `ward.hovering()`, `ward.pressing()` |
 | A style value's camelCase name, `boxShadow`, `backgroundColor` | Its CSS name, `"box-shadow"`, `"background-color"`, in a target as in `style` (`x`, `y`, `scale`, `rotate` and `opacity` keep their names) |
