@@ -29,6 +29,10 @@
 //   the exit draws its key from where it is.
 // - CV14 (#1152): a ward a child puts on its parent's element, ended with the child, leaves the element where it
 //   drew it, and a call on the element starts there, not from 0.
+// - CV15 (#1153): a ward a child puts on its parent's element after a call moved it keeps the call's transform
+//   keys, its own `initial` drawn beside them.
+// - CV16 (#1153): a ward a child puts on its parent's element after another child's ward ended keeps the
+//   transform keys that one left.
 import { DomLive } from "@wardic/dom"
 import * as Bool from "effect/Boolean"
 import type { JSX } from "@solidjs/web"
@@ -40,7 +44,9 @@ import { mount } from "./mount.tsx"
 
 const BOX: JSX.CSSProperties = { width: "40px", height: "40px", background: "teal" }
 
-const xOf = (el: Element): number => new DOMMatrix(getComputedStyle(el).transform.replace(/^none$/, "matrix(1, 0, 0, 1, 0, 0)")).m41
+const matrixOf = (el: Element): DOMMatrix => new DOMMatrix(getComputedStyle(el).transform.replace(/^none$/, "matrix(1, 0, 0, 1, 0, 0)"))
+const xOf = (el: Element): number => matrixOf(el).m41
+const yOf = (el: Element): number => matrixOf(el).m42
 const opacityOf = (el: Element): number => Number(getComputedStyle(el).opacity)
 const displayOf = (el: Element): string => getComputedStyle(el).display
 const frames = async (n: number): Promise<void> => {
@@ -418,5 +424,66 @@ describe("createAnimate on Solid 2 (#433)", () => {
     await frames(4)
     expect(xOf(card), "on its way from 30").toBeGreaterThan(29)
     expect(xOf(card), "on its way from 30").toBeLessThan(40)
+  })
+
+  // #1153 (ADR-0061, *Amendment (#1153)*): a ward a child put on its parent's element, after a call had moved the
+  // element, drew the element's transform with its own keys alone: the call's `x` went back to 0.
+  it("CV15: a ward a child puts on its parent's element after a call moved it keeps the call's keys", async () => {
+    const [on, setOn] = createSignal(false)
+    let card!: HTMLElement
+    const Child = (props: { readonly el: HTMLElement }) => {
+      // eslint-disable-next-line solid/reactivity -- a component's body: the ward takes its parent's element once, as it's made
+      ward(props.el, { initial: { y: 5 } })
+      return null
+    }
+    const { animate } = mountScope(() => (
+      <>
+        <div ref={(el: HTMLElement) => void (card = el)} style={BOX} />
+        <Show when={on()}>
+          <Child el={card} />
+        </Show>
+      </>
+    ))
+    await animate(card, { x: -50, y: 40 }, { duration: 0.1, ease: "linear" })
+    setOn(true)
+    await frames(3)
+    expect(xOf(card), "the call's x").toBeCloseTo(-50, 0)
+    expect(yOf(card), "the ward's initial y").toBeCloseTo(5, 0)
+  })
+
+  // #1153 (ADR-0061, *Amendment (#1153)*, Q9): a ward a child put on its parent's element, after another child's
+  // ward there had ended, drew the element's transform with its own keys alone: the first ward's `x` went back to 0.
+  it("CV16: a ward a child puts on its parent's element after another's ended keeps the keys that one left", async () => {
+    const [first, setFirst] = createSignal(true)
+    const [second, setSecond] = createSignal(false)
+    let card!: HTMLElement
+    const First = (props: { readonly el: HTMLElement }) => {
+      // eslint-disable-next-line solid/reactivity -- a component's body: the ward takes its parent's element once, as it's made
+      ward(props.el, { animate: { x: 30 }, transition: { duration: 0.1, ease: "linear" } })
+      return null
+    }
+    const Second = (props: { readonly el: HTMLElement }) => {
+      // eslint-disable-next-line solid/reactivity -- a component's body: the ward takes its parent's element once, as it's made
+      ward(props.el, { initial: { y: 5 } })
+      return null
+    }
+    mountScope(() => (
+      <>
+        <div ref={(el: HTMLElement) => void (card = el)} style={BOX} />
+        <Show when={first()}>
+          <First el={card} />
+        </Show>
+        <Show when={second()}>
+          <Second el={card} />
+        </Show>
+      </>
+    ))
+    await until(() => Math.abs(xOf(card) - 30) < 0.5)
+    setFirst(false)
+    await frames(3)
+    setSecond(true)
+    await frames(3)
+    expect(xOf(card), "where the first ward left it").toBeCloseTo(30, 0)
+    expect(yOf(card), "the second ward's initial y").toBeCloseTo(5, 0)
   })
 })

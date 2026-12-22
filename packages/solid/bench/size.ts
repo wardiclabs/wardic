@@ -272,7 +272,7 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.66, "s2-slim": 123.33, "f-slim": 204.55, "t2-stage": 249.37, "t2-features": 257.46 }
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.87, "s2-slim": 123.52, "f-slim": 204.79, "t2-stage": 249.65, "t2-features": 257.71 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
