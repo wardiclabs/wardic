@@ -42,7 +42,7 @@ import { constUndefined, constVoid, identity } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
-import { type Accessor, createEffect, createSignal, DEV, getObserver, getOwner, NotReadyError, onCleanup, untrack } from "solid-js"
+import { type Accessor, createSignal, DEV, getObserver, getOwner, NotReadyError, onCleanup, untrack } from "solid-js"
 import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { LIFECYCLE, Lifecycle } from "../lifecycle.ts"
 import type { Stage, StageSubject, StageWard as BoundWard, StageWardConfig } from "../stage.ts"
@@ -80,7 +80,7 @@ import {
   subjectOnShow,
   type SubjectValues,
 } from "./stage.ts"
-import { showState, tellingExits, withMounted } from "./ward.ts"
+import { hearingLandings, showState, tellingExits, withMounted } from "./ward.ts"
 
 /** What `attach` needs of a Stage: what makes its wards and runs them. */
 export type AttachStage = Pick<Stage, "ward" | "animate" | "frameEffects" | "drag">
@@ -397,7 +397,7 @@ export const createSceneWard = (...written: ReadonlyArray<object>): object => {
       // Its lifecycle, made before its Stage, and where its Subject joins, handed to its Stage's ward.
       const real = stage.ward(subject, made.config as StageWardConfig, { [LATE]: { lifecycle, onWant, joinsUnder: UndefinedOr.map(place, (at) => at.under) } satisfies LateWard } as never)
       if (Predicate.isNotUndefined(made.show)) {
-        createEffect(lifecycle.when("settled"), state.landed)
+        hearingLandings(lifecycle, state)
         // Its exits, told as a page's ward tells them.
         tellingExits(ward as unknown as Ward, state)
       }
