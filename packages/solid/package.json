@@ -95,17 +95,17 @@
   "devDependencies": {
     "@babel/core": "7.29.7",
     "@babel/preset-typescript": "7",
-    "@solidjs/babel-plugin": "2.0.1",
-    "@solidjs/diagnostics": "2.0.1",
-    "@solidjs/router": "2.0.0",
+    "@solidjs/babel-plugin": "2.0.5",
+    "@solidjs/diagnostics": "2.0.6",
+    "@solidjs/router": "2.0.1",
     "@solidjs/router-1": "npm:@solidjs/router@1.0.1",
-    "@solidjs/web": "2.0.1",
+    "@solidjs/web": "2.0.6",
     "@types/babel__core": "^7.20.5",
     "@wardic/object": "workspace:*",
     "@wardic/test": "workspace:*",
     "babel-preset-solid": "1.9.12",
     "effect": "4.1.4",
-    "solid-js": "2.0.1",
+    "solid-js": "2.0.6",
     "solid-js-1": "npm:solid-js@1.9.18"
   }
 }

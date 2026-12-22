@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@kobalte/core": "2.0.0-alpha.4",
-    "@solidjs/router": "2.0.0",
-    "@solidjs/web": "2.0.1",
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.6",
     "@wardic/core": "workspace:*",
     "@wardic/dom": "workspace:*",
     "@wardic/example-storefront-shared": "workspace:*",
@@ -23,13 +23,13 @@
     "@wardic/three": "workspace:*",
     "effect": "4.1.4",
     "shiki": "4.3.1",
-    "solid-js": "2.0.1",
+    "solid-js": "2.0.6",
     "three": "0.187.0"
   },
   "devDependencies": {
     "@mdx-js/rollup": "3.1.1",
     "@shikijs/rehype": "4.3.1",
-    "@solidjs/diagnostics": "2.0.1",
+    "@solidjs/diagnostics": "2.0.6",
     "@solidjs/vite-plugin": "3.0.1",
     "@types/react": "19.3.0",
     "@types/three": "0.187.0",

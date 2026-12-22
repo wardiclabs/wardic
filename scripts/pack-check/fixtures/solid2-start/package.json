@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": { "build": "vite build", "preview": "vite preview" },
   "dependencies": {
-    "@solidjs/web": "2.0.1",
+    "@solidjs/web": "2.0.6",
     "effect": "4.1.4",
-    "solid-js": "2.0.1"
+    "solid-js": "2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "3.0.1",

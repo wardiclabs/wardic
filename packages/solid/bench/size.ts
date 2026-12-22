@@ -272,7 +272,10 @@ const GATE = 1.01
  * `@wardic/dom` 0.7 KB of either's minified bytes and culori none; their budgets were lowered to those, with the
  * same room. `@wardic/solid`'s own `ward` on a mesh still carries the page's ward, as a page with both pays anyway.
  */
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.87, "s2-slim": 123.52, "f-slim": 204.79, "t2-stage": 249.65, "t2-features": 257.71 }
+// #1163 (the owner's word, its Q7), raised to their sizes to two places, `s2-slim` to 123.97 (126,941 B), `t2-stage`
+// to 250.03 (256,021 B) and `t2-features` to 258.17 (264,361 B): Solid 2.0.6's own code, 362, 282 and 352 B gzip over
+// 2.0.1's, and the binding's fix for it, 100, 106 and 118 B.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.87, "s2-slim": 123.97, "f-slim": 204.79, "t2-stage": 250.03, "t2-features": 258.17 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 

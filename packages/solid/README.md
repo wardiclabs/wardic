@@ -1,6 +1,6 @@
 # @wardic/solid
 
-Motion for React's API on [Solid](https://www.solidjs.com): elements that animate, gestures, layout and shared-element animations, presence, scroll and live values, with server rendering that plays before the JavaScript has loaded. For Solid 2, last tested with `solid-js` and `@solidjs/web` 2.0.1, and for Solid 1 under `@wardic/solid/v1`, deprecated.
+Motion for React's API on [Solid](https://www.solidjs.com): elements that animate, gestures, layout and shared-element animations, presence, scroll and live values, with server rendering that plays before the JavaScript has loaded. For Solid 2, last tested with `solid-js` and `@solidjs/web` 2.0.6, and for Solid 1 under `@wardic/solid/v1`, deprecated.
 
 ```sh
 npm install @wardic/solid @wardic/dom effect
