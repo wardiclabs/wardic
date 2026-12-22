@@ -3,7 +3,7 @@ name: solid-2.0
 description: Solid 2.0 primer for coding agents. Use when writing, reviewing or migrating Solid 2.0 code (solid-js 2.x, @solidjs/web). The API differs from Solid 1.x and from React; read this before generating, then check unfamiliar names against node_modules/solid-js/CHEATSHEET.md.
 ---
 
-<!-- Copied from solid-js@2.0.1 by scripts/sync-agent-skills.ts: run `bun run skills` after a bump, and don't edit this copy. -->
+<!-- Copied from solid-js@2.0.6 by scripts/sync-agent-skills.ts: run `bun run skills` after a bump, and don't edit this copy. -->
 
 # Solid 2.0 for agents
 
@@ -72,9 +72,15 @@ Also:
   compute once to track reads with fake `Promise`/`fetch` that never settle.
   Never store a promise or `import()` created inside a compute in a cache
   that outlives it; cache resolved values, or start the load outside.
-- No reactive reads at the top of a component body; read in JSX, a memo, or
-  `untrack`. Flow callbacks (`<For>`, `<Show>`, `<Match>`) are owners, not
-  tracking scopes: read their accessor arguments in JSX, not at the top.
+- No reactive reads at the top of a component body; read in JSX, a memo, an
+  effect's compute, or hand a hook an accessor (`useThing(() => props.id)`;
+  JSX props still take values). Flow
+  callbacks (`<For>`, `<Show>`, `<Match>`) are owners, not tracking scopes:
+  read their accessor arguments in JSX, not at the top.
+- Never use `untrack` to silence `STRICT_READ_UNTRACKED`: the value still
+  goes stale, and the warning was the only sign. Move the read instead (see
+  that code's section in the diagnostics skill). Hooks and adapters take
+  accessors and read them inside their own memos and effects.
 - `<For>`: default gives a raw item and an index accessor; `keyed={false}`
   gives an item accessor and a plain number. `<Repeat>`: `i` is a number.
 - `onClick={cond() ? a : b}` binds once; decide inside a stable handler.
@@ -106,6 +112,7 @@ Also:
 
 - Full reference: `node_modules/solid-js/CHEATSHEET.md`; the same text is
   the `solid-2.0-cheatsheet` skill in `node_modules/solid-js/skills/`.
+- For `"use server"`, `GET`, `live`, and `broadcast`, see [Server functions in the cheatsheet](../../CHEATSHEET.md#server-functions) and the [server functions guide](https://docs.solidjs.com/building-apps/server-functions/).
 - Diagnostics: dev builds print `[CODE] message` plus an `in <App> › …`
   owner line and, when the build wrote source locations, an
   `at src/App.tsx:18:3` line. The first report of each code ends with a

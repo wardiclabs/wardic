@@ -1,6 +1,6 @@
 # @wardic/solid
 
-Wardic's hooks for [Solid](https://www.solidjs.com) 2: elements that animate, gestures, layout and shared-element animations, presence, scroll and live values, with server rendering that plays before the JavaScript has loaded. Last tested with `solid-js` and `@solidjs/web` 2.0.1. Solid 1's binding is at `@wardic/solid/v1`, deprecated.
+Wardic's hooks for [Solid](https://www.solidjs.com) 2: elements that animate, gestures, layout and shared-element animations, presence, scroll and live values, with server rendering that plays before the JavaScript has loaded. Last tested with `solid-js` and `@solidjs/web` 2.0.6. Solid 1's binding is at `@wardic/solid/v1`, deprecated.
 
 > **This is a prerelease, on npm's `next` tag.** It's built from the [`solid-next`](https://github.com/wardiclabs/wardic/tree/solid-next) branch so you can try the hooks, and its API may still change. The stable 2.x, with Motion's components, is on `latest`. Tell us how it goes in [the hooks' discussion](https://github.com/wardiclabs/wardic/discussions/966).
 

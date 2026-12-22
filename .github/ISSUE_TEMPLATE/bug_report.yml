@@ -36,7 +36,7 @@ body:
     attributes:
       label: Versions
       description: "@wardic/solid, solid-js, and your framework if you use one (SolidStart, …)."
-      placeholder: "@wardic/solid 2.0.0, solid-js 2.0.1, @solidjs/web 2.0.1"
+      placeholder: "@wardic/solid 2.0.0, solid-js 2.0.6, @solidjs/web 2.0.6"
     validations:
       required: true
   - type: input
