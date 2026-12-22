@@ -23,7 +23,6 @@ import * as InputSource from "../InputSource.ts"
 import type * as Point from "../Point.ts"
 import * as Velocity from "../Velocity.ts"
 import type { AdoptableDrag, DragOptions, PanOptions, PanSample, PointMap } from "../DragRecognizer.ts"
-import { addNow, finishing } from "./feedWatch.ts"
 
 /**
  * Movement distance (px) from the down-origin required before a gesture
@@ -531,7 +530,7 @@ export const DRAG_ATTRIBUTES = { threshold: THRESHOLD, velocityWindowMs: VELOCIT
 export const PAN_ATTRIBUTES = { threshold: THRESHOLD, velocityWindowMs: VELOCITY_WINDOW_MS }
 
 /** A drag's watch, as {@link dragOf} makes it. */
-interface DragWatch {
+export interface DragWatch {
   /** Whether it hears downs handed to its target, and can be ended from outside its pointer (#431). */
   readonly adoptable: boolean
   /** Its handler's make, for each subscription. */
@@ -624,11 +623,18 @@ export const dragFeedOf = (input: InputSource.InputSource["Service"], target: un
  */
 export const endsOf = (drag: DragWatch, scope: Scope.Scope): AdoptableDrag => {
   if (Bool.not(drag.adoptable)) return NO_ENDS
-  const closed = MutableRef.make(false)
-  addNow(scope, finishing(() => MutableRef.set(closed, true)))
+  return endsNowOf(drag, scope)
+}
+
+/**
+ * `drag`'s ends from outside its pointer, made now, for any watch: a binding's controls over a drag its own presses
+ * started, made at their first use (#1129). From the moment its Scope starts closing they do nothing.
+ */
+// The Scope's own state, `"Closed"` as closing starts, where #539's kept a flag a finalizer set.
+export const endsNowOf = (drag: DragWatch, scope: Scope.Scope): AdoptableDrag => {
   /** The gesture ended from outside its pointer (#431): its `"end"` told, unless the Scope has closed. */
   const endFromOutside = (cancelled: boolean) => (): void => {
-    if (MutableRef.get(closed)) return
+    if (scope.state._tag === "Closed") return
     const [next, samples] = endedFromOutside(MutableRef.get(drag.state), cancelled)
     MutableRef.set(drag.state, next)
     Arr.forEach(samples, drag.admit)

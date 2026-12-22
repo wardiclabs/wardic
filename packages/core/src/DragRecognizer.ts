@@ -21,7 +21,6 @@
 // binding authors. Their fold and their watches' bodies are `internal/dragRecognizer.ts`'s, which
 // `unstable/DragStart`'s starts share (#1124's PR 4, the review's Q73).
 import * as Bool from "effect/Boolean"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { identity, type LazyArg } from "effect/Function"
@@ -38,7 +37,8 @@ import type * as Point from "./Point.ts"
 import { addNow, finishing } from "./internal/feedWatch.ts"
 import { tracedScoped } from "./internal/tracing.ts"
 import { type AmongHandlers, amongFeed, streamOf, watchFeed } from "./internal/watch.ts"
-import { DRAG_ATTRIBUTES, dragFeedOf, dragOf, endsOf, PAN_ATTRIBUTES, panOf } from "./internal/dragRecognizer.ts"
+import { type DragWatch, endsOf, PAN_ATTRIBUTES, panOf } from "./internal/dragRecognizer.ts"
+import * as DragStart from "./unstable/DragStart.ts"
 
 /** `drag`'s and `watchDrag`'s options. */
 // ADR-0019, *Amendment (#29)*.
@@ -276,15 +276,11 @@ export const watchDrag: {
   (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>): Effect.Effect<AdoptableDrag, never, Scope.Scope | InputSource.InputSource>
 } = /*#__PURE__*/ Effect.fnUntraced(
   function* (target: unknown, options: DragOptions, handlers: InputFeed.Handlers<Drag.Sample>) {
-    const input = yield* InputSource.InputSource
     const scope = yield* Scope.Scope
-    // The context, to log a Stale gesture's end inside its event.
-    const context = yield* Effect.context<never>()
-    const drag = dragOf(target, options, handlers, Context.get(context, DragActivity.DragActivity), context)
-    // Added first, so it runs last: after the feed has stopped.
-    addNow(scope, finishing(drag.release))
-    yield* watchFeed("wardic.drag", DRAG_ATTRIBUTES, dragFeedOf(input, target, drag.adoptable), drag.make, handlers)
-    return endsOf(drag, scope)
+    // #1129: the watch a binding can end from outside once it asks (`DragStart.watchEndable`), ended so here only
+    // where it's adoptable.
+    const drag = yield* DragStart.watchEndable(target, options, handlers)
+    return endsOf(drag as unknown as DragWatch, scope)
   },
 )
 

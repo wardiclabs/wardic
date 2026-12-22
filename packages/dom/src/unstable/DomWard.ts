@@ -87,6 +87,7 @@ import * as LiveStyle from "./LiveStyle.ts"
 import * as OwnerScope from "./OwnerScope.ts"
 import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
+import type * as DragTrack from "./DragTrack.ts"
 import * as Keys from "./features/Keys.ts"
 import * as DragTrackConfig from "../internal/drag-track-config.ts"
 import { giveTabStop, takeTabStop } from "../internal/keyboard-press.ts"
@@ -876,7 +877,7 @@ const gestureOf = (page: Page, reactivity: Reactivity.Reactivity, missing: Missi
 
 /** What its spine reads of its drag, where it's used: written as its track starts. */
 interface Held {
-  drag: Spine.SpineDrag | undefined
+  drag: DragTrack.DragTrack | undefined
   projected: boolean
   dragAxis: boolean | "x" | "y" | undefined
 }
@@ -1697,6 +1698,17 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<W
 /** A ward of the page, ended as its Scope closes: core's `Ward.make`, typed with what the page takes. */
 export const make = <A extends object>(rune: A, options?: Ward.MakeOptions): Effect.Effect<DomWard, never, Scope.Scope | Ward.Environment | Rune.RequirementsOf<A>> =>
   Effect.map(Ward.make(rune, options), (ward) => Ward.typed<Takes>(ward))
+
+// --- Its drag's own controls -----------------------------------------------------
+
+/**
+ * What `element`'s drag track keeps for its own controls (`DragTrack.OwnTrack`), which `DragTrackControls` makes them
+ * from: `undefined` where the element has no drag running (none, one waiting for its layout node, or one ended) and
+ * where Drag controls given to it drive it.
+ */
+// #1129: a hooks grip's `start`, `stop` and `cancel`.
+export const ownDragOf = (element: Element): DragTrack.OwnTrack | undefined =>
+  UndefinedOr.map(UndefinedOr.map(ELEMENTS.get(element), (state) => state.held.drag), (track) => track.own)
 
 // --- Its pop and its start on a server, each in a module of its own --------------
 
