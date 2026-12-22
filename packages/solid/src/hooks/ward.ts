@@ -37,12 +37,12 @@ import * as Iter from "effect/Iterable"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import { type Accessor, createEffect, createMemo, createRoot, createSignal, DEV, getOwner, onCleanup, type Owner, runWithOwner, untrack } from "solid-js"
-import * as Report from "@wardic/dom/Report"
 import * as DomWard from "@wardic/dom/unstable/DomWard"
 import type * as Feature from "@wardic/dom/unstable/Feature"
 import { pin, type PopAnchors, type PopBox, popBoxOf } from "@wardic/dom/unstable/PresenceController"
 import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
-import { useBuiltProjection, useElementFeatures, useInstanceFeatures, useWardicRuntime } from "../provider.tsx"
+import { failedOn } from "../kept-transform.ts"
+import { useBuiltProjection, useElementFeatures, useInstanceFeatures, useProvidedRuntime, useWardicRuntime } from "../provider.tsx"
 import { useWardicConfig } from "../wardic-config.tsx"
 import { layoutGroupIn } from "./layout-group-of.ts"
 import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
@@ -2714,7 +2714,9 @@ const landingFailed =
   (owner: Owner | null) =>
   (error: unknown): void => {
     // Uncoded: a leg that failed is Wardic's own failure; an app's function that made it fail is coded where it ran.
-    runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error))))
+    // On the provider's runtime, so the app's logger and reporters hear it; a scene's ward needs no
+    // provider, and with none, Effect's default runtime's (#1163, as a Stage's gesture handler's, #979).
+    failedOn(runWithOwner(owner, useProvidedRuntime), "wardic.createWard: a landing failed", Cause.die(error))
   }
 
 /**

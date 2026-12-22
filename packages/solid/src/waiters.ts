@@ -204,9 +204,9 @@ class Each<Events, E extends keyof Events> implements AsyncIterator<Events[E], u
  *
  * - **In the browser:** pending until the first `name`, so an effect over it runs at each one and
  *   never before; nothing else waits on it. It listens through Solid's `from`, each `name` held until
- *   it's read (`heldInTurn`), so none is lost between steps, as `each`'s waits can lose one:
- *   several in one flush run its effect once, with the latest. `equals: false`, so an event with no
- *   value runs it each time.
+ *   it's read (`heldInTurn`), so none is lost between steps, as `each`'s waits can lose one: each
+ *   runs its effect, in an update of its own. `equals: false`, so an event with no value runs it each
+ *   time.
  * - **On a server** ({@link serverWhen}): a browser-only memo (`ssrSource: "client"`), so nothing of
  *   it is serialized for the browser's to adopt, with a provisional `undefined` (`loadingValue`):
  *   Solid's server runs an effect's compute, never its function, and a browser-only memo read there

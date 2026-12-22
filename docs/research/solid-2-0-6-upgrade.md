@@ -17,7 +17,7 @@
 
 | Change | Reached by | What Wardic does |
 |---|---|---|
-| **`from()` over a subscribe function** (signals 2.0.4, 21bfd2d) settles a value a microtask on, and merges those told before then into the latest | `when(name)` (wardic:`waiters.ts`, `whenOf`): WN3 lost the second of two moves; a scene ward's landings, heard through an effect over `when("settled")` (wardic:`hooks/scene.ts`): HS2–HS4, HS7, HS8, HS10 took the enter's landing for the exit's | `when` gives `from()` an async iterable of its own, each event held until it's read (`heldInTurn`), which `from()` reads one at a time (`wrapIterable`, since 2.0.1); a scene's ward hears its landings as a page's does, in the landing's own flush (`hearingLandings`, `Lifecycle.landingsHeardBy`) |
+| **`from()` over a subscribe function** (signals 2.0.4, 21bfd2d) settles a value a microtask on, and merges those told before then into the latest | `when(name)` (wardic:`waiters.ts`, `whenOf`): WN3 lost the second of two moves; a scene ward's landings, heard through an effect over `when("settled")` (wardic:`hooks/scene.ts`): HS2–HS4, HS7, HS8, HS10 took the enter's landing for the exit's | `when` gives `from()` an async iterable of its own, each event held until it's read (`heldInTurn`), which `from()` reads one at a time (`wrapIterable`, since 2.0.1); a scene's ward hears its landings as a page's does, in the landing's own flush (`hearingLandings`, `Lifecycle.landingsHeardBy`), and reports one that failed as it does, on the provider's runtime, else Effect's default (a Stage needs no provider), where Solid logged it before. `when` now runs its effect for every event, each in an update of its own, where `from()` before 2.0.4 could merge several told before its next read |
 | **A cleanup's write is owned again** (signals 2.0.5, a3df43a): decided by the scope the cleanup belongs to, not by where teardown runs it | 55 of the page's 57 failures: a presence handle's `exiting`, written as `<AnimatePresence>` is torn down mid-exit (71 writes), and `followAtom`'s value, written as a `read(key)` Atom's ward is torn down (12) | Both signals `ownedWrite` (wardic:`presence-handle.ts`, `bridge.tsx`), on `solid-reactivity.ts`'s list of internal signals written in an owned scope |
 | **A spread's effect is named** (2.0.6): by its tag and `.spread`, where it was `effect` | DG3 (`attribution.browser.test.tsx`), which counted `effect` | The test counts `li.spread`; the item's three re-runs are as they were |
 | **`RUN_WITH_ANCESTOR_OWNER`** (signals 2.0.5, a50909b), a new dev diagnostic | No site: every `runWithOwner` in the binding targets `null`, makes only transparent nodes or signals, or targets a root that isn't an ancestor | — |
@@ -34,6 +34,9 @@
 | 2.0.5, 2.0.6 | 6 fail | 28 fail |
 
 With signals 2.0.6's cleanup writes let through, Solid 2's browser project failed 2 of 1,274: WN3 and DG3.
+So the store engine's change (signals 2.0.5, 46e665b, "a store write now becomes visible at the flush that
+carries it"), the issue's open lead for the page, isn't what failed: every page failure but those two was a
+cleanup's write.
 
 ## Read, not reached by a failing test
 
@@ -55,20 +58,30 @@ From the release notes and the `dist` diff; none is tested here.
 `bun run size` builds both sides with the working tree's Solid, so its gate sees Wardic's own change only.
 Solid's is `solid-next`'s code on 2.0.1 (#1153's run) against the same code on 2.0.6, gzip bytes:
 
-| App | Solid 2.0.1 → 2.0.6 | Wardic's fix |
-|---|---|---|
-| `s2-reorder` | +596 | +138 |
-| `s2-hover` | +513 | +130 |
-| `s2-slim` | +437 | +115 |
-| `t2-features` | +353 | +164 |
-| `h2-ward` | +268 | +116 |
-| `s2-batch` | +201 | +134 |
-| `t2-three` | +155 | 0 |
-| `s2-reorder-batch` | +89 | +129 |
+The sixteen apps whose budgets Solid's growth takes past, each raised to its size (#1163's Q7):
 
-Every Solid 2 app grows by Solid 89 to 596 B and by Wardic's fix 91 to 164 B, `when`'s queue most of it
-(the first cut, which kept a failure and an end of its own, was 148 to 257). Solid 1's and Foldkit's apps
-don't change. The sixteen budgets Solid's growth takes past are raised to their sizes (#1163's Q7).
+| App | Solid 2.0.1 → 2.0.6 | Wardic's fix | Budget (KB) |
+|---|---|---|---|
+| `s2-slim` | +437 | +115 | 145.3 → 145.48 |
+| `t2-attach` | +328 | +158 | 261.1 → 261.57 |
+| `t2-features` | +353 | +164 | 267.57 → 268.07 |
+| `t2-attach-features` | +325 | +161 | 266.27 → 266.74 |
+| `s2-colors` | +505 | +115 | 149.8 → 150.1 |
+| `s2-layout` | +415 | +91 | 168.5 → 168.67 |
+| `s2-hover` | +513 | +130 | 150.52 → 151.15 |
+| `s2-drag` | +516 | +92 | 157.59 → 158.19 |
+| `s2-dom-animation` | +418 | +99 | 152.71 → 153.22 |
+| `s2-dom-max` | +459 | +123 | 187.53 → 188.1 |
+| `s2-scroll` | +459 | +119 | 153.9 → 154.17 |
+| `s2-reorder` | +596 | +138 | 195.37 → 196.08 |
+| `s2-routes` | +417 | +116 | 158.92 → 159.44 |
+| `h2-ward-elements` | +418 | +113 | 173.6 → 174.12 |
+| `s2-instance` | +369 | +125 | 173.79 → 174.27 |
+| `s2-instance-ward` | +441 | +116 | 173.84 → 174.39 |
+
+Every Solid 2 app grows by Solid's code, 89 to 596 B; every one with a ward by Wardic's fix too, 91 to
+164 B, `when`'s queue most of it (the first cut, which kept a failure and an end of its own, was 148 to
+257). `t2-three`, with no ward, grows by Solid's 155 alone. Solid 1's and Foldkit's apps don't change.
 
 ## Checked
 
