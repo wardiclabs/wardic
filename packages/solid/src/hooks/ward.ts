@@ -49,7 +49,7 @@ import { givesSettings, runeGivesSettings, settingsOver } from "./settings.ts"
 import type { PresenceEvent, PresenceEvents } from "../presence-handle.ts"
 import { eachOf, onOf as onEvent, Waiters } from "../waiters.ts"
 import { CLIENT_ONLY, onSettledClientOnly } from "../solid-reactivity.ts"
-import type { WardElement } from "../lifecycle.ts"
+import type { Lifecycle, WardElement } from "../lifecycle.ts"
 import type * as PresenceRecord from "@wardic/core/unstable/PresenceRecord"
 import * as VariantTarget from "@wardic/core/unstable/VariantTarget"
 import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
@@ -2512,7 +2512,7 @@ const wiredFor = (ward: Ward, state: ShowState, runes: Joined, exits: ((now: See
   // landing for a wiring that reads none. Read at each landing: a presence that takes the ward adds
   // what it's told to. A server's ward has no lifecycle, and nothing lands there.
   const sensed = sensedOf(ward)
-  if (Predicate.isNotUndefined(sensed)) onCleanup(sensed.lifecycle.landingsHeardBy({ next: () => state.landed(), error: landingFailed(getOwner()) }))
+  if (Predicate.isNotUndefined(sensed)) hearingLandings(sensed.lifecycle, state)
   popping(ward, runes, state, exits)
 }
 
@@ -2716,6 +2716,17 @@ const landingFailed =
     // Uncoded: a leg that failed is Wardic's own failure; an app's function that made it fail is coded where it ran.
     runWithOwner(owner, () => void useWardicRuntime().runFork(Report.failure("wardic.createWard: a landing failed", Cause.die(error))))
   }
+
+/**
+ * Each landing of the ward whose `lifecycle` it is, told to `state` in the landing's own flush, until
+ * the owner is cleaned up: the one listener the hooks have there ({@link Lifecycle.landingsHeardBy}).
+ * A page's ward and a scene's hear them alike.
+ */
+// #1163 (Q3): the scene's ward heard them through an effect over `when("settled")`, which on Solid 2.0.4
+// and later is told a microtask on: a ward hidden in between took its enter's landing for its exit's.
+export const hearingLandings = (lifecycle: Lifecycle, state: ShowState): void => {
+  onCleanup(lifecycle.landingsHeardBy({ next: () => state.landed(), error: landingFailed(getOwner()) }))
+}
 
 /** `internal` with a rune's `wired` keys fixed over its config (`joinedOver`), over what its kind fixes already. */
 const wiredOver = (internal: WardInternals, wired: Joined["wired"]): WardInternals => {

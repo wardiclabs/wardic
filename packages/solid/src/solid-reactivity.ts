@@ -3,10 +3,12 @@
  * per ward under its owner.
  *
  * - A trigger's signal is written where Solid 2 allows a write: the flush gate's hooks, an effect's
- *   apply, an event. No internal signal is written in an owned scope but four, which say why
- *   (`ownedWrite`, #257's audit; checked again in #618): a Variant child's registration, the gesture
+ *   apply, an event. No internal signal is written in an owned scope but those that say why
+ *   (`ownedWrite`, #257's audit; checked again in #618), among them a Variant child's registration, the gesture
  *   states a ward binds to its variant node at setup, a ward given its element in a component's body,
- *   and a ward given its `.with()` props in a spread's run (#264).
+ *   a ward given its `.with()` props in a spread's run (#264), and two written in a cleanup, which
+ *   Solid 2.0.5 counts as owned (#1163): a presence handle's `exiting` as its presence is torn down
+ *   mid-exit, and an Atom's value `followAtom` follows as the ward the Atom reads is.
  * - A watch is an effect in a root of its own under the ward's owner, so it ends with the ward, or
  *   at its stop. Not under the computation it's made in: Solid 2 disposes a root with the
  *   computation it's made in (a 1.x root outlived it), and a `style` re-run must not end a Live

@@ -203,9 +203,10 @@ class Each<Events, E extends keyof Events> implements AsyncIterator<Events[E], u
  * `when(name)` (#355): every `name` from `source`, as a memo for an effect to act on.
  *
  * - **In the browser:** pending until the first `name`, so an effect over it runs at each one and
- *   never before; nothing else waits on it. It listens through Solid's `from`, so none is lost
- *   between steps, as `each`'s waits can lose one: several in one flush run its effect once, with
- *   the latest. `equals: false`, so an event with no value runs it each time.
+ *   never before; nothing else waits on it. It listens through Solid's `from`, each `name` held until
+ *   it's read (`heldInTurn`), so none is lost between steps, as `each`'s waits can lose one:
+ *   several in one flush run its effect once, with the latest. `equals: false`, so an event with no
+ *   value runs it each time.
  * - **On a server** ({@link serverWhen}): a browser-only memo (`ssrSource: "client"`), so nothing of
  *   it is serialized for the browser's to adopt, with a provisional `undefined` (`loadingValue`):
  *   Solid's server runs an effect's compute, never its function, and a browser-only memo read there
@@ -218,7 +219,52 @@ class Each<Events, E extends keyof Events> implements AsyncIterator<Events[E], u
  * holds back. Made where it's called, as `createMemo` is: call it in a component's body.
  */
 export const whenOf = <Events, E extends keyof Events>(source: Waitable<Events>, name: E): Accessor<Events[E]> =>
-  createMemo<Events[E]>(() => from<Events[E]>((next, error) => source.listen(name, { next, error })), { equals: false })
+  createMemo<Events[E]>(() => from<Events[E]>(heldInTurn(source, name)), { equals: false })
+
+/** How a `name` told to {@link heldInTurn} is read: its value, or its failure. */
+type Step<A> = () => Promise<IteratorResult<A>>
+
+/**
+ * Every `name` from `source`, in turn, for Solid's `from` to read: each held until it's read, a read
+ * waiting for none given the next as it's told. A failure is read in its turn, after those held before
+ * it, as the listener's last. Solid's `return`, as the memo reading it is disposed, stops listening.
+ */
+// #1163 (Q2): `from` given a subscribe function settles each value a microtask on from Solid 2.0.4, and
+// merges those told before then into the latest; given an async iterable, it reads each as it's given.
+// A step, not a held rejected promise, so a failure nothing has read yet isn't an unhandled rejection.
+const heldInTurn = <Events, E extends keyof Events>(source: Waitable<Events>, name: E): AsyncIterable<Events[E]> => ({
+  [Symbol.asyncIterator]: (): AsyncIterator<Events[E]> => {
+    const told: Array<Step<Events[E]>> = []
+    let reading: ((step: Step<Events[E]>) => void) | undefined
+    const give = (step: Step<Events[E]>): void => {
+      const waiting = reading
+      reading = undefined
+      if (Predicate.isUndefined(waiting)) {
+        told.push(step)
+        return
+      }
+      waiting(step)
+    }
+    const stop = source.listen(name, {
+      next: (value) => give(() => Promise.resolve({ value, done: false })),
+      error: (error) => give(() => Promise.reject(error)),
+    })
+    return {
+      next: () => {
+        const step = told.shift()
+        if (Predicate.isNotUndefined(step)) return step()
+        return new Promise((resolve) => {
+          reading = (given) => resolve(given())
+        })
+      },
+      return: () => {
+        stop()
+        told.length = 0
+        return Promise.resolve(ENDED)
+      },
+    }
+  },
+})
 
 /** What a call returned, as its cleanup: a function it returned, else nothing to run. */
 const cleanupOf = (returned: unknown): (() => void) => {

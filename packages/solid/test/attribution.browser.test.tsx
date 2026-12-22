@@ -98,12 +98,13 @@ describe("the Solid 2 binding under Solid's attribution engine (#320)", () => {
       const items = [...host.querySelectorAll("li")]
       expect(items).toHaveLength(3)
       for (const item of items) expect(document.getElementById(item.getAttribute("aria-describedby") ?? "")?.textContent).toContain("Space")
-      // The item's element is spread by the binding, so Solid's compile doesn't name its effect.
-      expect(reruns(/^effect$/)).toBe(0)
+      // The item's element is spread by the binding: Solid's compile names its effect by the tag and
+      // `.spread` from 2.0.6, where it was `effect` before (#1163, Q5).
+      expect(reruns(/^li\.spread$/)).toBe(0)
       // There's one to find: a class change re-runs each item's spread once.
       setTone("loud")
       flush()
-      expect(reruns(/^effect$/)).toBe(3)
+      expect(reruns(/^li\.spread$/)).toBe(3)
     } finally {
       release()
     }
