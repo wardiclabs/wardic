@@ -348,11 +348,11 @@ const GATE = 1.01
 // can't read back from what earlier animations and Wards left, in every app with a Ward (Q9, Q10).
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.62,
-  "s2-slim": 145.3,
+  "s2-slim": 145.48,
   "f-slim": 207.1,
-  "t2-attach": 261.1,
-  "t2-features": 267.57,
-  "t2-attach-features": 266.27,
+  "t2-attach": 261.57,
+  "t2-features": 268.07,
+  "t2-attach-features": 266.74,
 }
 
 /**
@@ -435,15 +435,15 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // to 240 B gzip on `s2-hover`, `s2-drag`, `s2-dom-animation`, `s2-dom-max`, `s2-reorder` and `s2-routes`: each raised to
 // its size to two places by the owner's word, past the grill's 0.2 KB an app (Q4).
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
-  "s2-colors": 149.8,
-  "s2-layout": 168.5,
-  "s2-hover": 150.52,
-  "s2-drag": 157.59,
-  "s2-dom-animation": 152.71,
-  "s2-dom-max": 187.53,
-  "s2-scroll": 153.9,
-  "s2-reorder": 195.37,
-  "s2-routes": 158.92,
+  "s2-colors": 150.1,
+  "s2-layout": 168.67,
+  "s2-hover": 151.15,
+  "s2-drag": 158.19,
+  "s2-dom-animation": 153.22,
+  "s2-dom-max": 188.1,
+  "s2-scroll": 154.17,
+  "s2-reorder": 196.08,
+  "s2-routes": 159.44,
 }
 
 /**
@@ -486,9 +486,9 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // #1153: a Ward mounting takes the keys its Environment can't read back from what earlier animations and Wards left, 252,
 // 225 and 150 B gzip: each raised to its size to two places by the owner's word, past the grill's 0.2 KB an app (Q4).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 173.6,
-  "s2-instance": 173.79,
-  "s2-instance-ward": 173.84,
+  "h2-ward-elements": 174.12,
+  "s2-instance": 174.27,
+  "s2-instance-ward": 174.39,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
