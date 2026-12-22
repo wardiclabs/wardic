@@ -790,3 +790,47 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 **On `main`** (Q3): main has the bug too. Its Stage ward re-registers as its accessor moves to another Subject, and its `wardic.*`, `ward(el, config)` and v1 wards unregister as they unmount. The same core change and exit word as `solid-next`'s, `ward.tsx` keeping main's shape (no `afterUnmount`). Main has no core `Ward` or hooks, so W12, the Stage's `ward.three.test.tsx` case and WS12 stay on `solid-next`. Red first on main (1579cd46): **SW10** (`stage-ward.stage.test.tsx`), the ward's accessor moved on mid-spin, stuck at 0.45 where it should spin on; **CV13** (`create-animate.browser.test.tsx`), a call running through a `wardic.div` as its `<AnimatePresence>` exit starts, its `ended` never resolving (timed out at 15 s); and **CV14**, a ward a child puts on its parent's element with `ward(el, config)`, ended with the child, a call then starting from 0 (2.5) where 30 was left. VL10 passes.
 
 **Size on `main`:** over `origin/main` (1579cd46), gzip: `t2-stage` 255 B and `f-slim` 222 B, past the grill's 0.2 KB an app, and `t2-features` 178, `s1-slim` 87 and `s2-slim` 52; the owner accepted them at the port's size check, raised to 249.37, 204.55, 257.46, 100.66 and 123.33. The others grow at most 126 B and hold.
+
+## Amendment (#1153, 2026-12-21): a Ward mounting starts from what its Subject can't tell it
+
+**What happened.** #1128's review found that on the page a Ward's `transform` dropped a key a landed plain call had set. The grill's probes (core's shared ward cases, on objects in Node and on the page in Chromium, `solid-next` 40674104) found more:
+- **The page's transform.** The page composes one `transform` from the gate entries that hold transform keys. A plain call's spine leaves the gate once it lands, so a Ward's first transform write carried only the Ward's keys. With a plain call's `x` -50 landed, a call through a Ward with no keys left `x` at 0, and a Ward with `initial: { y: 5 }` dropped it at its mount.
+- **The Ward's start.** A Ward animating `x` started it from its start link, which reads a transform key as its identity on the page (0.33 a frame in, where about -48.8 was due).
+- **Wards in turn** (found while fixing, Q9): with no plain call, a Ward that drew `x` 30 and came off, then another Ward with `initial: { y: 5 }`, left `x` at 0 on the page.
+- **What the Ward reads** (out, Q10): `read("x")` of a key a Ward never drew gave 0 where the Subject held -50, on objects too. Objects read every key back, so it isn't the hand-over's to fix.
+- **Left as it is:** a core Ward attached again without `fresh`, after a plain call moved its Subject, jumps back to its own last values. That's W2's carried state, by design, and `{ fresh: true }` starts it from the Subject.
+
+**Decided** (#1153's grill, Q1–Q11 each as recommended):
+1. **A Ward mounting starts from where earlier animations and Wards left its Subject** (Q1, Q9), **for what the Subject can't tell it** (Q10): each value they set that its Environment can't read back from the Subject, and the Ward has none of, is its own as it mounts, at rest. On the page, the transform keys: its transform keeps them, and a key it animates starts from them. Every other key, and every key on objects and scenes, it reads from the Subject as before, which may have changed since. Its own `initial`, and what a carried Ward carries, keep theirs. For those keys this revises *Amendment (#1128)*'s decision 4, where a landed call handed nothing over.
+2. **Handed over as the Ward registers** (Q6), in core's `Imperative.ts`: the mirror of #1152's hand-back, from the Subject's plain spine in the Ward's own gate, or, with none, from the hand-back of the Wards off it. Every binding registers its gate entry first and makes its first Retarget after, so the Ward starts from them.
+3. **The Environment says what it reads back** (Q10): core's `StartLinks` gains `readsBack`, none meaning every key; the page's says no for its transform keys, core's and its own (`rotate`, the skews, the element's depth). Rejected: every key, memory winning, which undid a value the app had changed since a landing (a `display` reset, a `mesh.position.x` set by hand) and took a Batch member's stale `x`/`y`; and dom's renderer keeping each element's last transform keys, which changes how every transform is composed.
+4. **A Batch member's keys are its Batch's**, as the first Retarget keeps them: the Ward takes none. A Path's orientation the Ward's first Retarget turns back, as before (`turnBack`).
+5. **Out of it** (Q2, Q10): W2's carried re-attach; another gate's plain spine (two providers animating one Subject), as #1152 left it; and what a Ward reads of a key it never drew.
+
+**Reviewed** (two-axis review, standards and spec), and changed before the PR:
+- **The first cut handed over every key** the plain spine or a hand-back held, written into the Ward's gate entry: a value the app had changed on the Subject since the landing went back at the mount, on every Environment, and a Batch member's `x`/`y` went back to its Batch's stale ones. It also cost every app with a Ward 210 to 304 B gzip, past the grill's 0.2 KB. Q10 narrowed it to what the Subject can't tell.
+- **Standards:** the plain spine's reader says it brings the spine up to a hand-back (`leftOnPlain`), the hand-back's has its own (`handedBackOf`); the checks named (`drawnBefore`, `isBatchMember`); core's comments don't name the page.
+- **Size** (Q11, the owner's word): trimmed to the plain spine's reader behind a slot only `plainOf` fills, as Spine's Batch member holds are, and the taken keys written without a velocity of their own (a key a Ward never drew reads none). It still ships in every app with a Ward, for Q9's Wards in turn, past the grill's 0.2 KB in most: accepted, and the budgets raised.
+
+**Built:**
+- **`registerAnimatable`** calls `takeEarlier` before #1128's take-over. A Ward whose Environment reads every key back returns at once; one on a Subject no plain call and no Ward has drawn costs two lookups (`plainSubjects`, made as a plain spine is, and `handedBack`) and makes no `host`.
+- **What was left:** the plain spine in the Ward's gate, brought up to what a Ward off the Subject since handed back (`takeHandedBack`), so a value from before that Ward isn't handed on (`leftOnPlain`, through the slot `fromPlain`, which `plainOf` fills); else the hand-back's values (`handedBackOf`).
+- **The keys the Ward can't read back and lacks** go into its Snapshot, so it starts from them, at rest; its gate entry, so its transform carries them; and its presence, so an exit departs from them.
+- **`SubjectSpine.readsBack`**, its links', read without making the `host`; `heldOnce` passes it on; dom's `ElementSetup.startLinksOf` gives it.
+
+**Tests** (each failed first, on `solid-next` 40674104 or on the review's first cut):
+- **W13** in core's shared ward cases, on objects in Node and on the page in Chromium:
+  - a plain call lands `x` -50, a Ward attaches, a call through it on `y`: `x` stays (0 on the page);
+  - a Ward animating `x` starts from -50 (0.33 a frame in on the page);
+  - a Ward's `initial: { y: 5 }` keeps the landed `x` (0 on the page);
+  - a plain call, a Ward that draws `x` 30 and comes off, then another Ward: `x` stays 30, not the plain call's 100 (0 on the page);
+  - a Ward, then another with no plain call between: `x` stays the first's 30 (0 on the page);
+  - a value the app changed on the Subject since the plain call landed stays the app's (0.5 on the first cut, on both). The harness gains `setOpacity`, set as an app sets it.
+- **The page** (`hooks-ward-subject.browser.test.tsx`, **WS13**): a run lands `x` -50 on an element, then a child's `createWard({ subject, initial: { y: 5 } })` mounts on it: `x` stays (0).
+- **No test for the Batch member skip:** no core, dom or object test makes a member, and Solid's need a Ward swapped on one member element.
+
+**Size:** over `origin/solid-next` (40674104), gzip: the page's apps 115 to 272 B (`h2-runes` the most), `f-slim` 314, the scene apps 194 to 221. Past the grill's 0.2 KB in most; the owner accepted it at the size check (Q11), and thirteen budgets are raised to their sizes, in their own commit.
+
+**On `main`** (Q3): main has the bug too, on its `wardic.*`, `ward(el, config)` and v1 wards; its Stage ward's scenes read every key back, so it takes nothing. The same core and dom change as `solid-next`'s. Main has no `heldOnce` (its Stage ward's own `baseHeld` gives no `readsBack`, so every key is read back) and no core `Ward` or hooks, so W13 and WS13 stay on `solid-next`. Red first on main (b5d5ee1a), in `create-animate.browser.test.tsx`: **CV15**, a call lands `x` -50 on an element, then a child's `ward(el, { initial: { y: 5 } })` mounts on it: `x` 0; and **CV16**, a child's `ward(el, config)` that drew `x` 30 ended, then another child's with `initial: { y: 5 }` mounted: `x` 0.
+
+**Size on `main`:** over `origin/main` (b5d5ee1a), gzip: every app with a Ward grows 153 to 284 B (`t2-stage` the most, `t2-features` 255, `f-slim` 251), most past the grill's 0.2 KB; the Batch apps and `t2-three` don't grow. The owner accepted it at the port's size check, and the five budgets are raised to their sizes: `s1-slim` 100.87, `s2-slim` 123.52, `f-slim` 204.79, `t2-stage` 249.65 and `t2-features` 257.71.

@@ -66,8 +66,12 @@ export const startLinksOf = (element: HTMLElement, styleNow: (() => object | str
     own: (key: string) => Option.flatMap(ownValue(key), (raw) => OwnValues.valueLike(raw, like)),
   })
   const startLinkOf = (key: string, like: number | string) => BaseValue.start(key, linksFor(like))
-  return { ownValue, linksFor, startLinkOf }
+  return { ownValue, linksFor, startLinkOf, readsBack }
 }
+
+/** Whether an element's Own value for `key` is read back from it: a transform key's isn't, the element's `transform` one value. */
+// #1153 (ADR-0061, *Amendment (#1153)*, Q10): a Ward mounting takes a transform key from what earlier animations left.
+const readsBack = (key: string): boolean => Bool.not(TransformKeys.TRANSFORM_KEYS.has(key))
 
 /**
  * `sink`, removing the element's Appear animation in its first commit (#48, ADR-0044 decision 6):
