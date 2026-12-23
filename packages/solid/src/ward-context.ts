@@ -38,10 +38,11 @@ import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
+import { isServer } from "@solidjs/web"
 import { createEffect, createRoot, createSignal, DEV, getOwner, type Owner, runWithOwner } from "solid-js"
 import { fromWardicContext, useFeatureSection } from "./provider.tsx"
 import { reducedMotionWith, type WardicContextValue } from "./runtime.ts"
-import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, reactivityIn, untracked } from "./solid-reactivity.ts"
+import { CLIENT_ONLY, CLIENT_ONLY_DEFERRED, firstCallOwnerHere, reactivityIn, untracked } from "./solid-reactivity.ts"
 import { warnMissing } from "./ward.tsx"
 
 /** A runtime's ward context: what its wards are made with, and how its binding tells a commit. */
@@ -58,8 +59,8 @@ const RESOLVED = new WeakMap<WardicContextValue, WardContext>()
 
 /**
  * The ward context of `value`'s runtime, its Features' root `section` among them: resolved once, at its
- * first call, and the same from then on. In a component's body, not in an effect's apply, where the first
- * call makes the runtime's own owner.
+ * first call, and the same from then on. Its first call makes the runtime's own owner, under the page's
+ * standing one, so a component's body run in an effect's callback (a `<Portal>`'s children) may make it.
  */
 export const wardContextOf = (value: WardicContextValue, section: Feature.FeatureSection): WardContext => {
   const known = RESOLVED.get(value)
@@ -75,9 +76,28 @@ export const useWardContext = (): WardContext => {
   return fromWardicContext("createWard", (value) => wardContextOf(value, section))
 }
 
-/** An owner of the runtime's own: what lives past a ward is made under it, and it ends with the runtime's Features. */
+/** {@link HOST_OWNER}, made: a root of its own with no owner, in a browser; none on a server. */
+const hostOwnerOf = (): Owner | null => {
+  if (isServer) return null
+  return runWithOwner(null, firstCallOwnerHere)
+}
+
+/**
+ * The owner each runtime's own is made under, in a browser: a root of its own, made as the module loads, that
+ * nothing ends. A page's first ward makes its runtime's owner, and may be made in a component's body that runs in
+ * an effect's callback (a `<Portal>`'s children, a dialog that starts open), where Solid refuses a root with no
+ * owner. None on a server: nothing runs in an effect's callback there, and a runtime never ended would stay under it.
+ */
+// #1166: Solid 2.0.6's PRIMITIVE_IN_EFFECT_CALLBACK, a page's first ward in a `<Presence>` inside a `<Portal>`.
+// Module state (#460, Q7): the page's, one for every runtime on it, each root under it unlinked as it ends.
+const HOST_OWNER: Owner | null = /*#__PURE__*/ hostOwnerOf()
+
+/**
+ * An owner of the runtime's own: what lives past a ward is made under it, and it ends with the runtime's Features.
+ * Under {@link HOST_OWNER}, which keeps no root once it's ended: Solid unlinks a root from its owner as it's disposed.
+ */
 const ownerOf = (registry: Feature.FeatureRegistry): Owner | null =>
-  runWithOwner(null, () =>
+  runWithOwner(HOST_OWNER, () =>
     createRoot((dispose) => {
       registry.onEnd(dispose)
       return getOwner()
