@@ -459,3 +459,62 @@ The tree described above is rooted at a synthetic viewport node `WardicProvider`
 
 `Projection.LayoutMode` gains `false`, Motion's `layout={false}`: a node with no layout animation of its own. The binding gives it to a node only a `layoutRoot` or a `layoutScroll` makes, with no `layout` and no `layoutId`, as Motion attaches no layout listener to one (ADR-0013, *Amendment (#691)*). `shapeOrigin` starts a mode-`false` animation at its target, so a moved node takes its new box at once, and `animatesPositionOnly` is `false` for it. Every other mode is as *Amendment (#42)* decided.
 
+
+## Amendment (#1167, 2026-12-23): projection walks the composed tree
+
+A node's parent link was its nearest projection node by `parentElement`, and the measuring walks stepped the same way. In a web component, that tree isn't the one drawn:
+- a shadow root's top element has no `parentElement`, so a walk stopped there;
+- slotted content's `parentElement` is the host, so a walk skipped the shadow root between the slot and the host.
+
+A `layout` ward in a shadow root wasn't corrected for an animating `layout` parent outside it (#1167's report, drawn 14 px wide for 40). One under a scrolled `layoutScroll` container outside its shadow root flew by the scroll amount. Grilled 2026-12-23 (Q1–Q16).
+
+**Decision:**
+- **The projection's walks step through the composed tree,** the tree as it's drawn. A shadow root's top element steps to its host, and slotted content to its `<slot>` (`measure.ts`'s `composedParentOf`). That's the parent links (`computeTree`) and the measuring walks: the paint chain, the ancestors held at identity and those read at it, the scroll and sticky fold.
+- **`contains` answers in the composed tree too:** a node in a shadow root inside `outer`, or slotted under it, is inside it. A no from the DOM is checked again only once the page has crossed a shadow root, and only for two nodes under different roots (the document, or a shadow root). Under one root the DOM's answer is the composed tree's.
+- **A page pays only once it has crossed a shadow root** (`crossedShadowRoot`, never unset). Until then each walk reads `parentElement`, as before. Each walk site keeps its own read and calls `composedParentOf` only once crossed:
+  ```ts
+  let up = el.parentElement
+  if (crossedShadowRoot) up = composedParentOf(el)
+  ```
+- **A crossing is noticed in two places:**
+  - as a node is added (`noteCrossings`): its walk up to the nearest node already known finds a slotted element or a shadow root's top;
+  - at the top of each walk for a parent link, where a ward moved into a shadow root after it was added is found. The page's nodes are linked again then, so the ones linked before it go through the shadow root too.
+- **Out of scope:**
+  - The rest of `@wardic/dom`'s walks, and a tap in a shadow root being told `tapCancel`: #1172.
+  - Presence's leave scans, whose `contains` checks grow with the square of the leavers, each no dearer once a page has crossed: #1173.
+  - A grip in a shadow root its app takes off the page stays ADR-0060's known gap (decision 11).
+
+**Limits:**
+- **A closed shadow root's slots can't be read.** Its slotted content steps to the host, past the shadow root's own scrollers, transforms and sticky elements.
+- **A slot assigned after the ward under it was added,** with no ward inside that shadow root, isn't noticed: a custom element defined after its light-DOM content mounted. Its walks skip that shadow root's elements, as they did before. The fix is to define the element first (`await customElements.whenDefined("my-panel")`) or to put a ward inside its shadow root.
+
+**Measured** with `bench:solid --base origin/solid-next --binding 2` (#383's 1,331 wards), three prototypes:
+
+| Prototype | A walk's step | Layout measures (page / list / item / scaled) | own-size frame |
+|---|---|---|---|
+| One shared step for every walk, a `parent.shadowRoot` check each time | the composed step | +4.7 / +3.0 / +3.4 / +3.6%, then +6.6 / +3.0 / +2.8 / +3.3% | +4.7%, then +5.4% (failed the gate) |
+| The shared step, `parentElement` until crossed | a call, then `parentElement` | +2.1 / +2.1 / +2.2 / +2.3% | +3.1% |
+| **Each walk's own read, the step once crossed (this)** | `parentElement` | −0.6 / −0.6 / −1.8 / −0.6% | −0.8% |
+
+- A page-scene measure call takes 3,009 walk steps.
+- A composed step costs +7.2 ns over `parentElement` across a page's mix of element types (Chromium), about 1.4% of a pass.
+- The rest of the shared step's cost came from routing every walk through one function: its one `parentElement` read saw every element type, where each walk had its own, and it added a call per step.
+- The numbers are on #1167.
+- **As shipped,** three runs: layout measures −1.8% to +2.6%, the own-size frame 0.0% to +1.5%, and mount, unmount, bytes and retained memory flat (the last run, after review, mount −0.9%). Every gate passed. The page scene's frame read +20.6%, +8.7% and +2.2%, with p25 at −12.8%, 0.0% and −14.8%: a frame under 1 ms timed in 0.1 ms steps, which the same code read from −4.6% to +23.9% in the prototype's runs. No per-frame code changed.
+- **Size:** 270 to 323 B gzip on the budgeted apps with the `layout` Feature, by the owner's word.
+
+**Tests,** each seen to fail without the fix:
+- SR1–SR3 (`packages/solid/test/hooks-shadow-layout.browser.test.tsx`):
+  - SR1: a nested `layout` ward in a shadow root;
+  - SR2: one slotted under the animating parent in its host's shadow root;
+  - SR3: one in a shadow root under a scrolled `layoutScroll` container.
+- SR5 (`hooks-shadow-layout-slotted.browser.test.tsx`, a page of its own): a slotted ward under a scroller in a shadow root that holds no ward, the crossing noticed by its slot as it's added.
+- MC1 and MC2 (`packages/dom/test/composed-tree.browser.test.ts`): `composedParentOf`'s steps, and `contains` across a shadow root.
+- SR4, a `layoutId` ward in a shadow root inside a leaving `<Presence>` child, passed before the fix and isn't kept.
+
+**On `main`** (Q4): main has the bug too. The same dom change as `solid-next`'s (#1174): main's `projection.ts` has the same ten walk sites. Main has no hooks, so its tests are Solid 2's components', each ward in a shadow root put there by a `<Portal>` under the page's one `WardicProvider`. A render root with a provider of its own is a projection tree of its own, whose wards never link to the page's: a probe of SR1's case drawn that way stayed 13.3 px wide with the fix. The layout guide on `main` says so. Red first on main (37746dd0):
+- **SR1** and **SR2** (`packages/solid/test/shadow-layout.browser.test.tsx`), the child drawn 13.3 px wide for 40;
+- **SR3**, flying back by the scroll;
+- **SR5** (`shadow-layout-slotted.browser.test.tsx`, a page of its own), the same.
+
+MC1 and MC2 are as on `solid-next`. Size: 0.3 KB gzip on the apps with the `layout` Feature, none of them budgeted on `main`.

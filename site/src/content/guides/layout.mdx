@@ -55,6 +55,22 @@ The scroll of every scrolling element around it, the page's under `position: fix
 - **On Solid 2,** the element's ward gives `layoutStart` and `layoutComplete`: `await card.next("layoutComplete")`.
 - **On Solid 1,** `onLayoutAnimationStart` and `onLayoutAnimationComplete` are called as one starts and lands.
 
+## In web components
+
+A layout element in a web component's shadow root, or slotted into one, animates as it's drawn. A `layout` parent outside the component keeps it from stretching, and the scroll of a container outside the component, or inside it, is accounted for. A page pays for this only once it has a layout element in or under a shadow root.
+
+The component's content has to be drawn by your app's Wardic to be part of its layout. Put it in the shadow root with a `<Portal mount={shadowRoot}>` from inside your app. Content drawn by a `render` of its own, with a provider of its own, is a layout tree of its own, which never sees the page's.
+
+Two cases aren't seen:
+
+- **A closed shadow root's slots** (`attachShadow({ mode: "closed" })`) can't be read. Content slotted into one is measured as if it sat right in the host, so a scroll or transform inside the component, between the slot and the host, isn't accounted for.
+- **A custom element defined after its content mounted.** Content that was mounted before its slot existed is measured the same way, unless a layout element sits inside the component's own shadow root. Define the element before mounting what goes in it:
+
+```tsx
+await customElements.whenDefined("my-panel")
+render(() => <App />, document.getElementById("root")!)
+```
+
 ## The Feature
 
 Layout animations are the `layout` Feature. A page that lays out makes a Wardic instance with it, `createWardic([domAnimation, layout])`, as the demos do, so pages that don't never load it; its `useAnimateLayout` brings it too. `<Reorder>` brings it itself. `<LayoutGroup>` brings it only for its own `layoutDependency`, so the layout elements under it still need it from their instance or a section. See [Shipping less](/guides/features).
