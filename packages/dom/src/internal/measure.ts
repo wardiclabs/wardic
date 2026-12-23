@@ -289,8 +289,87 @@ export const measureDocumentScroll = (): Point.Point => {
 
 export { readScrollStyle, scrollersOf, scrollStyleFrom, type ScrollStyle } from "./scrollers.ts"
 
-/** Whether `inner` is `outer` or inside it, in the DOM's tree: the engine's one question of the tree (#618). */
-export const contains = (outer: Node, inner: Node): boolean => outer.contains(inner)
+// Module state (#460, Q7): the page's, as its document is. Whether a walk on this page has crossed a shadow root
+// (#1167): until one has, the projection's walks step by `parentElement` alone; once one has, through the composed
+// tree, and it's never unset. A page with web components pays for the composed step on every walk; one with none
+// pays nothing (ADR-0009, *Amendment (#1167)*).
+export let crossed = false
+
+// `Node.DOCUMENT_FRAGMENT_NODE`: a shadow root, or a plain fragment.
+const DOCUMENT_FRAGMENT = 11
+
+/**
+ * The host of the shadow root whose top element is `el`, or null: `el`'s parent in the composed tree where
+ * `parentElement` has none. Finding one notes that the page has {@link crossed} a shadow root.
+ */
+export const hostAbove = (el: Element): HTMLElement | null => {
+  const root = el.parentNode
+  if (Predicate.isNull(root)) return null
+  if (root.nodeType !== DOCUMENT_FRAGMENT) return null
+  // A plain fragment has no host.
+  const host = (root as Partial<ShadowRoot>).host
+  if (Predicate.isUndefined(host)) return null
+  crossed = true
+  return host as HTMLElement
+}
+
+/**
+ * `el`'s parent in the composed tree, the tree as it's drawn: its `parentElement`, except that slotted content's parent
+ * is its `<slot>`, and a shadow root's top element's is its host. A closed shadow root's slots can't be read, so its
+ * slotted content steps to the host. The projection's walks step by it once the page has {@link crossed} a shadow root
+ * (#1167).
+ */
+export const composedParentOf = (el: Element): HTMLElement | null => {
+  const parent = el.parentElement
+  if (Predicate.isNull(parent)) return hostAbove(el)
+  // A host with an open shadow root draws each of its children at the slot it's assigned to.
+  if (Predicate.isNull(parent.shadowRoot)) return parent
+  const slot = el.assignedSlot
+  if (Predicate.isNull(slot)) return parent
+  return slot
+}
+
+/**
+ * Notes that the page has {@link crossed} a shadow root when `el`'s walk up crosses one: `el` or an element above it is
+ * slotted, or `el` is in a shadow root. Read as a projection node is added; the walk stops at an element `known` to the
+ * projection, whose own walk was read when it was added (#1167).
+ */
+export const noteCrossings = (el: Element, known: (el: Element) => boolean): void => {
+  if (crossed) return
+  let at: Element = el
+  for (;;) {
+    if (Predicate.isNotNull(at.assignedSlot)) {
+      crossed = true
+      return
+    }
+    const parent = at.parentElement
+    if (Predicate.isNull(parent)) {
+      hostAbove(at)
+      return
+    }
+    if (known(parent)) return
+    at = parent
+  }
+}
+
+/**
+ * Whether `inner` is `outer` or inside it, in the tree as it's drawn: the engine's one question of the tree (#618).
+ * The DOM's own answer until the page has {@link crossed} a shadow root; after, a no is checked in the composed tree
+ * (#1167).
+ */
+export const contains = (outer: Node, inner: Node): boolean => {
+  if (outer.contains(inner)) return true
+  if (Bool.not(crossed)) return false
+  // Under one root, the document or a shadow root, the composed tree's answer is the DOM's: a walk that leaves the
+  // root by a slot comes back to it at the slot's host, `inner`'s own ancestor.
+  if (inner.getRootNode() === outer.getRootNode()) return false
+  let at = composedParentOf(inner as Element)
+  while (Predicate.isNotNull(at)) {
+    if (at === outer) return true
+    at = composedParentOf(at)
+  }
+  return false
+}
 
 /** `el`'s computed opacity, as a number: a Crossfade's fade from where its leaver is drawn (#618). */
 export const readOpacity = (el: Element): number => Number(getComputedStyle(el).opacity)

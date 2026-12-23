@@ -447,15 +447,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // `s2-reorder` (201,875 B), whose `<Reorder.Grip>` ships them, over `origin/solid-next` (81b14749), itself 57 and 37 B
 // over #1163's budgets: each raised to its size to two places, rounded up, by the owner's word, past the grill's 0.2 KB
 // an app (Q12). #1166 adds none to either.
+// #1167: the projection's walks through the composed tree, each walk keeping its own `parentElement` read so a page
+// with no shadow root pays nothing (its Q12), 323, 283 and 270 B gzip on `s2-layout` (173,006 B), `s2-dom-max`
+// (193,015 B) and `s2-reorder` (202,145 B), the budgeted apps with the `layout` Feature: each raised to its size to two
+// places, rounded up, by the owner's word.
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 150.1,
-  "s2-layout": 168.67,
+  "s2-layout": 168.96,
   "s2-hover": 151.15,
   "s2-drag": 158.19,
   "s2-dom-animation": 153.22,
-  "s2-dom-max": 188.22,
+  "s2-dom-max": 188.5,
   "s2-scroll": 154.17,
-  "s2-reorder": 197.15,
+  "s2-reorder": 197.41,
   "s2-routes": 159.44,
 }
 
