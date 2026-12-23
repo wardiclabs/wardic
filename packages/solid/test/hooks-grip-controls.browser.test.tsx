@@ -11,9 +11,12 @@
 //   release turns it off on this row, the row springing back to its origin, and the pointer moves it no more.
 // - GC5: `cancel()` ends the drag where it is: no `dragEnd`, `whileDrag` and `dragging()` off at once, no snap to its
 //   origin; a `layout` row goes back to its slot.
-// - GC6: the methods do nothing where there's nothing to do: `stop()` and `cancel()` with no drag, `start` with a
-//   pointer that isn't pressed, on a row off the page, on a row leaving, and on a grip of a row that doesn't drag.
+// - GC6: the methods do nothing where there's nothing to do: `stop()` and `cancel()` with no drag and during a release,
+//   `start` with a pointer that isn't pressed, on a row off the page, on a row leaving, and on a grip of a row that
+//   doesn't drag.
 // - GC7: a grip given to no ward is its API alone: its row drags by its body, and `cancel()` (Escape) cancels it.
+// - GC8: a grip made after its row's drag started, outside the row: its presses and its controls drive the row (its
+//   row keeps what its controls are made of only once a grip is made, the review's word, so its drag starts again).
 //
 // Its server's half (GP10, GP11) is in `hooks-grip.ssr.test.tsx`, its hydration's (GP12) in
 // `hooks-grip.hydrate.browser.test.tsx`.
@@ -292,12 +295,32 @@ describe("a grip's drag controls (#1129)", () => {
     s.grip().cancel()
     await frames(2)
     expect(s.heard().ends, "stop and cancel with no drag tell nothing").toHaveLength(0)
+    await resetScene()
+    await settle()
+
+    // During a release: it lands as it would, and nothing more is told.
+    const r = mountScene({ drag: "x", dragSnapToOrigin: true, dragMomentum: false }, { handle: true })
+    await settle()
+    const at = centreOf(r.handle())
+    await pressAndHold(at, 60)
+    await mouse.up(add(at, 60, 0))
+    await frames(2)
+    expect(translateOf(r.el()).x, "releasing, not landed yet").toBeGreaterThan(5)
+    r.grip().stop()
+    r.grip().cancel()
+    await until(() => Math.abs(translateOf(r.el()).x) < 0.5, 3000, "landed at its origin as it would")
+    expect(r.heard().ends, "its release's one dragEnd").toHaveLength(1)
+    await resetScene()
+    await settle()
+
     // A pointer that isn't pressed.
-    s.grip().start(new PointerEvent("pointermove", { clientX: 30, clientY: 130, buttons: 0, pointerId: 1, isPrimary: true }))
+    const p = mountScene({ drag: "x", dragMomentum: false }, { handle: true })
+    await settle()
+    p.grip().start(new PointerEvent("pointermove", { clientX: 30, clientY: 130, buttons: 0, pointerId: 1, isPrimary: true }))
     await mouse.move({ x: 90, y: 130 })
     await frames(3)
-    expect(s.heard().starts, "a pointer not pressed starts nothing").toHaveLength(0)
-    expect(translateOf(s.el()).x).toBeCloseTo(0, 0)
+    expect(p.heard().starts, "a pointer not pressed starts nothing").toHaveLength(0)
+    expect(translateOf(p.el()).x).toBeCloseTo(0, 0)
     await resetScene()
     await settle()
 
@@ -386,6 +409,47 @@ describe("a grip's drag controls (#1129)", () => {
     await wait(300)
     expect(translateOf(el).x, "cancelled where it was").toBeCloseTo(60, 0)
     expect(row.dragging(), "dragging() off").toBe(false)
+    await mouse.up(add(from, 60, 0))
+    await settle()
+    expect(heard.ends, "no dragEnd").toHaveLength(0)
+  })
+
+  it("GC8: a grip made after its row's drag started, outside the row: its presses and its controls drive the row", async () => {
+    const [shown, setShown] = createSignal(false)
+    let row!: DraggingWard
+    let heard!: Heard
+    let grip: Grip | undefined
+    /** A grip made where it's shown, after its row is on the page and its drag has started. */
+    const Handle = (): JSX.Element => {
+      grip = createGrip(row)
+      const handle = createWard(grip)
+      return <button class="gc-handle" data-handle {...handle} />
+    }
+    mount(() => {
+      ;({ row, heard } = heardRow({ drag: "x", dragSnapToOrigin: true, transition: { duration: 0.05 } }))
+      return (
+        <div>
+          <style>{CSS}</style>
+          <div class="gc-row" data-row {...row} />
+          <Show when={shown()}>
+            <Portal>
+              <Handle />
+            </Portal>
+          </Show>
+        </div>
+      )
+    })
+    await settle()
+    const el = document.querySelector<HTMLElement>("[data-row]") as HTMLElement
+    setShown(true)
+    flush()
+    await settle()
+    const from = centreOf(document.querySelector<HTMLElement>("[data-handle]") as HTMLElement)
+    await pressAndHold(from, 60)
+    expect(translateOf(el).x, "by its grip outside it").toBeCloseTo(60, 0)
+    grip?.cancel()
+    await wait(300)
+    expect(translateOf(el).x, "its cancel: where it was").toBeCloseTo(60, 0)
     await mouse.up(add(from, 60, 0))
     await settle()
     expect(heard.ends, "no dragEnd").toHaveLength(0)

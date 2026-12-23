@@ -56,7 +56,7 @@ import * as VariantTarget from "./VariantTarget.ts"
 import * as VariantTree from "./VariantTree.ts"
 import type * as WardDiagnostics from "./WardDiagnostics.ts"
 import { dual } from "../internal/dual.ts"
-import { EVENT_WORD, CORE_ASKS, turned, activeOf, gestureStatesOf, activeRead, startWord, watchCodes, ask, askedOf } from "../internal/wardGestures.ts"
+import { EVENT_WORD, CORE_ASKS, turned, activeOf, gestureStatesOf, activeRead, restartWord, startWord, watchCodes, ask, askedOf } from "../internal/wardGestures.ts"
 import { stopWaiting, nextLeave, ownExitLanded, holdOf, turnsRound } from "../internal/wardLeave.ts"
 import { STATE, type Listener, type Tracked, type Attached, NO_FOCUS, type State, stateOf, tell, callbacksOf, across } from "../internal/wardState.ts"
 
@@ -1645,6 +1645,16 @@ export const attach: {
  * })
  */
 export const hold = (ward: Any): (() => void) => holdOf(stateOf(ward), exitLanded)
+
+/**
+ * `word`'s gesture watch on `ward`'s Subject started again: for a binding once something its Environment's watcher
+ * reads as it starts has changed. Nothing where the ward has no Subject, or doesn't watch `word` on it.
+ *
+ * @example
+ * Ward.rewatch(row, "drag")
+ */
+// #1129: a hooks row's drag, restarted once its first grip is made after the drag started.
+export const rewatch = (ward: Any, word: Word): void => restartWord(stateOf(ward), word)
 
 // --- Filling its slots -------------------------------------------------------------
 

@@ -57,7 +57,7 @@ Motion's Features load for the whole page. On Solid 2, each ward loads the ones 
 | `useWillChange()` | `createWillChange()`, given in a ward's `style` as `"will-change"` |
 | `useAnimate()` | `createAnimate()`, its scope given as `ref={scope}`. Sequences, `stagger`, and the controls (`pause`, `play`, `time`, `speed`…) are Motion's. |
 | `useAnimationControls()` | `createAnimationControls()` |
-| `useDragControls()` | On Solid 2, a grip, `createGrip(ward)`, a rune of the grip's own ward inside the one it drags. On Solid 1, `createDragControls()`. |
+| `useDragControls()` | On Solid 2, a grip, `createGrip(ward)`: a rune of the grip's own ward, inside the one it drags or anywhere outside it, carrying its `start`, `stop` and `cancel`. On Solid 1, `createDragControls()`. |
 | `useInstantTransition`, `useInstantLayoutTransition`, `useResetProjection` | `createInstantTransition`, `createInstantLayoutTransition`, `createResetProjection` |
 | `addScaleCorrector(…)` | `scaleCorrectors` in the page's setup (`setupWard`), or a provider's, the same entries |
 | `stagger`, `arc`, `cubicBezier`, `easeOut`, … | The same exports. |

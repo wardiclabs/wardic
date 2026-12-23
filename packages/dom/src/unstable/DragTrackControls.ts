@@ -41,6 +41,13 @@ const MADE = /*#__PURE__*/ new WeakMap<DragTrack.OwnTrack, DragControls.Controll
  */
 export const controlledDragOf = (element: Element): DragControls.ControlledDrag | undefined => UndefinedOr.map(DomWard.ownDragOf(element), controlledOf)
 
+/**
+ * Whether `element`'s drag is at rest, held by no gesture and with no release of its running: `undefined` where it has
+ * no drag running. For a binding that starts its drag again as a grip of it is made, so it keeps what its controls are
+ * made of, without ending a release on its way.
+ */
+export const dragAtRest = (element: Element): boolean | undefined => UndefinedOr.map(DomWard.dragTrackOf(element), DragTrack.atRest)
+
 /** The controls over a track's drag, what it keeps `own`: made at the first call, none once its Scope has closed. */
 const controlledOf = (own: DragTrack.OwnTrack): DragControls.ControlledDrag | undefined => {
   if (own.scope.state._tag === "Closed") return undefined
@@ -109,7 +116,7 @@ const handedGrabsOf = (grabs: InputFeed.Handlers<InputSource.PointerLikeEvent>):
  */
 const handedOf = (own: DragTrack.OwnTrack): DragControls.ControlledDrag | undefined => {
   const element = own.opts.element
-  const handed: DragTrack.Handed = { at: undefined }
+  const handed: DragTrack.HandedThreshold = { distance: undefined }
   const options = DragTrack.handedOptionsOf(own.opts, handed)
   const pointer = InputSource.adoptablePointerOf(own.input, element)
   const grabs = handedGrabsOf(own.grabs)

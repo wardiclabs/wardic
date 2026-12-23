@@ -117,12 +117,20 @@ A grip carries its row's drag controls, Motion's `useDragControls`, for a drag s
 
 ```tsx solid2
 const grip = createGrip(card)
-const cancelOnEscape = (e: KeyboardEvent) => {
-  if (e.key === "Escape") grip.cancel()
-}
+// Escape anywhere on the page cancels the drag: an effect's listener, so a server never listens.
+createEffect(
+  () => undefined,
+  () => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") grip.cancel()
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  },
+)
 
 <div class="track" onPointerDown={(e) => grip.start(e, { snapToCursor: true })} />
-<article {...card} onKeyDown={cancelOnEscape}>…</article>
+<article {...card}>…</article>
 ```
 
 - **`start(event, options?)`:** starts the row's drag from `event`, a pointer pressed elsewhere; call it from that pointer's `pointerdown`. The row follows the pointer as if it had been pressed itself. `snapToCursor` puts its centre under the pointer first, on the axes it drags; `distanceThreshold` is how far the pointer moves before the drag starts, 3 px by default. It does nothing while the row is off the page, is leaving, or is already being dragged.

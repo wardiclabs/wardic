@@ -176,7 +176,7 @@ interface Take {
 
 /** What a ward that drags is given of its grips: what `DomWard` hears its drag by, and its style under the user's. */
 export interface CoreDrag {
-  readonly given: Pick<DomWard.Given, "onDragSample" | "onLayoutHandle" | "onInput" | "dragListen" | "dragAxis">
+  readonly given: Pick<DomWard.Given, "onDragSample" | "onLayoutHandle" | "onInput" | "dragListen" | "dragAxis" | "controllable">
   readonly base: (() => object | undefined) | undefined
 }
 
@@ -290,6 +290,9 @@ export const coreOf = (ward: unknown): Ward.Any | undefined => {
   if (!isCoreHookWard(ward)) return undefined
   return placeOf(ward as object).core
 }
+
+/** `row`'s drag started again on its Subject, where it runs on core's ward: what a grip made late asks (#1129). */
+export const rewatchCoreDrag = (row: object): void => void UndefinedOr.map(coreOf(row), (core) => Ward.rewatch(core, "drag"))
 
 /** How a presence takes `ward`, a hooks ward core's ward runs with no `show` of its own, not taken yet: none for any other. */
 const takeOf = (ward: object): Take | undefined => {

@@ -74,6 +74,7 @@ A grip can sit outside its row: in a portal, a toolbar or a shadow root. A press
 
 ```tsx solid2
 import { Portal } from "@solidjs/web"
+import { createEffect } from "solid-js"
 import { createGrip, createWard } from "@wardic/solid/hooks"
 
 function Notice() {
@@ -81,12 +82,20 @@ function Notice() {
   const grip = createGrip(card)
   // Its own ward, made here, so a server counts it.
   const handle = createWard(grip)
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") grip.cancel()
-  }
+  // Escape anywhere on the page: the drag ends where it is. An effect's, so a server never listens.
+  createEffect(
+    () => undefined,
+    () => {
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") grip.cancel()
+      }
+      window.addEventListener("keydown", onKeyDown)
+      return () => window.removeEventListener("keydown", onKeyDown)
+    },
+  )
   return (
     <>
-      <article {...card} onKeyDown={onKeyDown}>…</article>
+      <article {...card}>…</article>
       <Portal>
         <header {...handle}>Drag the notice</header>
       </Portal>

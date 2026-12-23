@@ -22,6 +22,7 @@ import type * as Box from "@wardic/core/Box"
 import type * as Drag from "@wardic/core/Drag"
 import * as InputFeed from "@wardic/core/InputFeed"
 import * as InputSource from "@wardic/core/InputSource"
+import * as RefreshFrameSource from "@wardic/core/RefreshFrameSource"
 import type * as Point from "@wardic/core/Point"
 import * as CoreRune from "@wardic/core/unstable/Rune"
 import type * as ProjectionSystem from "@wardic/dom/ProjectionSystem"
@@ -495,17 +496,18 @@ let pageWatcher: MutationObserver | undefined
 
 /** `grips` among those watched on the page while `outside`, one of them outside their ward's element; the page's watcher kept while any is. */
 const outsideWatched = (grips: Grips, doc: Document | undefined, outside: boolean): void => {
-  if (outside) OUTSIDE.add(grips)
-  if (Bool.not(outside)) OUTSIDE.delete(grips)
+  Bool.match(outside, { onTrue: () => void OUTSIDE.add(grips), onFalse: () => void OUTSIDE.delete(grips) })
   if (OUTSIDE.size === 0) {
     UndefinedOr.map(pageWatcher, (watcher) => watcher.disconnect())
     pageWatcher = undefined
     return
   }
-  if (Bool.or(Predicate.isNotUndefined(pageWatcher), Predicate.isUndefined(doc))) return
-  const watcher = new MutationObserver(() => Iter.forEach(OUTSIDE, (each) => each.setCount(onThePage(each))))
-  watcher.observe(doc as Document, { childList: true, subtree: true })
-  pageWatcher = watcher
+  if (Predicate.isNotUndefined(pageWatcher)) return
+  UndefinedOr.map(doc, (page) => {
+    const watcher = new MutationObserver(() => Iter.forEach(OUTSIDE, (each) => each.setCount(onThePage(each))))
+    watcher.observe(page, { childList: true, subtree: true })
+    pageWatcher = watcher
+  })
 }
 
 /** How many of `grips` are on the page now. */
@@ -731,10 +733,10 @@ const controlsOf = (site: Site): GripControls => ({
 })
 
 /**
- * A grip for `row`, as a rune (Q14, Q21, Q22): a press on its Subject starts `row`'s drag, and while it's
- * on the page `row` drags from its grips alone (Q15) and hears its keys from them (Q27), each grip a tab
- * stop described as `row`'s behaviour says (Q28). It writes the `touch-action` of `row`'s axis on its
- * Subject, and nothing else: a cursor, a `role` or a label are the app's. It ends with the owner it's made under.
+ * A grip for `row`, as a rune: a press on its Subject starts `row`'s drag, and while it's on the page `row`
+ * drags from its grips alone and hears its keys from them, each grip a tab stop described as `row`'s
+ * behaviour says. It writes the `touch-action` of `row`'s axis on its Subject, and nothing else: a cursor, a
+ * `role` or a label are the app's. It ends with the owner it's made under.
  *
  * A grip can sit anywhere: inside its row, or outside it, in a portal or a toolbar. It carries `start`, `stop`
  * and `cancel`, Motion's drag controls, for a drag started from another element or ended from code. A grip
@@ -750,7 +752,8 @@ const controlsOf = (site: Site): GripControls => ({
  * <div class="track" onPointerDown={(e) => grip.start(e, { snapToCursor: true })} />
  * grip.cancel() // an Escape: the drag ends where it is
  */
-// #1129: the controls and a grip outside its row; a server counts a grip as it's given to a ward (Q6).
+// Probe: behaviour-runes, Q14, Q15, Q21, Q22, Q27, Q28. #1129: the controls and a grip outside its row; a server counts
+// a grip as it's given to a ward (Q6).
 export const createGrip = (row: DraggingWard): GripRune => {
   // What its row's site hears once it's mounted, its grips among it: given as a grip is made (Q50).
   siteWorks()
@@ -759,8 +762,12 @@ export const createGrip = (row: DraggingWard): GripRune => {
   const grips = site.grips
   if (Predicate.isUndefined(grips)) return notDragging(row)
   // What its controls and its presses outside the row read: a row leaving starts no drag (#1129's Q8).
+  const first = Predicate.isUndefined(site.grip)
   site.exiting = row.exiting
   site.grip = GRIP_WORK
+  // A row whose drag started before its first grip was made keeps nothing for its controls (`controllable`, the owner's
+  // word on #1129's review): its drag starts again, keeping it, once it's at rest.
+  if (first) UndefinedOr.map(site.at, (at) => restartedForGrips(row, at))
   // A tab stop where its ward's behaviour hears keys, and as long as it says (Q28).
   const keyed = (): boolean => {
     if (site.keys.size === 0) return false
@@ -781,6 +788,34 @@ export const createGrip = (row: DraggingWard): GripRune => {
   // those on the page, as each grip's `ref` runs and as the page changes (GP9).
   if (isServer) GIVEN.set(grip, grips)
   return grip
+}
+
+/**
+ * `row`'s drag on its element, `at`'s, started again, so it keeps what its controls are made of: once it's at rest,
+ * looked at again each of the runtime's frames while a gesture holds it or its release runs, which starting again would
+ * end where it is. Nothing where its drag isn't running: it keeps it as it starts.
+ */
+const restartedForGrips = (row: DraggingWard, at: InputAt): void =>
+  UndefinedOr.map(DragTrackControls.dragAtRest(at.element), (rest) => {
+    if (Bool.not(rest)) {
+      // Called detached, as core calls it: the web's is `requestAnimationFrame` itself.
+      const { requestFrame } = at.runtime.runSync(RefreshFrameSource.RefreshFrameSource)
+      return void requestFrame(() => restartedForGrips(row, at))
+    }
+    // Untracked: a grip is made in a component's body, where the drag's start reads its config.
+    untrack(() => UndefinedOr.map(rewatchDrag, (rewatch) => rewatch(row)))
+  })
+
+/**
+ * How a row's drag starts again on its Subject, given by the hooks' ward makers whose wards run on core's ward
+ * (`Ward.rewatch`): so an app with no such ward, the components' Reorder alone, ships none of core's ward for it.
+ */
+// Module state (#460, Q7): the page's, given as a ward maker is made (`createWard`, a list's rows).
+let rewatchDrag: ((row: object) => void) | undefined
+
+/** Gives grips how a row's drag starts again ({@link rewatchDrag}): a hooks ward maker's, as it's made. */
+export const rewatchesDrags = (rewatch: (row: object) => void): void => {
+  rewatchDrag = rewatch
 }
 
 /** A grip of a ward that doesn't drag: development says so, and it drives nothing (Q14, Q20). */
