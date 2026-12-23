@@ -1,5 +1,13 @@
 # @wardic/three
 
+## 2.0.0-next.9
+
+### Patch Changes
+
+- Updated dependencies [fcf9eaf]
+  - @wardic/core@1.5.0-next.9
+  - @wardic/object@1.5.0-next.9
+
 ## 2.0.0-next.8
 
 ### Major Changes
