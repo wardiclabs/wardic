@@ -228,15 +228,20 @@ export const over = async <A>(frames: number, read: () => A): Promise<ReadonlyAr
   return out
 }
 
-/** "ResizeObserver loop" errors raised on the page from now on (#714): none, where a group's own size waits a tick. */
-export const recordLoopErrors = (): { readonly count: () => number; readonly stop: () => void } => {
-  let count = 0
+/** The errors raised on the page from now on whose message `pattern` matches, every one with none given. */
+export const recordErrors = (
+  pattern: RegExp = /(?:)/,
+): { readonly messages: () => ReadonlyArray<string>; readonly count: () => number; readonly stop: () => void } => {
+  const messages: Array<string> = []
   const onError = (event: ErrorEvent): void => {
-    if (/ResizeObserver loop/.test(event.message)) count++
+    if (pattern.test(event.message)) messages.push(event.message)
   }
   window.addEventListener("error", onError)
-  return { count: () => count, stop: () => window.removeEventListener("error", onError) }
+  return { messages: () => messages, count: () => messages.length, stop: () => window.removeEventListener("error", onError) }
 }
+
+/** "ResizeObserver loop" errors raised on the page from now on (#714): none, where a group's own size waits a tick. */
+export const recordLoopErrors = (): { readonly count: () => number; readonly stop: () => void } => recordErrors(/ResizeObserver loop/)
 
 /** Whether `els` stand one below the other, `gap` apart, and `group` as tall as them (#714): each mismatch named. */
 export const unstacked = (group: HTMLElement, els: ReadonlyArray<HTMLElement>, gap: number): ReadonlyArray<string> => {
