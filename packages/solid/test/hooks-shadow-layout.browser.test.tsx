@@ -14,6 +14,7 @@
 // `hooks-shadow-layout-slotted.browser.test.tsx`: a page of its own, where no shadow root has been crossed before it.
 import type { JSX } from "@solidjs/web"
 import { domMax } from "@wardic/solid"
+import * as Bool from "effect/Boolean"
 import { createSignal, flush } from "solid-js"
 import { describe, expect, it } from "vitest"
 import { makeWard } from "../src/hooks/index.ts"
@@ -29,7 +30,7 @@ const SLOW = { type: "tween", duration: 0.6, ease: "linear" } as const
 
 /** A `layout` parent whose width goes 100 → 300 px on `grown`, slow and linear, with `children` inside. */
 const Parent = (props: { readonly grown: () => boolean; readonly children?: JSX.Element }): JSX.Element => {
-  const width = (): string => `${String(100 + Number(props.grown()) * 200)}px`
+  const width = (): string => Bool.match(props.grown(), { onTrue: () => "300px", onFalse: () => "100px" })
   const parent = createWard({ layout: true, layoutDependency: () => props.grown(), transition: SLOW, style: { width, height: "80px", background: "#ccc", position: "relative" } })
   return <div data-part="parent" {...parent}>{props.children}</div>
 }
@@ -40,8 +41,8 @@ const Child = (): JSX.Element => {
   return <div data-part="child" {...child} />
 }
 
-/** `child`'s drawn width each frame once `grow` is called, least and most. */
-const widthsAsItGrows = async (child: HTMLElement, grow: () => void): Promise<{ readonly least: number; readonly most: number }> => {
+/** `child` drawn 40 px wide each frame once `grow` is called: corrected for its parent's scale, not stretched with it. */
+const staysFortyWide = async (child: HTMLElement, grow: () => void): Promise<void> => {
   grow()
   flush()
   const widths: Array<number> = []
@@ -49,7 +50,8 @@ const widthsAsItGrows = async (child: HTMLElement, grow: () => void): Promise<{ 
     await raf()
     widths.push(widthOf(child))
   }
-  return { least: Math.min(...widths), most: Math.max(...widths) }
+  expect(Math.min(...widths), "narrowest").toBeGreaterThan(38)
+  expect(Math.max(...widths), "widest").toBeLessThan(42)
 }
 
 describe("layout across shadow roots (#1167)", () => {
@@ -65,9 +67,7 @@ describe("layout across shadow roots (#1167)", () => {
     renderInto(shadow, () => <Child />)
     await settle()
     const child = shadow.querySelector<HTMLElement>('[data-part="child"]') as HTMLElement
-    const { least, most } = await widthsAsItGrows(child, () => setGrown(true))
-    expect(least, "narrowest").toBeGreaterThan(38)
-    expect(most, "widest").toBeLessThan(42)
+    await staysFortyWide(child, () => setGrown(true))
   })
 
   it("SR2: a layout child slotted into an animating layout parent in its host's shadow root is drawn 40 px wide every frame", async () => {
@@ -82,9 +82,7 @@ describe("layout across shadow roots (#1167)", () => {
     renderInto(host, () => <Child />)
     await settle()
     const child = host.querySelector<HTMLElement>('[data-part="child"]') as HTMLElement
-    const { least, most } = await widthsAsItGrows(child, () => setGrown(true))
-    expect(least, "narrowest").toBeGreaterThan(38)
-    expect(most, "widest").toBeLessThan(42)
+    await staysFortyWide(child, () => setGrown(true))
   })
 
   it("SR3: a layout ward in a shadow root inside a scrolled layoutScroll container stays where it's scrolled to", async () => {

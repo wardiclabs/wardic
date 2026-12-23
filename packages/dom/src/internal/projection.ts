@@ -46,8 +46,9 @@
  * zero per axis on top of it from the loop's next tick (ADR-0016, *Amendment (velocity
  * family)*).
  *
- * Nesting: parent links come from a DOM-ancestry WALK (CSS composes by DOM
- * nesting, so that is exactly what projection must follow), and a child's box is
+ * Nesting: parent links come from a WALK up the composed tree, the tree as it's drawn
+ * (CSS composes by it, so that is exactly what projection must follow: a shadow root's
+ * top under its host, slotted content under its slot, #1167), and a child's box is
  * corrected for its ancestors' transforms via `applyTreeDeltas` (+ `treeScale`)
  * for nested SCALE. For nested layout, an animating child with a pure-translate
  * animating ancestor uses RELATIVE projection (`relativeParentOf` + `derive`): it
@@ -117,7 +118,7 @@ import {
   transitionRunning,
   composedParentOf,
   contains,
-  crossed,
+  crossedShadowRoot,
   hostAbove,
   noteCrossings,
   readCustomBases as readCustomBasesOf,
@@ -3005,20 +3006,25 @@ export const makeProjectionSystem = (
   const isNodeElement = (el: Element): boolean => elementToNode.has(el as HTMLElement)
 
   // The projection's walks up the tree step by `parentElement` until the page has crossed a shadow root, and through
-  // the composed tree after (`measure.ts`'s `crossed`, #1167): each site reads `parentElement` itself, and calls
-  // `composedParentOf` only once crossed. One shared step for every walk cost +2–5% a measure pass (#1167's bench).
+  // the composed tree after (`measure.ts`'s `crossedShadowRoot`, #1167): each site reads `parentElement` itself, and
+  // calls `composedParentOf` only once crossed. One shared step for every walk cost +2–5% a measure pass (#1167's
+  // bench).
 
   /** Link each node to the nearest node above it in the tree as it's drawn. */
   const linkParents = (): void => {
     for (const node of nodes) {
       let below: Element = node.element
       let el: HTMLElement | null = below.parentElement
-      if (crossed) el = composedParentOf(below)
+      if (crossedShadowRoot) el = composedParentOf(below)
       let parent: NodeState | undefined
       for (;;) {
-        // A walk's top: a shadow root's host above it, the page crossing a shadow root its nodes weren't added in.
-        if (Predicate.isNull(el)) el = hostAbove(below)
-        if (Predicate.isNull(el)) break
+        if (Predicate.isNull(el)) {
+          // A walk's top. Once crossed, `composedParentOf` has looked for a host above it already; before, a shadow
+          // root's host above it is the page crossing one its nodes weren't added in.
+          if (crossedShadowRoot) break
+          el = hostAbove(below)
+          if (Predicate.isNull(el)) break
+        }
         const candidate = elementToNode.get(el)
         if (Predicate.isNotUndefined(candidate)) {
           parent = candidate
@@ -3026,7 +3032,7 @@ export const makeProjectionSystem = (
         }
         below = el
         el = el.parentElement
-        if (crossed) el = composedParentOf(below)
+        if (crossedShadowRoot) el = composedParentOf(below)
       }
       node.parent = parent
     }
@@ -3035,10 +3041,10 @@ export const makeProjectionSystem = (
   /** Recompute parent links + depth for every node by walking its ancestry as it's drawn; the depth order goes stale. */
   const computeTree = (): void => {
     byDepthStale = true
-    const wasCrossed = crossed
+    const wasCrossed = crossedShadowRoot
     linkParents()
     // The page crossed its first shadow root at a walk's top: the nodes linked before it are linked again, through it.
-    if (crossed !== wasCrossed) linkParents()
+    if (crossedShadowRoot !== wasCrossed) linkParents()
     for (const node of nodes) {
       let depth = 0
       let p = node.parent
@@ -3154,7 +3160,7 @@ export const makeProjectionSystem = (
     if (Predicate.isNull(el)) return NO_LINKS
     if (isDocumentTop(el)) return NO_LINKS
     let up = el.parentElement
-    if (crossed) up = composedParentOf(el)
+    if (crossedShadowRoot) up = composedParentOf(el)
     const above = chainFrom(up, reads, shift, documentScroll)
     if (Predicate.isUndefined(above)) return undefined
     return UndefinedOr.map(linksAt(el, reads, shift, documentScroll), (own) => Arr.appendAll(above, own))
@@ -3175,7 +3181,7 @@ export const makeProjectionSystem = (
       walked.add(at)
       const candidate = at
       at = candidate.parentElement
-      if (crossed) at = composedParentOf(candidate)
+      if (crossedShadowRoot) at = composedParentOf(candidate)
       if (elementToNode.has(candidate)) continue
       if (Bool.not(elementValues.has(candidate))) continue
       if (reads.has(candidate)) continue
@@ -3199,7 +3205,7 @@ export const makeProjectionSystem = (
    */
   const paintChainOf = (node: NodeState, reads: ReadonlyMap<Element, AncestorRead>, documentScroll: Point.Point): ReadonlyArray<PaintLink> | undefined => {
     let up = node.element.parentElement
-    if (crossed) up = composedParentOf(node.element)
+    if (crossedShadowRoot) up = composedParentOf(node.element)
     return chainFrom(up, reads, scrollOffset(node, documentScroll), documentScroll)
   }
 
@@ -3333,7 +3339,7 @@ export const makeProjectionSystem = (
   const foldAbove = (el: HTMLElement, memo: Map<Element, Fold>, stop: boolean): Fold => {
     if (stop) return NO_FOLD
     let up = el.parentElement
-    if (crossed) up = composedParentOf(el)
+    if (crossedShadowRoot) up = composedParentOf(el)
     return foldFrom(up, memo)
   }
 
@@ -3373,7 +3379,7 @@ export const makeProjectionSystem = (
     const hit = memo.get(el)
     if (Predicate.isNotUndefined(hit)) return hit
     let up = el.parentElement
-    if (crossed) up = composedParentOf(el)
+    if (crossedShadowRoot) up = composedParentOf(el)
     const above = transformedFrom(up, memo, holds)
     const moved = Bool.or(above, movesNodes(el, holds))
     memo.set(el, moved)
@@ -3474,7 +3480,7 @@ export const makeProjectionSystem = (
     const position = positionOf(node.element)
     if (isOwnRoot(node, position)) return NO_FOLD
     let up = node.element.parentElement
-    if (crossed) up = composedParentOf(node.element)
+    if (crossedShadowRoot) up = composedParentOf(node.element)
     return withSticky(node.element, stickyOf(node.element, position), foldFrom(up, memo))
   }
 
@@ -4046,7 +4052,7 @@ export const makeProjectionSystem = (
           node.unpaintDelta = undefined
         }
         let up = node.element.parentElement
-        if (crossed) up = composedParentOf(node.element)
+        if (crossedShadowRoot) up = composedParentOf(node.element)
         if (transformedFrom(up, transformMemo, wanted)) under.push(i)
       }
       // --- WRITE: hold the ancestors that carry a transform at their identity. -----
@@ -4071,7 +4077,7 @@ export const makeProjectionSystem = (
         const untransformed: Array<Element> = []
         const twin = ordered[i].element
         let up = twin.parentElement
-        if (crossed) up = composedParentOf(twin)
+        if (crossedShadowRoot) up = composedParentOf(twin)
         untransformedAbove(up, ancestorReads, walked, untransformed)
         for (const el of untransformed) ancestorReads.set(el, { origin: pageOriginOf(el), pass: IDENTITY_MAP })
       }

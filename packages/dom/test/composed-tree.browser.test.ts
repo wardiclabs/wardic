@@ -7,11 +7,11 @@
 // - MC2: once the page has crossed a shadow root, `contains` answers yes for an element in a shadow root inside
 //   `outer`, and for slotted content under `outer` in its host's shadow root; no for elements outside `outer`.
 import { afterEach, describe, expect, it } from "vitest"
-import { composedParentOf, contains, crossed, noteCrossings } from "../src/internal/measure.ts"
+import { composedParentOf, contains, crossedShadowRoot, noteCrossings } from "../src/internal/measure.ts"
 
 const stages: Array<HTMLElement> = []
 afterEach(() => {
-  for (const stage of stages.splice(0)) stage.remove()
+  for (const el of stages.splice(0)) el.remove()
 })
 
 /** A `<div>` on the page, removed after the test. */
@@ -64,7 +64,7 @@ describe("the composed tree (#1167)", () => {
     const slotted = document.createElement("span")
     host.append(slotted)
     noteCrossings(top, () => false)
-    expect(crossed, "crossed").toBe(true)
+    expect(crossedShadowRoot, "crossed").toBe(true)
     expect(contains(outer, top), "in a shadow root inside it").toBe(true)
     expect(contains(top, slotted), "slotted under it").toBe(true)
     expect(contains(beside, top), "in a shadow root outside it").toBe(false)

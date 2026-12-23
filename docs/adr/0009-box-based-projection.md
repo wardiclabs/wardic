@@ -471,10 +471,10 @@ A `layout` ward in a shadow root wasn't corrected for an animating `layout` pare
 **Decision:**
 - **The projection's walks step through the composed tree,** the tree as it's drawn. A shadow root's top element steps to its host, and slotted content to its `<slot>` (`measure.ts`'s `composedParentOf`). That's the parent links (`computeTree`) and the measuring walks: the paint chain, the ancestors held at identity and those read at it, the scroll and sticky fold.
 - **`contains` answers in the composed tree too:** a node in a shadow root inside `outer`, or slotted under it, is inside it. A no from the DOM is checked again only once the page has crossed a shadow root, and only for two nodes under different roots (the document, or a shadow root). Under one root the DOM's answer is the composed tree's.
-- **A page pays only once it has crossed a shadow root** (`crossed`, never unset). Until then each walk reads `parentElement`, as before. Each walk site keeps its own read and calls `composedParentOf` only once crossed:
+- **A page pays only once it has crossed a shadow root** (`crossedShadowRoot`, never unset). Until then each walk reads `parentElement`, as before. Each walk site keeps its own read and calls `composedParentOf` only once crossed:
   ```ts
   let up = el.parentElement
-  if (crossed) up = composedParentOf(el)
+  if (crossedShadowRoot) up = composedParentOf(el)
   ```
 - **A crossing is noticed in two places:**
   - as a node is added (`noteCrossings`): its walk up to the nearest node already known finds a slotted element or a shadow root's top;
@@ -500,7 +500,7 @@ A `layout` ward in a shadow root wasn't corrected for an animating `layout` pare
 - A composed step costs +7.2 ns over `parentElement` across a page's mix of element types (Chromium), about 1.4% of a pass.
 - The rest of the shared step's cost came from routing every walk through one function: its one `parentElement` read saw every element type, where each walk had its own, and it added a call per step.
 - The numbers are on #1167.
-- **As shipped,** two runs: layout measures −1.8% to +2.6%, the own-size frame +1.5% in both, and mount, unmount, bytes and retained memory flat. Every gate passed. The page scene's frame read +20.6% and +8.7%, with p25 at −12.8% and 0.0%: a frame under 1 ms timed in 0.1 ms steps, which the same code read from −4.6% to +23.9% in the prototype's runs. No per-frame code changed.
+- **As shipped,** three runs: layout measures −1.8% to +2.6%, the own-size frame 0.0% to +1.5%, and mount, unmount, bytes and retained memory flat (the last run, after review, mount −0.9%). Every gate passed. The page scene's frame read +20.6%, +8.7% and +2.2%, with p25 at −12.8%, 0.0% and −14.8%: a frame under 1 ms timed in 0.1 ms steps, which the same code read from −4.6% to +23.9% in the prototype's runs. No per-frame code changed.
 - **Size:** 270 to 323 B gzip on the budgeted apps with the `layout` Feature, by the owner's word.
 
 **Tests,** each seen to fail without the fix:

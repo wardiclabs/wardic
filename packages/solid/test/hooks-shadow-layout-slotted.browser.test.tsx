@@ -1,6 +1,6 @@
 // Layout across shadow roots (#1167), slotted content alone: a page of its own, where no shadow root has been crossed
 // before it. A `layout` ward in a host's light DOM is slotted under a plain scroller in the host's shadow root, which
-// holds no ward, so only the ward's own slot tells the projection the page has a shadow root to walk through. SR1–SR4
+// holds no ward, so only the ward's own slot tells the projection the page has a shadow root to walk through. SR1–SR3
 // are `hooks-shadow-layout.browser.test.tsx`.
 //
 // - SR5: the slotted ward, measured again after the scroller in the shadow root scrolls, stays where it's scrolled to:
