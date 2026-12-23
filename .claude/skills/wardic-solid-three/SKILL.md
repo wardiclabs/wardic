@@ -3,7 +3,7 @@ name: wardic-solid-three
 description: Write motion in a three.js scene with Wardic's hooks on Solid 2 (`@wardic/solid/three`). Use when writing, reviewing or porting a scene: a ward on a mesh, a material, a camera or a light, `createStage`, `stage.attach`, a scene's list or presence, a Frame effect, a drag or a grip in 3D, a scene's Batch, or a test on `TestStage`.
 ---
 
-<!-- Copied from @wardic/solid@3.0.0-next.7 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
+<!-- Copied from @wardic/solid@3.0.0-next.8 by scripts/sync-agent-skills.ts: run `bun run skills` after editing packages/solid/skills or `bun run diagnostics`, and don't edit this copy. -->
 
 # Motion in a three.js scene with Wardic's hooks
 

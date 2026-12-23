@@ -87,6 +87,7 @@ import * as LiveStyle from "./LiveStyle.ts"
 import * as OwnerScope from "./OwnerScope.ts"
 import * as Press from "./Press.ts"
 import type * as WardConfig from "./WardConfig.ts"
+import type * as DragTrack from "./DragTrack.ts"
 import * as Keys from "./features/Keys.ts"
 import * as DragTrackConfig from "../internal/drag-track-config.ts"
 import { giveTabStop, takeTabStop } from "../internal/keyboard-press.ts"
@@ -125,6 +126,13 @@ export interface Given {
   readonly dragAxis?: (() => boolean | "x" | "y") | undefined
   /** Which presses start its drag, asked of each down, over its `dragListener`: a press on one of its grips, while it has any. */
   readonly dragListen?: ((down: InputSource.PointerLikeEvent) => boolean) | undefined
+  /**
+   * Whether its drag keeps what its own controls are made of ({@link ownDragOf}), read as its drag starts: a row a
+   * grip of which was made. Its binding starts its drag again (`Ward.rewatch`) as one is made later. None keep it
+   * where it isn't given.
+   */
+  // #1129: the owner's word on the review, a row that never has a grip keeps nothing for its controls.
+  readonly controllable?: (() => boolean) | undefined
   /** Told each sample of its drag, its node's write done, before its events: a Reorder item's group. */
   readonly onDragSample?: ((sample: Drag.Sample) => void) | undefined
   /** Told its layout node once it's registered: a Reorder item's group. What it hands back is called as the node goes. */
@@ -876,7 +884,7 @@ const gestureOf = (page: Page, reactivity: Reactivity.Reactivity, missing: Missi
 
 /** What its spine reads of its drag, where it's used: written as its track starts. */
 interface Held {
-  drag: Spine.SpineDrag | undefined
+  drag: DragTrack.DragTrack | undefined
   projected: boolean
   dragAxis: boolean | "x" | "y" | undefined
 }
@@ -1340,6 +1348,7 @@ const trackOf = (page: Page, service: Keys.DragGesture["Service"], state: Elemen
     skipAnimations: state.skipAnimations,
     container: constraints.container,
     controls: c.dragControls,
+    keepsOwn: UndefinedOr.match(given.controllable, { onUndefined: constFalse, onDefined: (controllable) => controllable() }),
     mapPoint: pagePoint,
   })
   state.held.dragAxis = axis
@@ -1697,6 +1706,19 @@ export const makeUnsafe = <A extends object>(rune: A, context: Context.Context<W
 /** A ward of the page, ended as its Scope closes: core's `Ward.make`, typed with what the page takes. */
 export const make = <A extends object>(rune: A, options?: Ward.MakeOptions): Effect.Effect<DomWard, never, Scope.Scope | Ward.Environment | Rune.RequirementsOf<A>> =>
   Effect.map(Ward.make(rune, options), (ward) => Ward.typed<Takes>(ward))
+
+// --- Its drag's own controls -----------------------------------------------------
+
+/**
+ * What `element`'s drag track keeps for its own controls (`DragTrack.OwnTrack`), which `DragTrackControls` makes them
+ * from: `undefined` where the element has no drag running (none, one waiting for its layout node, or one ended) and
+ * where Drag controls given to it drive it.
+ */
+// #1129: a hooks grip's `start`, `stop` and `cancel`.
+export const ownDragOf = (element: Element): DragTrack.OwnTrack | undefined => UndefinedOr.map(dragTrackOf(element), (track) => track.own)
+
+/** `element`'s drag track, where its drag is running: none before it starts, while it waits for its layout node, or once it's ended. */
+export const dragTrackOf = (element: Element): DragTrack.DragTrack | undefined => UndefinedOr.map(ELEMENTS.get(element), (state) => state.held.drag)
 
 // --- Its pop and its start on a server, each in a module of its own --------------
 

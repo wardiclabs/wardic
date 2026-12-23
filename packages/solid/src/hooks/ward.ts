@@ -56,8 +56,8 @@ import { misuse, refuseExitWhen, report } from "../diagnostics.ts"
 import { isSceneSubject, RUNE_ON_THE_PAGE, SUBJECT_ON_THE_PAGE } from "../stage-on-the-page.ts"
 import { fixLater, GESTURE_KEYS, holderFinished, holderWard, internalsOf, keepsState, lifecycleOf, sensedOf, sharedMember, shareMembers, shareOf, SLIM, targetAgain, type Ward, type WardConfig, type WardInternals, wardWith } from "../ward.tsx"
 import { type AutoFeature, featureOfEvent } from "./auto.ts"
-import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakeInside, coreTakenBy, coreWardOf, type CoreWardOptions, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
-import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, siteWork, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
+import { coreAttached, type CoreDrag, coreElementOf, coreEnd, coreExits, coreFresh, coreLeaves, coreLetGo, coreRow, coreServerWardOf, coreTake, coreTakeable, coreTakeInside, coreTakenBy, coreWardOf, type CoreWardOptions, rewatchCoreDrag, HANDED_NOTHING, isCoreHookWard, type Leaving, type TakenState } from "./core-ward.ts"
+import { bothHandles, dragAccessorOf, dragAxisAt, dragAxisOf, givesDrag, gripsGiven, isDragOnly, keysRuneOf, liftedOf, makeSite, raiseOf, rewatchesDrags, runeWardOf, siteIfAny, siteInternalsOf, siteKeptFor, siteWork, warnIfUndragged, withDrag, withGrips } from "./drag.ts"
 import { asReadOf, type DragsGiven, partsGiven, type ElementOf, fixedRunes, functionOf, hasOwnVariants, isFunctionRune, isPlain, isPlainRune, joined, joinedOver, type Joined, namesNothing, type PageRunesGiven, type ReadByKey, type ReadThrough, readThroughOf, type AnyRune, type RuneConfig, type RuneWard, SEEN, type Shown, type TagGiven, wiredOf } from "./rune.ts"
 import { ALWAYS, type Kept, keptFor, keptOf, type Listening } from "./kept.ts"
 import { drivenBy, onOf, READS, type WardReads } from "./reads.ts"
@@ -3087,6 +3087,8 @@ const coreDragOf = (site: ReturnType<typeof makeSite>, axisAt: Accessor<unknown>
       onInput: UndefinedOr.map(internal.onInput, (heard): CoreDrag["given"]["onInput"] => (element, input, watch, fork) => heard(element, input, watch, fork, runtime)),
       dragListen: internal.dragListen,
       dragAxis: UndefinedOr.map(axisAt, dragAxisAt),
+      // Its drag keeps what its controls are made of once a grip of it is made (#1129, the owner's word on the review).
+      controllable: () => Predicate.isNotUndefined(site.grip),
     },
     base: internal.baseStyle,
   }
@@ -3274,6 +3276,8 @@ const WITHOUT_OWNER =
 const wardMakerOf =
   (begin: () => Begun, open: boolean, core: boolean): WardMaker =>
   (...written) => {
+    // A server counts each grip as it's given to a ward, before its row's spread is read (#1129's Q6).
+    if (isServer) gripsGiven(written)
     // Each rune fixed as the ward is made of it (`fixedRunes`): its keys are the ones it has now,
     // and a plain value in it can't change. One `createRune` made is fixed already. Plain runes from
     // here: a tag types its runes' `ref` and `props` for its caller alone.
@@ -3532,6 +3536,8 @@ const wardMakerOf =
 export const rawWardOf = (begin: () => Begun): HookWardOf => {
   // What a list reads of its rows, given with the maker of them (#1124's PR 4, Q50).
   coreRows = coreRowOf
+  // How a row's drag starts again as a grip of it is made late, given with its maker (#1129).
+  rewatchesDrags(rewatchCoreDrag)
   return wardOf(begin, false, true) as HookWardOf
 }
 
@@ -3539,7 +3545,11 @@ export const rawWardOf = (begin: () => Begun): HookWardOf => {
 export const rawElementWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, false, false) as HookWardOf
 
 /** `createWard(...runes)` as an app calls it: a ward a `createPresence` may be given. */
-export const hookWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true, true) as HookWardOf
+export const hookWardOf = (begin: () => Begun): HookWardOf => {
+  // How a row's drag starts again as a grip of it is made late, given with its maker (#1129).
+  rewatchesDrags(rewatchCoreDrag)
+  return wardOf(begin, true, true) as HookWardOf
+}
 
 /** `createWard(...runes)` as a `w.<tag>` element makes its ward: one a presence may take, which `wardWith` runs (#1124's Q10 (b)). */
 export const elementWardOf = (begin: () => Begun): HookWardOf => wardOf(begin, true, false) as HookWardOf

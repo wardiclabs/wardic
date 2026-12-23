@@ -141,10 +141,23 @@ export const CODES: ReadonlyArray<Diagnostic.Entry> = [
   },
   {
     code: "WARDIC_GRIP_OUTSIDE_ROW",
+    group: "Scenes",
+    summary: "A scene's grip was attached to a Subject that isn't its row's or below it.",
+    why: "A press on a scene's grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on show the row drags from its grips alone, so the row can't be dragged at all. On the page a grip can sit anywhere: one outside its row starts the row's drag itself.",
+    repair: "Make the grip's Subject a child of the row's.",
+    notes: ["The Stage API rethink's Q15; the page's grips since #1129"],
+  },
+  {
+    code: "WARDIC_GRIP_AFTER_ROW",
     group: "Grips and reorder",
-    summary: "A grip was rendered outside its row's Subject.",
-    why: "A press on a grip reaches its row's drag through the row's Subject. A grip outside it can't start the drag, and while it's on the page the row drags from its grips alone, so the row can't be dragged at all.",
-    repair: "Render the grip inside its row's Subject, as one of its children.",
+    summary: "On a server, a grip was given to its ward after its row rendered.",
+    why: "A row with a grip on the page renders differently: no `touch-action` of its own, and its grips the tab stops. A server counts a grip as it's given to a ward, and renders the markup in order, so a grip's ward made in the markup after its row, in a toolbar beside it, is counted once the row has rendered: the server's row is one with no grips while the browser's has one.",
+    repair: "Make the grip's ward in the component's body, before the markup, and spread it in the markup.",
+    example: {
+      before: 'const grip = createGrip(card)\n\n<article {...card}>…</article>\n<header {...createWard(grip)}>Drag</header>',
+      after: 'const grip = createGrip(card)\nconst handle = createWard(grip)\n\n<article {...card}>…</article>\n<header {...handle}>Drag</header>',
+    },
+    notes: ["#1129's Q6"],
   },
   {
     code: "WARDIC_DRAG_NOT_GIVEN",

@@ -65,8 +65,50 @@ function Tasks() {
 ```
 
 - **The row is one that drags:** one of its runes gives `drag` (a behaviour does). A grip of a row that doesn't drag is `WARDIC_GRIP_ROW_DOESNT_DRAG`.
-- **The grip goes inside its row's Subject.** Outside it, `WARDIC_GRIP_OUTSIDE_ROW`.
+- **Make the grip's ward in the component's body,** before the markup, as above: a server counts the row's grips as each is given to its ward, and a grip's ward made in the markup after its row is too late for it (`WARDIC_GRIP_AFTER_ROW`).
 - It writes the `touch-action` for the row's axis; its cursor, `role` and label are the app's.
+
+### A grip anywhere, and its drag controls
+
+A grip can sit outside its row: in a portal, a toolbar or a shadow root. A press on it starts the row's drag as one inside does, and while it's on the page the row drags from its grips alone (Motion's `dragListener={false}`). The grip also carries the row's drag controls, as Motion's drag controls are: `start(event, { snapToCursor, distanceThreshold })`, `stop()` and `cancel()`.
+
+```tsx solid2
+import { Portal } from "@solidjs/web"
+import { createEffect } from "solid-js"
+import { createGrip, createWard } from "@wardic/solid/hooks"
+
+function Notice() {
+  const card = createWard({ drag: "x", dragSnapToOrigin: true })
+  const grip = createGrip(card)
+  // Its own ward, made here, so a server counts it.
+  const handle = createWard(grip)
+  // Escape anywhere on the page: the drag ends where it is. An effect's, so a server never listens.
+  createEffect(
+    () => undefined,
+    () => {
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") grip.cancel()
+      }
+      window.addEventListener("keydown", onKeyDown)
+      return () => window.removeEventListener("keydown", onKeyDown)
+    },
+  )
+  return (
+    <>
+      <article {...card}>…</article>
+      <Portal>
+        <header {...handle}>Drag the notice</header>
+      </Portal>
+    </>
+  )
+}
+```
+
+- **A drag from another element** (a scrubber's track): call `grip.start(e)` from its `onPointerDown`, the pointer's press event. `snapToCursor` puts the row's centre under the pointer first; `distanceThreshold` is how far it moves before the drag starts (3 px).
+- **`stop()`** ends the drag as letting go would: it's released, and `dragEnd` is told. **`cancel()`** ends it where it is: no `dragEnd`, `whileDrag` and `dragging()` off.
+- **A grip given to no ward is its controls alone:** the row still drags by its body, and `grip.cancel()` cancels that drag.
+- `start` does nothing while the row is off the page, leaving, or already being dragged; `stop` and `cancel`, with no drag on.
+- A grip drives its own row alone. Give each row its grip.
 
 ## A behaviour of your own: `ward.drag`
 

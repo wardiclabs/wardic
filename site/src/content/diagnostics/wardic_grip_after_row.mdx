@@ -1,0 +1,35 @@
+---
+title: WARDIC_GRIP_AFTER_ROW
+description: "On a server, a grip was given to its ward after its row rendered."
+---
+
+{/* Generated from the packages' registries by scripts/diagnostics.ts (`bun run diagnostics`): edit the registry, not this file. */}
+
+# WARDIC_GRIP_AFTER_ROW
+
+On a server, a grip was given to its ward after its row rendered.
+
+**Why:** A row with a grip on the page renders differently: no `touch-action` of its own, and its grips the tab stops. A server counts a grip as it's given to a ward, and renders the markup in order, so a grip's ward made in the markup after its row, in a toolbar beside it, is counted once the row has rendered: the server's row is one with no grips while the browser's has one.
+
+**Fix:** Make the grip's ward in the component's body, before the markup, and spread it in the markup.
+
+**Before:**
+
+```tsx before
+const grip = createGrip(card)
+
+<article {...card}>…</article>
+<header {...createWard(grip)}>Drag</header>
+```
+
+**After:**
+
+```tsx solid2
+const grip = createGrip(card)
+const handle = createWard(grip)
+
+<article {...card}>…</article>
+<header {...handle}>Drag</header>
+```
+
+[Every diagnostic](/diagnostics)

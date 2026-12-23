@@ -21,19 +21,19 @@
   },
   {
     "skill": "wardic-migrate",
-    "from": "@wardic/solid@3.0.0-next.7"
+    "from": "@wardic/solid@3.0.0-next.8"
   },
   {
     "skill": "wardic-solid-three",
-    "from": "@wardic/solid@3.0.0-next.7"
+    "from": "@wardic/solid@3.0.0-next.8"
   },
   {
     "skill": "wardic-solid",
-    "from": "@wardic/solid@3.0.0-next.7"
+    "from": "@wardic/solid@3.0.0-next.8"
   },
   {
     "skill": "wardic-diagnostics",
-    "from": "@wardic/solid@3.0.0-next.7"
+    "from": "@wardic/solid@3.0.0-next.8"
   },
   {
     "skill": "effect-4",

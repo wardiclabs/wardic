@@ -211,6 +211,12 @@ export interface DragTrackOptions {
    */
   readonly controls?: DragControls.WardicDragControls | undefined
   /**
+   * Whether the track keeps what its own controls are made of ({@link DragTrack}'s `own`), for a binding that may start,
+   * stop or cancel its drag from code: none kept where it's not given, and where `controls` are, which drive it.
+   */
+  // #1129: the owner's word on the review, only a row a grip was made for keeps it.
+  readonly keepsOwn?: boolean | undefined
+  /**
    * Where the drag's points are (its nearest `WardicConfig`'s `transformPagePoint`): read at
    * each down, and applied to its every point and to the box its snap to the cursor measures.
    * Omitted, as they are.
@@ -254,7 +260,7 @@ interface DragTrackState {
 }
 
 /** The track's one cell, written by its handlers and by its release's sink, never at once. */
-type TrackState = MutableRef.MutableRef<DragTrackState>
+export type TrackState = MutableRef.MutableRef<DragTrackState>
 
 /** A track's kinds of failure, each with its own run: a response at each sample, a measure, a release. */
 // #979 group I, row 28 (ADR-0074 decision 3): each was reported at every throw.
@@ -678,6 +684,33 @@ export interface DragTrack {
    * is on, or none of `retargeted` is an axis the release runs on (Motion's runs one per axis).
    */
   readonly takeRelease: (retargeted: { readonly x: boolean; readonly y: boolean }) => boolean
+  /**
+   * What the track keeps for its own controls, a binding's `start`, `stop` and `cancel` of its drag from code,
+   * which `DragTrackControls` makes at their first use: `undefined` before the track has started, and for a track
+   * given Drag controls, which drive it.
+   */
+  // #1129: a hooks grip's. What the controls are made of lives apart, so an app that never asks ships none of it.
+  readonly own: OwnTrack | undefined
+  /** Its state: where it is, and whether a gesture holds it or a release runs ({@link atRest}). */
+  readonly state: TrackState
+}
+
+/**
+ * What a started track keeps for its own controls, each a reference to what it has: its options and state, the Scope
+ * its watches close with, its own presses' drag, which they end from outside, its samples' and its grabs' handlers,
+ * which the downs handed to it are told to, its gestures' input, and the runtime's context where its watches started
+ * with no Effect run (none where they ran on the runtime, `opts.watch`). Kept only where `keepsOwn` asks.
+ */
+// #1129: what `DragTrackControls` makes a hooks grip's controls from.
+export interface OwnTrack {
+  readonly opts: DragTrackOptions
+  readonly state: TrackState
+  readonly scope: Scope.Scope
+  readonly drag: DragStart.Endable
+  readonly samples: InputFeed.Handlers<Drag.Sample>
+  readonly grabs: InputFeed.Handlers<InputSource.PointerLikeEvent>
+  readonly input: InputSource.InputSource["Service"]
+  readonly context: Context.Context<never> | undefined
 }
 
 /**
@@ -690,6 +723,99 @@ interface TrackWatches {
   readonly pointer: InputFeed.InputFeed<InputSource.PointerLikeEvent>
   readonly grabs: InputFeed.Handlers<InputSource.PointerLikeEvent>
   readonly controls: ((drag: DragRecognizer.AdoptableDrag) => InputFeed.InputFeed<never>) | undefined
+}
+
+/** Whether `track`'s element is at rest: no gesture holds it, and no release of its runs. */
+// #1129: when a hooks row's drag may start again, to keep what a grip made late needs.
+export const atRest = (track: DragTrack): boolean => {
+  const st = MutableRef.get(track.state)
+  return Bool.not(Bool.or(st.held, st.releasing))
+}
+
+/** The `distanceThreshold` of the controls' start handing a down to the element, set for the length of that start. */
+// #431's; shared with `DragTrackControls` since #1129.
+export interface HandedThreshold {
+  distance: number | undefined
+}
+
+/** The axes a track's drag moves on: a `<Reorder>` item's, its group's, read at each gesture's start (D5). */
+const axisOf = (opts: DragTrackOptions): Drag.Axis | (() => Drag.Axis) =>
+  UndefinedOr.match(opts.axisAt, {
+    onUndefined: () => toDragAxis(opts.config.axis),
+    onDefined: (at) => () => toDragAxis(at()),
+  })
+
+/**
+ * A track's drag's options: its axis and its claim, as its config says, with the presses it hears (`listen`), whether
+ * it hears those handed to it (`adoptable`), and their threshold. The constraints bound the element's x/y, so they're
+ * applied where the gesture's offset meets its base, in `follow` and at the release (ADR-0016, *Amendment (#140)*).
+ */
+const dragOptionsOf = (
+  opts: DragTrackOptions,
+  listen: Listen,
+  adoptable: boolean,
+  threshold: ((down: InputSource.PointerLikeEvent) => Option.Option<number>) | undefined,
+): DragRecognizer.DragOptions => ({
+  axis: axisOf(opts),
+  claim: opts.config.propagation !== true,
+  lock: opts.config.directionLock === true,
+  listen,
+  adoptable,
+  threshold,
+  mapPoint: UndefinedOr.map(opts.mapPoint, WardicConfigValue.pointMapOptionOf),
+})
+
+/** The options of a track's drag of the downs handed to its element alone, under `handed`'s threshold. */
+// #1129: the drag `DragTrackControls` starts at the first `start`.
+export const handedOptionsOf = (opts: DragTrackOptions, handed: HandedThreshold): DragRecognizer.DragOptions & { readonly adoptable: true } =>
+  dragOptionsOf(opts, false, true, thresholdOf(handed)) as DragRecognizer.DragOptions & { readonly adoptable: true }
+
+/** A down handed to an element that grabs its drag: its primary pointer's, adopted. */
+// #1129: what `DragTrackControls` tells the track's grabs.
+export const isAdoptedGrab: Predicate.Predicate<InputSource.PointerLikeEvent> = /*#__PURE__*/ Predicate.and(isGrab, isAdopted)
+
+export { isPressEnd }
+
+/** The threshold of the gesture a down claims: an adopted one's, its start's (`handed`); any other's, the recognizer's own. */
+const thresholdOf =
+  (handed: HandedThreshold) =>
+  (down: InputSource.PointerLikeEvent): Option.Option<number> => {
+    if (down.adopted === true) return Option.fromUndefinedOr(handed.distance)
+    return Option.none()
+  }
+
+/**
+ * The controls over `drag`, a track's drag of the downs handed to its element: `start` hands `event`'s pointer to the
+ * element, under `handed`'s threshold, then snaps it to the cursor where it's asked; `stop` and `cancel` end its
+ * gesture, and a layout node's snap to the cursor that no gesture took.
+ */
+// #431's; shared with `DragTrackControls` since #1129.
+export const controlledOf = (
+  opts: DragTrackOptions,
+  state: TrackState,
+  input: InputSource.InputSource["Service"],
+  drag: DragRecognizer.AdoptableDrag,
+  handed: HandedThreshold,
+): DragControls.ControlledDrag => {
+  /** A layout node's snap that no gesture took, ended once its controls end the drag. */
+  const unsnapped = (): void => UndefinedOr.match(opts.projection, { onUndefined: constVoid, onDefined: (projection) => void unsnap(state, projection) })
+  return {
+    start: (event, options) => {
+      handed.distance = options.distanceThreshold
+      const down = input.adoptPointer(opts.element, event)
+      handed.distance = undefined
+      if (Option.isNone(down)) return
+      if (options.snapToCursor === true) snapTo(opts, state, down.value)
+    },
+    stop: () => {
+      drag.stop()
+      unsnapped()
+    },
+    cancel: () => {
+      drag.cancel()
+      unsnapped()
+    },
+  }
 }
 
 /** A watch's handlers that hear nothing: its Drag controls' feed tells nothing. */
@@ -849,28 +975,20 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
       onDefined: (container) => UndefinedOr.match(container.element(), { onUndefined: constVoid, onDefined: (box) => opts.fork(watchResizes(container, box)) }),
     })
 
-    // The gesture's axis, read by the recognizer at each start: a `<Reorder>` item's group
+    // The gesture's axis is read by the recognizer at each start (`axisOf`): a `<Reorder>` item's group
     // decides it per gesture (D5). Then the numeric shaping (Probe-free, ADR-0004).
-    const axisAt = opts.axisAt
-    const axis: Drag.Axis | (() => Drag.Axis) = UndefinedOr.match(axisAt, {
-      onUndefined: () => toDragAxis(config.axis),
-      onDefined: (at) => () => toDragAxis(at()),
-    })
-    const { propagation = false } = config
     const listens = UndefinedOr.match(config.listen, { onUndefined: (): Listen => true, onDefined: identity })
 
     // --- Drag controls (#431), only for an element given them (#507) ----------------------------
     const controlled = Predicate.isNotUndefined(opts.controls)
     // The threshold of the gesture an adopted down claims: its controls' `distanceThreshold`, set for
     // the length of the start that adopts it. Any other down's is the recognizer's own, and a track
-    // with no controls has none to set.
-    let adoptedThreshold: number | undefined = undefined
+    // with no controls has none to set, until its own are first used (#1129).
+    let handed: HandedThreshold | undefined
     let threshold: ((down: InputSource.PointerLikeEvent) => Option.Option<number>) | undefined
     if (controlled) {
-      threshold = (down) => {
-        if (down.adopted === true) return Option.fromUndefinedOr(adoptedThreshold)
-        return Option.none()
-      }
+      handed = { distance: undefined }
+      threshold = thresholdOf(handed)
     }
 
     /** A free drag's release from `position` with `velocity`, run in `releasing` (#279: recorded as running). */
@@ -981,9 +1099,7 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
     // A down grabs when the drag listens to it (#431): with `listen: false`, only an adopted one.
     const grabs = grabsOf(listens)
     return {
-      // The constraints bound the element's x/y, so they're applied where the gesture's offset meets its base, in
-      // `follow` and at the release (ADR-0016, *Amendment (#140)*).
-      drag: { axis, claim: Bool.not(propagation), lock: config.directionLock === true, listen: listens, adoptable: controlled, threshold, mapPoint: UndefinedOr.map(opts.mapPoint, WardicConfigValue.pointMapOptionOf) },
+      drag: dragOptionsOf(opts, listens, controlled, threshold),
       samples: {
         on: (sample) => respond(onSample(sample)),
         onDefect,
@@ -1000,58 +1116,15 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
       // Its controls, subscribed until the Scope closes (#431): a feed that tells nothing, its stop their
       // unsubscribe. A start adopts the pointer, whose down the recognizer claims and the grabs stop a release
       // at, inside the call; then the snap.
-      controls: UndefinedOr.map(opts.controls, (controls) => (drag: DragRecognizer.AdoptableDrag): InputFeed.InputFeed<never> => () => {
-        /** A layout node's snap that no gesture took, ended once its controls end the drag. */
-        const unsnapped = (): void => UndefinedOr.match(opts.projection, { onUndefined: constVoid, onDefined: (projection) => void unsnap(state, projection) })
-        return DragControls.subscribeDragControls(controls, {
-          start: (event, options) => {
-            adoptedThreshold = options.distanceThreshold
-            const down = input.adoptPointer(element, event)
-            adoptedThreshold = undefined
-            if (Option.isNone(down)) return
-            if (options.snapToCursor === true) snapTo(opts, state, down.value)
-          },
-          stop: () => {
-            drag.stop()
-            unsnapped()
-          },
-          cancel: () => {
-            drag.cancel()
-            unsnapped()
-          },
-        })
-      }),
+      controls: UndefinedOr.map(
+        opts.controls,
+        (controls) => (adoptable: DragRecognizer.AdoptableDrag): InputFeed.InputFeed<never> => () =>
+          DragControls.subscribeDragControls(controls, controlledOf(opts, state, input, adoptable, UndefinedOr.getOrThrow(handed))),
+      ),
     }
   }
 
-  // Started with no Effect run where its binding says its runtime is quiet, else run on it (#1124's PR 4, Q39). Its
-  // watches subscribe in this order, so the samples hear an event before the grabs.
-  const started = UndefinedOr.match(opts.start, {
-    onUndefined: constFalse,
-    onDefined: (start) =>
-      start((onDefect, context, scope, input) => {
-        const watches = watchesOf(onDefect, Context.get(context, Probe.Probe), input, scope)
-        const drag = DragStart.startDrag(element, watches.drag, watches.samples, input, context, scope)
-        WatchStart.startFeed(watches.pointer, watches.grabs, context, scope)
-        UndefinedOr.map(watches.controls, (controls) => WatchStart.startFeed(controls(drag), HEARS_NOTHING, context, scope))
-      }),
-  })
-  if (Bool.not(started)) {
-    opts.watch((onDefect) =>
-      Effect.gen(function* () {
-        const scope = yield* Scope.Scope
-        const probe = yield* Probe.Probe
-        const input = yield* InputSource.InputSource
-        const watches = watchesOf(onDefect, probe, input, scope)
-        const drag = yield* DragRecognizer.watchDrag(element, watches.drag, watches.samples)
-        yield* InputFeed.watch(watches.pointer, watches.grabs)
-        const controls = watches.controls
-        if (Predicate.isNotUndefined(controls)) yield* InputFeed.watch(controls(drag), HEARS_NOTHING)
-      })
-    )
-  }
-
-  return {
+  const track: { -readonly [K in keyof DragTrack]: DragTrack[K] } = {
     takeRelease: (retargeted) => {
       const st = MutableRef.get(state)
       if (Bool.or(st.held, Bool.not(st.releasing))) return false
@@ -1064,5 +1137,40 @@ export const driveDragTrack = (opts: DragTrackOptions): DragTrack => {
       })
       return true
     },
+    own: undefined,
+    state,
   }
+
+  // Started with no Effect run where its binding says its runtime is quiet, else run on it (#1124's PR 4, Q39). Its
+  // watches subscribe in this order, so the samples hear an event before the grabs. Given Drag controls, they drive it
+  // (#431); else it keeps what its own are made of, at their first use (#1129).
+  const started = UndefinedOr.match(opts.start, {
+    onUndefined: constFalse,
+    onDefined: (start) =>
+      start((onDefect, context, scope, input) => {
+        const watches = watchesOf(onDefect, Context.get(context, Probe.Probe), input, scope)
+        const drag = DragStart.startEndable(element, watches.drag, watches.samples, input, context, scope)
+        WatchStart.startFeed(watches.pointer, watches.grabs, context, scope)
+        const controls = watches.controls
+        if (Predicate.isNotUndefined(controls)) return WatchStart.startFeed(controls(DragStart.endsOf(drag, scope)), HEARS_NOTHING, context, scope)
+        if (opts.keepsOwn === true) track.own = { opts, state, scope, drag, samples: watches.samples, grabs: watches.grabs, input, context }
+      }),
+  })
+  if (Bool.not(started)) {
+    opts.watch((onDefect) =>
+      Effect.gen(function* () {
+        const scope = yield* Scope.Scope
+        const probe = yield* Probe.Probe
+        const input = yield* InputSource.InputSource
+        const watches = watchesOf(onDefect, probe, input, scope)
+        const drag = yield* DragStart.watchEndable(element, watches.drag, watches.samples)
+        yield* InputFeed.watch(watches.pointer, watches.grabs)
+        const controls = watches.controls
+        if (Predicate.isNotUndefined(controls)) return yield* InputFeed.watch(controls(DragStart.endsOf(drag, scope)), HEARS_NOTHING)
+        if (opts.keepsOwn === true) track.own = { opts, state, scope, drag, samples: watches.samples, grabs: watches.grabs, input, context: undefined }
+      })
+    )
+  }
+
+  return track
 }

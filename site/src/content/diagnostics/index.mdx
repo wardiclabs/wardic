@@ -50,7 +50,7 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 
 - [`WARDIC_DRAG_CONTAINER_MISSING`](/diagnostics/wardic_drag_container_missing): `dragConstraints` names a container that isn't on the page when a drag starts.
 - [`WARDIC_DRAG_NOT_GIVEN`](/diagnostics/wardic_drag_not_given): A rune listens to `ward.drag`, but nothing gives the ward a `drag`.
-- [`WARDIC_GRIP_OUTSIDE_ROW`](/diagnostics/wardic_grip_outside_row): A grip was rendered outside its row's Subject.
+- [`WARDIC_GRIP_AFTER_ROW`](/diagnostics/wardic_grip_after_row): On a server, a grip was given to its ward after its row rendered.
 - [`WARDIC_GRIP_ROW_DOESNT_DRAG`](/diagnostics/wardic_grip_row_doesnt_drag): A grip was made for a ward that doesn't drag.
 - [`WARDIC_REORDER_ITEM_OUTSIDE_GROUP`](/diagnostics/wardic_reorder_item_outside_group): A `<Reorder.Item>` was rendered outside a `<Reorder.Group>`, or a `<Reorder.Grip>` outside a `<Reorder.Item>`.
 - [`WARDIC_REORDER_ITEM_REMOUNTED`](/diagnostics/wardic_reorder_item_remounted): A Reorder item was unmounted and mounted again with the same value in one task.
@@ -65,6 +65,7 @@ In development, Wardic reports a broken rule as Solid reports its own: a code, `
 - [`WARDIC_ATOM_BEFORE_ATTACH`](/diagnostics/wardic_atom_before_attach): `ward.atom(name)` was asked of a scene's ward that isn't attached.
 - [`WARDIC_FRAME_EFFECT_TWO_STAGES`](/diagnostics/wardic_frame_effect_two_stages): A scene's Frame effect read wards of two Stages in its compute.
 - [`WARDIC_FRAME_EFFECT_WITHOUT_STAGE`](/diagnostics/wardic_frame_effect_without_stage): A scene's `createFrameEffect(compute, apply)` read no ward in its compute, so it has no Stage to run on.
+- [`WARDIC_GRIP_OUTSIDE_ROW`](/diagnostics/wardic_grip_outside_row): A scene's grip was attached to a Subject that isn't its row's or below it.
 - [`WARDIC_GRIP_ROW_NOT_ATTACHED`](/diagnostics/wardic_grip_row_not_attached): A scene's grip came on show before the row it grips was attached.
 - [`WARDIC_NOT_A_SCENE_WARD`](/diagnostics/wardic_not_a_scene_ward): `stage.attach`, a scene's `animate` or its `createPresence` was given something that isn't a scene's ward: a Subject, a config, or a page's ward.
 - [`WARDIC_PRESENCE_AFTER_ATTACH`](/diagnostics/wardic_presence_after_attach): A scene's `createPresence(ward, value)` was given a ward that's attached already.

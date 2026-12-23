@@ -195,6 +195,19 @@ const runWatcher = (state: State, attached: Attached, watching: WordWatch, watch
 }
 
 /**
+ * `word`'s watcher on its Subject started again, as its code is now: what its binding asks once something the watcher
+ * reads as it starts has changed. Nothing where the ward has no Subject or doesn't watch `word` on it.
+ */
+// #1129: a hooks row's drag, restarted once a grip of it is made, so it keeps what its own controls are made of.
+export const restartWord = (state: State, word: Word): void => {
+  const attached = state.attached
+  if (Predicate.isUndefined(attached)) return
+  const watching = attached.gestures.get(word)
+  if (Predicate.isUndefined(watching)) return
+  runWatcher(state, attached, watching, state.reactivity.untrack(watching.code))
+}
+
+/**
  * `word`'s watcher on its Subject, started as its code is now: whether it's a word watched now, false where
  * its Environment takes no gesture or it's watched already. {@link watchCodes} restarts it as its code changes.
  */
