@@ -38,6 +38,7 @@ import { identity } from "effect/Function"
 import * as Predicate from "effect/Predicate"
 import * as Scope from "effect/Scope"
 import * as UndefinedOr from "effect/UndefinedOr"
+import { isServer } from "@solidjs/web"
 import { createEffect, createRoot, createSignal, DEV, getOwner, type Owner, runWithOwner } from "solid-js"
 import { fromWardicContext, useFeatureSection } from "./provider.tsx"
 import { reducedMotionWith, type WardicContextValue } from "./runtime.ts"
@@ -75,9 +76,26 @@ export const useWardContext = (): WardContext => {
   return fromWardicContext("createWard", (value) => wardContextOf(value, section))
 }
 
-/** An owner of the runtime's own: what lives past a ward is made under it, and it ends with the runtime's Features. */
+/**
+ * The owner each runtime's own is made under, in a browser: a root of its own, made as the module loads, that
+ * nothing ends. A page's first ward makes its runtime's owner, and may be made in a component's body that runs in
+ * an effect's callback (a `<Portal>`'s children, a dialog that starts open), where Solid refuses a root with no
+ * owner. None on a server: nothing runs in an effect's callback there, and a runtime never ended would stay under it.
+ */
+// #1166: Solid 2.0.6's PRIMITIVE_IN_EFFECT_CALLBACK, a page's first ward in a `<Presence>` inside a `<Portal>`.
+const hostOwner = (): Owner | null => {
+  if (isServer) return null
+  return runWithOwner(null, () => createRoot(getOwner, CLIENT_ONLY))
+}
+
+const HOST: Owner | null = /*#__PURE__*/ hostOwner()
+
+/**
+ * An owner of the runtime's own: what lives past a ward is made under it, and it ends with the runtime's Features.
+ * Under {@link HOST}, which keeps no root once it's ended: Solid unlinks a root from its owner as it's disposed.
+ */
 const ownerOf = (registry: Feature.FeatureRegistry): Owner | null =>
-  runWithOwner(null, () =>
+  runWithOwner(HOST, () =>
     createRoot((dispose) => {
       registry.onEnd(dispose)
       return getOwner()
