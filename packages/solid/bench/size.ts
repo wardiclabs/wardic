@@ -348,14 +348,18 @@ const GATE = 1.01
 // can't read back from what earlier animations and Wards left, in every app with a Ward (Q9, Q10). #1163 (the owner's
 // word, its Q7), raised to their sizes to two places, `s2-slim` to 145.48 (148,970 B), `t2-attach` to 261.57
 // (267,842 B), `t2-features` to 268.07 (274,503 B) and `t2-attach-features` to 266.74 (273,141 B): Solid 2.0.6's own
-// code, 437, 328, 353 and 325 B gzip over 2.0.1's, and the binding's fix for it, 115, 158, 164 and 161 B.
+// code, 437, 328, 353 and 325 B gzip over 2.0.1's, and the binding's fix for it, 115, 158, 164 and 161 B. #1129 (the
+// owner's word at its size check, past the grill's 0.2 KB an app, Q12), raised to their sizes to two places, rounded up,
+// `t2-attach` to 261.63 (267,903 B), `t2-features` to 268.14 (274,572 B) and `t2-attach-features` to 266.84 (273,237 B):
+// `origin/solid-next` (81b14749) was 55, 51 and 37 B over #1163's budgets already, its review commit (24ee30ff) after
+// them, and #1129 adds 0, 17 and 58 B gzip, core's drag ends made when asked for and `Ward.rewatch`; #1166 adds none.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.62,
   "s2-slim": 145.48,
   "f-slim": 207.1,
-  "t2-attach": 261.57,
-  "t2-features": 268.07,
-  "t2-attach-features": 266.74,
+  "t2-attach": 261.63,
+  "t2-features": 268.14,
+  "t2-attach-features": 266.84,
 }
 
 /**
@@ -439,15 +443,19 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // its size to two places by the owner's word, past the grill's 0.2 KB an app (Q4).
 // #1163: Solid 2.0.6's own code, 415 to 596 B gzip over 2.0.1's, and the binding's fix for it, 91 to 138 B, on every
 // one: each raised to its size to two places by the owner's word (its Q7).
+// #1129: the hooks' drag controls, a grip carrying its row's, 61 B gzip on `s2-dom-max` (192,732 B) and 1,052 B on
+// `s2-reorder` (201,875 B), whose `<Reorder.Grip>` ships them, over `origin/solid-next` (81b14749), itself 57 and 37 B
+// over #1163's budgets: each raised to its size to two places, rounded up, by the owner's word, past the grill's 0.2 KB
+// an app (Q12). #1166 adds none to either.
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 150.1,
   "s2-layout": 168.67,
   "s2-hover": 151.15,
   "s2-drag": 158.19,
   "s2-dom-animation": 153.22,
-  "s2-dom-max": 188.1,
+  "s2-dom-max": 188.22,
   "s2-scroll": 154.17,
-  "s2-reorder": 196.08,
+  "s2-reorder": 197.15,
   "s2-routes": 159.44,
 }
 
