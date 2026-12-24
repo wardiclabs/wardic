@@ -57,6 +57,7 @@ import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as UndefinedOr from "effect/UndefinedOr"
+import { composedContains, composedParentOf, isShadowRoot, retargeted, shadowRootsFrom } from "./composed.ts"
 import { scrollersOf } from "./scrollers.ts"
 import { requireGlobal } from "./require-global.ts"
 
@@ -150,9 +151,19 @@ const feedOf = (
   return () => Arr.forEach(types, (type) => target.removeEventListener(type, listener, options))
 }
 
-/** Whether a page-wide event landed on `target` or inside it (#257, Motion's `isNodeOrChild`). */
-const landedOn = (target: unknown) => (ev: Event): boolean =>
-  Bool.and(isNode(target), isNode(ev.target)) && (target as Node).contains(ev.target as Node)
+/**
+ * Whether a page-wide event landed on `target` or inside it (#257, Motion's `isNodeOrChild`), as it's drawn: on the
+ * window, an event from inside a shadow root has the root's host for its target, and slotted content isn't inside the
+ * shadow root it's drawn in, so where `contains` says no, the event's composed path, which goes through open shadow
+ * roots and the slots content is drawn in, says whether it passed through `target` (#1172).
+ */
+// Per held pointer event; the path's array only while the pointer is off the target, or in a web component.
+const landedOn = (target: unknown) => (ev: Event): boolean => {
+  if (Bool.not(Bool.and(isNode(target), isNode(ev.target)))) return false
+  if ((target as Node).contains(ev.target as Node)) return true
+  // By reference, and no closure built a held pointer's event: `Arr.contains`' structural equality would walk a DOM node.
+  return ev.composedPath().includes(target as EventTarget)
+}
 
 /** Whether `value` is a DOM node (by `nodeType`, so an iframe's nodes count too). */
 const isNode = (value: unknown): boolean => Predicate.isObjectOrArray(value) && Predicate.isNumber((value as { readonly nodeType?: unknown }).nodeType)
@@ -280,11 +291,16 @@ const scrollFeedOf = (target: unknown): InputSource.ScrollFeed => (emit) => {
     if ((ev.target !== doc && ev.target !== win) || !last.has(win)) return
     report(win, win.scrollX, win.scrollY, ev.timeStamp)
   }
+  // A scroller in a shadow root, as one slotted content is drawn in: its `scroll` isn't composed, so the window never
+  // hears it, and it's heard on the scroller (#1172).
+  const inShadowRoots = Arr.filter(scrollers.ancestors, (el) => el.getRootNode() !== doc)
   win.addEventListener("scroll", onElement, CAPTURE_PASSIVE)
   win.addEventListener("scroll", onWindow, PASSIVE)
+  Arr.forEach(inShadowRoots, (el) => el.addEventListener("scroll", onElement, PASSIVE))
   return () => {
     win.removeEventListener("scroll", onElement, CAPTURE_PASSIVE)
     win.removeEventListener("scroll", onWindow, PASSIVE)
+    Arr.forEach(inShadowRoots, (el) => el.removeEventListener("scroll", onElement, PASSIVE))
     if (Option.isSome(key) && heldShifts.get(key.value) === shift) heldShifts.delete(key.value)
   }
 }
@@ -364,17 +380,33 @@ const keyActionOf = (key: InputSource.Key, at: EventTarget | null): InputSource.
 /** A key as the engine's portable event: core's key name, and the page's `preventDefault` as `handled`/`handle()`. */
 const toKeyboard = (type: InputSource.KeyboardLikeEvent["type"], ev: KeyboardEvent, target: unknown): InputSource.KeyboardLikeEvent => {
   const key = keyOf(ev.key)
+  const from = keyOriginOf(ev, target)
   return {
     type,
     key,
     repeat: ev.repeat,
     timeStamp: ev.timeStamp,
-    fromTarget: ev.target === target,
+    fromTarget: from === target,
     handled: ev.defaultPrevented,
     handle: () => ev.preventDefault(),
-    action: keyActionOf(key, ev.target),
+    action: keyActionOf(key, from),
     raw: ev,
   }
+}
+
+/**
+ * The element a key came from, as `target` reads it (#1172): heard on the window, a key from inside an open shadow root
+ * has the root's host for its target, where a listener at `target` reads it from the root `target` is in. A key from
+ * inside a shadow root `target` isn't in, such as its own as a host, is that root's host's; a closed root's, the host's.
+ */
+// Per key event: the path read only where the target has an open shadow root.
+const keyOriginOf = (ev: Event, target: unknown): EventTarget | null => {
+  const at = ev.target
+  if (Bool.not(isElement(at))) return at
+  if (Predicate.isNull((at as Element).shadowRoot)) return at
+  const origin = originOf(ev)
+  if (Bool.not(Bool.and(isNode(origin), isNode(target)))) return origin
+  return retargeted(origin as Node, target as Node)
 }
 
 /** A `keydown` or `keyup` as the engine's portable phase. */
@@ -383,11 +415,20 @@ const keyTypeOf = (ev: Event): InputSource.KeyboardLikeEvent["type"] =>
 
 /**
  * A window's targets for one kind of event (#439, #460): each target's deliveries, and the one listener
- * that hands the events to them.
+ * that hands the events to them; and the shadow roots its targets are in, each listened to as well (#1172).
  */
 interface PathWindow<E> {
   readonly targets: Map<EventTarget, Set<(ev: E) => void>>
   readonly listener: (ev: Event) => void
+  /** Hands an event to the targets on `path`, innermost first. */
+  readonly deliverPath: (ev: Event, path: ReadonlyArray<EventTarget>) => void
+  readonly roots: Map<ShadowRoot, CountedListener>
+}
+
+/** A shadow root's listener for one kind of event (#1172), and how many of its window's targets are in the root. */
+interface CountedListener {
+  readonly listener: (ev: Event) => void
+  count: number
 }
 
 /**
@@ -421,12 +462,13 @@ const pathWindowOf = <E>(kind: PathKind<E>, win: Window): PathWindow<E> =>
     onDefined: identity,
     onUndefined: () => {
       const targets = new Map<EventTarget, Set<(ev: E) => void>>()
-      const listener = (ev: Event): void =>
-        Arr.forEach(ev.composedPath(), (node) =>
+      const deliverPath = (ev: Event, path: ReadonlyArray<EventTarget>): void =>
+        Arr.forEach(path, (node) =>
           UndefinedOr.map(targets.get(node), (deliveries) => Arr.forEach(Arr.fromIterable(deliveries), (deliver) => deliver(ev as E))),
         )
+      const listener = (ev: Event): void => deliverPath(ev, ev.composedPath())
       Arr.forEach(kind.types, (type) => win.addEventListener(type, listener, kind.capture))
-      const made: PathWindow<E> = { targets, listener }
+      const made: PathWindow<E> = { targets, listener, deliverPath, roots: new Map() }
       kind.windows.set(win, made)
       return made
     },
@@ -434,9 +476,10 @@ const pathWindowOf = <E>(kind: PathKind<E>, win: Window): PathWindow<E> =>
 
 /**
  * `delivery` handed `kind`'s events on `target`'s window that pass through `target` (#439, #460), until
- * the function returned stops it; the window's listener goes once no target there is left.
+ * the function returned stops it; the window's listener goes once no target there is left. Given `target`'s
+ * `root`, for a kind whose events carry a `relatedTarget`, the shadow roots it's in are listened to too (#1172).
  */
-const deliverAlong = <E>(kind: PathKind<E>, target: unknown, delivery: (ev: E) => void): (() => void) => {
+const deliverAlong = <E>(kind: PathKind<E>, target: unknown, delivery: (ev: E) => void, root?: Node): (() => void) => {
   const win = windowOf(target)
   const path = pathWindowOf(kind, win)
   const el = target as EventTarget
@@ -449,12 +492,58 @@ const deliverAlong = <E>(kind: PathKind<E>, target: unknown, delivery: (ev: E) =
     },
   })
   deliveries.add(delivery)
+  const leaveRoots = UndefinedOr.match(root, { onUndefined: () => constVoid, onDefined: (at) => listenInRoots(kind, path, at) })
   return (): void => {
+    leaveRoots()
     deliveries.delete(delivery)
     if (deliveries.size === 0) path.targets.delete(el)
     if (path.targets.size > 0) return
     Arr.forEach(kind.types, (type) => win.removeEventListener(type, path.listener, kind.capture))
     kind.windows.delete(win)
+  }
+}
+
+/**
+ * A shadow root's listener (#1172): `handle` hears only an event whose path ends at `root`, one the window never heard,
+ * so none is handed on twice. One whose path goes on past the root is the window's, or a root's further out.
+ */
+const endingAt = (root: ShadowRoot, handle: (ev: Event, path: ReadonlyArray<EventTarget>) => void) => (ev: Event): void => {
+  const path = ev.composedPath()
+  if (path[path.length - 1] !== root) return
+  handle(ev, path)
+}
+
+/**
+ * `path`'s targets hear `kind` in the shadow roots `root` is or is inside, too (#1172): an event between two elements
+ * in one shadow root ends at the root, its `relatedTarget` turned into the host there as its target is, so the window
+ * never hears it ({@link endingAt}). The function returned lets them go, once, each root's listener going with the last
+ * target in it.
+ */
+const listenInRoots = <E>(kind: PathKind<E>, path: PathWindow<E>, root: Node): (() => void) => {
+  // A target in its document: nothing more to hear.
+  if (Bool.not(isShadowRoot(root))) return constVoid
+  const roots = shadowRootsFrom(root, [])
+  Arr.forEach(roots, (shadow) => {
+    const known = path.roots.get(shadow)
+    if (Predicate.isNotUndefined(known)) {
+      known.count += 1
+      return
+    }
+    const listener = endingAt(shadow, path.deliverPath)
+    path.roots.set(shadow, { listener, count: 1 })
+    Arr.forEach(kind.types, (type) => shadow.addEventListener(type, listener, kind.capture))
+  })
+  let left = false
+  return (): void => {
+    if (left) return
+    left = true
+    Arr.forEach(roots, (shadow) =>
+      UndefinedOr.map(path.roots.get(shadow), (listening) => {
+        listening.count -= 1
+        if (listening.count > 0) return
+        path.roots.delete(shadow)
+        Arr.forEach(kind.types, (type) => shadow.removeEventListener(type, listening.listener, kind.capture))
+      }))
   }
 }
 
@@ -486,6 +575,8 @@ const focusOf = (target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEven
   const watchKeys = (focused: EventTarget | null): void => {
     stopKeys = keysUntilShown(focused, (key) => emit(shownByKey(key, focused, target)))
   }
+  // Read once, for the shadow roots it's in (#1172) and for a focus already within it.
+  const root = rootOf(target)
   const stop = deliverAlong(FOCUS, target, (ev) => {
     if (Bool.not(open)) return
     const event = toPathFocus(ev, target)
@@ -493,10 +584,10 @@ const focusOf = (target: unknown): InputFeed.InputFeed<InputSource.FocusLikeEven
     stopKeys()
     if (Bool.and(event.type === "focus", event.visible === false)) watchKeys(originOf(ev))
     emit(event)
-  })
+  }, root)
   // A watch begun with the focus already there starts from it (`focusNow`), so its keys are heard from now.
   Option.map(
-    Option.filter(focusedIn(target), (active) => Bool.not(focusVisible(active))),
+    Option.filter(focusedIn(target, root), (active) => Bool.not(focusVisible(active))),
     watchKeys,
   )
   return () => {
@@ -530,9 +621,15 @@ const keysUntilShown = (focused: EventTarget | null, shown: (key: KeyboardEvent)
 }
 
 /** The element focus is on, `target` or one inside it, as its document tells it: `None` while focus is elsewhere. */
-const focusedIn = (target: unknown): Option.Option<Element> => {
-  if (Bool.not(focusWithin(target))) return Option.none()
+const focusedIn = (target: unknown, root: Node | undefined = rootOf(target)): Option.Option<Element> => {
+  if (Bool.not(focusWithinFrom(target, root))) return Option.none()
   return Option.fromNullOr(deepActiveOf(windowOf(target).document))
+}
+
+/** `target`'s root node, its document or the shadow root it's in: `undefined` for a target that isn't a node. */
+const rootOf = (target: unknown): Node | undefined => {
+  if (Bool.not(isNode(target))) return undefined
+  return (target as Node).getRootNode()
 }
 
 /** A focus the page came to show at `key` (#1126), told again as `target`'s: its own where it's on `target`. */
@@ -545,7 +642,7 @@ const shownByKey = (key: KeyboardEvent, focused: EventTarget | null, target: unk
 })
 
 /** The element a `focusin` or `focusout` is for: its path's first, which shadow roots don't hide as they do `ev.target`. */
-const originOf = (ev: FocusEvent): EventTarget | null => UndefinedOr.match(ev.composedPath()[0], { onUndefined: () => ev.target, onDefined: identity })
+const originOf = (ev: Event): EventTarget | null => UndefinedOr.match(ev.composedPath()[0], { onUndefined: () => ev.target, onDefined: identity })
 
 /**
  * A `focusin` or `focusout` as `target`'s focus or blur (#460): its own when the event's path starts at
@@ -565,25 +662,41 @@ const toPathFocus = (ev: FocusEvent, target: unknown): InputSource.FocusLikeEven
   }
 }
 
-/** Whether a `focusout` moves focus to `target` or inside it (#1110): its `relatedTarget` is one of them. False for a `focusin`. */
+/**
+ * Whether a `focusout` moves focus to `target` or inside it (#1110): its `relatedTarget` is one of them, as it's drawn,
+ * so a move between two elements slotted into a shadow root inside `target` stays (#1172). False for a `focusin`.
+ */
 const staysWithin = (ev: FocusEvent, target: unknown): boolean => {
   if (ev.type !== "focusout") return false
   const to = ev.relatedTarget
   if (Bool.not(isNode(to))) return false
   if (Bool.not(isNode(target))) return false
-  return (target as Node).contains(to as Node)
+  return composedContains(target as Node, to as Node)
 }
 
 /**
  * Whether focus is on `target` or inside it (#460, core's `InputSource.focusWithin`): the active element
  * of its root, its document or its shadow root, is it or inside it. A focus deeper in a shadow root
- * inside it shows there as that root's host. A target that isn't a node has no focus.
+ * inside it shows there as that root's host. A shadow root names no active element while focus is outside
+ * it, though focus on content slotted into `target` is drawn inside it (#1172): there, the page's focus is
+ * looked for in the composed tree. A target that isn't a node has no focus.
  */
-const focusWithin = (target: unknown): boolean => {
-  if (Bool.not(isNode(target))) return false
-  const active = ((target as Node).getRootNode() as Partial<DocumentOrShadowRoot>).activeElement
-  if (Predicate.isNullish(active)) return false
+const focusWithin = (target: unknown): boolean => focusWithinFrom(target, rootOf(target))
+
+/** {@link focusWithin}, its target's `root` read already: `undefined` for a target that isn't a node. */
+const focusWithinFrom = (target: unknown, root: Node | undefined): boolean => {
+  if (Predicate.isUndefined(root)) return false
+  const active = (root as Partial<DocumentOrShadowRoot>).activeElement
+  if (Predicate.isUndefined(active)) return false
+  if (Predicate.isNull(active)) return drawnFocusIn(target as Node)
   return (target as Node).contains(active)
+}
+
+/** Whether the page's focus, as deep as its shadow roots go, is drawn in `target`: on content slotted into it, say (#1172). */
+const drawnFocusIn = (target: Node): boolean => {
+  const active = deepActiveOf(windowOf(target).document)
+  if (Predicate.isNull(active)) return false
+  return composedContains(target, active)
 }
 
 /**
@@ -610,16 +723,8 @@ const focusNow = (target: unknown): Option.Option<InputSource.FocusLikeEvent> =>
  */
 const AMONG_POINTER: ReadonlyArray<string> = ["pointerover", "pointerout", "pointerdown", "pointerup", "pointercancel"]
 
-/** `node`'s parent, a shadow root's host for the root: the composed tree's. */
-const parentOf = (node: Node): Node | null => {
-  const parent = node.parentNode
-  if (Predicate.isNull(parent)) return null
-  if (parent.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-    const host = (parent as ShadowRoot).host
-    if (Predicate.isNotUndefined(host)) return host
-  }
-  return parent
-}
+/** Those of {@link AMONG_POINTER} with a `relatedTarget`: one between two elements in a shadow root ends at the root (#1172). */
+const AMONG_CROSSINGS: ReadonlyArray<string> = ["pointerover", "pointerout"]
 
 /** What names the member a node is, `Option.none()` for none: core's `pointerAmong`'s and `focusAmong`'s. */
 type MemberOf = (node: unknown) => Option.Option<unknown>
@@ -628,24 +733,73 @@ type MemberOf = (node: unknown) => Option.Option<unknown>
 // Per pointer event over the page (#665).
 const membersFrom = (node: EventTarget | null, memberOf: MemberOf): ReadonlyArray<unknown> => {
   const found: Array<unknown> = []
-  if (isNode(node)) membersUp(node as Node, memberOf, found)
+  if (isElement(node)) membersUp(node, memberOf, found)
   return found
 }
 
-/** `at`'s member, then its ancestors', up the composed tree, into `found`: a recursion as deep as the node. */
-const membersUp = (at: Node, memberOf: MemberOf, found: Array<unknown>): void => {
+/**
+ * `at`'s member, then its ancestors', up the composed tree, the tree as it's drawn, into `found`: a recursion as deep
+ * as the node. Slotted content is a member's that its slot is inside, as its event's path says (#1172).
+ */
+const membersUp = (at: Element, memberOf: MemberOf, found: Array<unknown>): void => {
   Option.map(memberOf(at), (member) => found.push(member))
-  const parent = parentOf(at)
+  const parent = composedParentOf(at)
   if (Predicate.isNotNull(parent)) membersUp(parent, memberOf, found)
 }
 
-/** The members an event passed through, innermost first: its composed path's, so a member in a shadow root counts. */
-const membersOnPath = (ev: Event, memberOf: MemberOf): ReadonlyArray<unknown> => {
+/** The members on `path`, an event's composed path, innermost first: a member in a shadow root counts. */
+const membersAlong = (path: ReadonlyArray<EventTarget>, memberOf: MemberOf): ReadonlyArray<unknown> => {
   const found: Array<unknown> = []
-  Arr.forEach(ev.composedPath(), (node) => {
+  Arr.forEach(path, (node) => {
     Option.map(memberOf(node), (member) => found.push(member))
   })
   return found
+}
+
+/** A feed over many targets' listeners in shadow roots (#1172): {@link amongRootsOf}'s. */
+interface AmongRoots {
+  /** Listens in the shadow roots on `path`, an event's composed path, that it doesn't already. */
+  readonly listenAlong: (path: ReadonlyArray<EventTarget>) => void
+  /** Listens in the shadow roots `el` is in. */
+  readonly listenAround: (el: Element) => void
+  readonly stop: () => void
+}
+
+/**
+ * A feed over many targets' shadow roots (#1172): an event between two elements in one shadow root ends at the root,
+ * its `relatedTarget` turned into the host there as its target is, so the window never hears it. A feed over many
+ * targets has no one target whose root it can read, so it listens in each shadow root an event it heard passed
+ * through, as focus or a pointer coming into a web component does, handing `handle` the events whose path ends at the
+ * root ({@link endingAt}): those the window didn't hear. A root whose host has left the page is let go as the next
+ * root is found, and the rest as the feed ends.
+ */
+const amongRootsOf = (types: ReadonlyArray<string>, options: AddEventListenerOptions | boolean, handle: (ev: Event) => void): AmongRoots => {
+  const roots = new Map<ShadowRoot, (ev: Event) => void>()
+  const unlisten = (root: ShadowRoot, listener: (ev: Event) => void): void => Arr.forEach(types, (type) => root.removeEventListener(type, listener, options))
+  const listenIn = (root: ShadowRoot): void => {
+    if (roots.has(root)) return
+    // The roots of components gone since, let go: as many as were found while they were on the page.
+    Iter.forEach(roots, ([known, listener]) => {
+      if (known.host.isConnected) return
+      unlisten(known, listener)
+      roots.delete(known)
+    })
+    const listener = endingAt(root, handle)
+    roots.set(root, listener)
+    Arr.forEach(types, (type) => root.addEventListener(type, listener, options))
+  }
+  // Per event the window hears: one `nodeType` read a node of its path.
+  const listenAt = (node: EventTarget): void => {
+    if (isShadowRoot(node as Node)) listenIn(node as ShadowRoot)
+  }
+  return {
+    listenAlong: (path) => Arr.forEach(path, listenAt),
+    listenAround: (el) => Arr.forEach(shadowRootsFrom(el.getRootNode(), []), listenIn),
+    stop: () => {
+      Iter.forEach(roots, ([root, listener]) => unlisten(root, listener))
+      roots.clear()
+    },
+  }
 }
 
 /** A member's held pointer, while one pressed on it is held: how its events reach it, and what stops it. */
@@ -712,15 +866,20 @@ const pointerAmongOf = (memberOf: MemberOf): InputFeed.InputFeed<InputSource.Tar
     )
     return made
   }
-  /** The members `ev` crossed into (`pointerover`) or out of (`pointerout`): on its path, not where the pointer came from or went. */
+  /**
+   * The members `ev` crossed into (`pointerover`) or out of (`pointerout`): on its path, not where the pointer came
+   * from or went. The shadow roots it passed through are listened to from now (#1172).
+   */
   const crossed = (ev: PointerEvent): ReadonlyArray<unknown> => {
+    const path = ev.composedPath()
+    inRoots.listenAlong(path)
     const other = membersFrom(ev.relatedTarget, memberOf)
     // By reference: `Arr.contains`' structural equality would walk a DOM node.
-    return Arr.filter(membersOnPath(ev, memberOf), (member) => Bool.not(Arr.some(other, (outside) => outside === member)))
+    return Arr.filter(membersAlong(path, memberOf), (member) => Bool.not(Arr.some(other, (outside) => outside === member)))
   }
   /** A down, a release or a cancel: each member it passed through hears it, innermost first, a down holding it. */
   const toEach = (ev: PointerEvent): void => {
-    const members = membersOnPath(ev, memberOf)
+    const members = membersAlong(ev.composedPath(), memberOf)
     if (members.length === 0) return
     const event = toPointer(UndefinedOr.getOrThrow(POINTER_TYPE[ev.type]), ev)
     Arr.forEach(members, (member) => {
@@ -748,9 +907,12 @@ const pointerAmongOf = (memberOf: MemberOf): InputFeed.InputFeed<InputSource.Tar
     pointercancel: toEach,
   }
   const listener = (raw: Event): void => UndefinedOr.getOrThrow(byType[raw.type])(raw as PointerEvent)
+  // Only an over and an out carry a `relatedTarget`, which can end their path at a shadow root.
+  const inRoots = amongRootsOf(AMONG_CROSSINGS, PASSIVE, listener)
   Arr.forEach(AMONG_POINTER, (type) => win.addEventListener(type, listener, PASSIVE))
   return () => {
     Arr.forEach(AMONG_POINTER, (type) => win.removeEventListener(type, listener, PASSIVE))
+    inRoots.stop()
     Iter.forEach(held, ([, holding]) => holding.stop())
     held.clear()
   }
@@ -792,17 +954,26 @@ const focusAmongOf = (memberOf: MemberOf): InputFeed.InputFeed<InputSource.Targe
   const win = window
   const listener = (raw: Event): void => {
     const ev = raw as FocusEvent
-    const members = membersOnPath(ev, memberOf)
+    const path = ev.composedPath()
+    // The shadow roots it passed through, listened to from now (#1172).
+    inRoots.listenAlong(path)
+    const members = membersAlong(path, memberOf)
     if (members.length === 0) return
     Arr.forEach(members, (member) => emit({ target: member, event: toPathFocus(ev, member) }))
   }
+  const inRoots = amongRootsOf(FOCUS.types, FOCUS.capture, listener)
   const active = deepActiveOf(win.document)
   if (Predicate.isNotNull(active)) {
+    // A focus already in a web component: its moves there from now are heard there.
+    inRoots.listenAround(active)
     Arr.forEach(membersFrom(active, memberOf), (member) =>
       emit({ target: member, event: { type: "focus", timeStamp: win.performance.now(), visible: focusVisible(active), fromTarget: active === member } }))
   }
   Arr.forEach(FOCUS.types, (type) => win.addEventListener(type, listener, FOCUS.capture))
-  return () => Arr.forEach(FOCUS.types, (type) => win.removeEventListener(type, listener, FOCUS.capture))
+  return () => {
+    Arr.forEach(FOCUS.types, (type) => win.removeEventListener(type, listener, FOCUS.capture))
+    inRoots.stop()
+  }
 }
 
 /**

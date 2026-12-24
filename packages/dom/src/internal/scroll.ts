@@ -47,6 +47,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as UndefinedOr from "effect/UndefinedOr"
 import * as ScrollOffset from "../ScrollOffset.ts"
+import { composedContains } from "./composed.ts"
 import { counted, watchChildren, watchPage } from "./content-watch.ts"
 
 /** A container's listeners and the readers they measure for. */
@@ -167,13 +168,15 @@ const progressThrough = (stops: ReadonlyArray<number>, current: number): number 
  * A `position: static` container is no offset parent, so the chain passes it (#395): where it has
  * left the container, the container's own offset to the same parent comes off ({@link fromContainer}).
  * A chain that ends instead measures from the document, or for a fixed target the viewport, in any
- * container, as Motion's does: the page's own chain ends so, and stays as it is.
+ * container, as Motion's does: the page's own chain ends so, and stays as it is. A target in a web
+ * component's shadow root inside the container is in it, as it's drawn (#1172).
  */
 const insetOf = (element: Element | null, container: Element, x: number, y: number): Point => {
   if (Bool.or(element === null, element === container)) return { x, y }
   const current = element as Element
-  // Per scroll event, and per step of the chain: statements, no matcher or Option built (#618, F6).
-  if (Bool.not(container.contains(current))) return fromContainer(container, current, x, y)
+  // Per scroll event, and per step of the chain: statements, no matcher or Option built (#618, F6). The DOM's yes
+  // first; its roots compared on a no, and walked only across two (#1172).
+  if (Bool.not(composedContains(container, current))) return fromContainer(container, current, x, y)
   if (isHTMLElement(current)) return insetOf(current.offsetParent, container, x + current.offsetLeft, y + current.offsetTop)
   if (current.tagName === "svg") {
     const parent = current.parentElement

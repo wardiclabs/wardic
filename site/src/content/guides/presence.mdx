@@ -142,6 +142,17 @@ A child's exit can be taken over from the code: it stays on the page until you s
 - **On Solid 2,** a ward hears its own leave: `ward.exiting()` is `true` from it, `"exitStart"` is told, and `const release = ward.hold()` keeps it on the page until `release()`. Listen with `ward.on("exitStart", fn)`: Wardic calls it as the leave starts, wherever the ward is, under a `<Presence>` too, where Solid ends a child's component as its exit starts, before the leave is told. `next("exitStart")` and `each` hear it too; a ward's `when` doesn't take its exits.
 - **On Solid 1,** `usePresence(element, (safeToRemove, custom) => { … })` calls you when it leaves, and `useIsPresent` is whether the child is still present, `false` from the moment it starts to leave.
 
+## In web components
+
+A ward in a web component's shadow root inside a leaving child leaves with it, as a ward in the child does: it runs its exit and the child waits for it, it hears `exitStart` and its `hold()` keeps the child on the page, it joins its leader's stagger, and under `wait` it enters once its child is on the page. Its place in a stagger is the tree's: a host, then what's in its shadow root, then the host's own children.
+
+That's a ward a component draws into its own shadow root, made in the component as the rest of it is. A `<Portal>` into a shadow root takes its content off the page as Solid ends the leaving child's component, as a Portal anywhere does, so a ward in one runs no exit.
+
+Two cases aren't seen:
+
+- **A `<slot>` inside a leaving child** draws content that belongs to the slot's host, not to the child. As the child goes, that content stops being drawn, with no exit.
+- **A closed shadow root** (`attachShadow({ mode: "closed" })`) doesn't show what's in it to the page, so a ward in one inside a leaving child runs no exit.
+
 ## In the storefront
 
 The [storefront's examples](/examples) that show it, live and with their code:
