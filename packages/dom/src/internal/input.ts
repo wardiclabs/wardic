@@ -291,11 +291,16 @@ const scrollFeedOf = (target: unknown): InputSource.ScrollFeed => (emit) => {
     if ((ev.target !== doc && ev.target !== win) || !last.has(win)) return
     report(win, win.scrollX, win.scrollY, ev.timeStamp)
   }
+  // A scroller in a shadow root, as one slotted content is drawn in: its `scroll` isn't composed, so the window never
+  // hears it, and it's heard on the scroller (#1172).
+  const inShadowRoots = Arr.filter(scrollers.ancestors, (el) => el.getRootNode() !== doc)
   win.addEventListener("scroll", onElement, CAPTURE_PASSIVE)
   win.addEventListener("scroll", onWindow, PASSIVE)
+  Arr.forEach(inShadowRoots, (el) => el.addEventListener("scroll", onElement, PASSIVE))
   return () => {
     win.removeEventListener("scroll", onElement, CAPTURE_PASSIVE)
     win.removeEventListener("scroll", onWindow, PASSIVE)
+    Arr.forEach(inShadowRoots, (el) => el.removeEventListener("scroll", onElement, PASSIVE))
     if (Option.isSome(key) && heldShifts.get(key.value) === shift) heldShifts.delete(key.value)
   }
 }

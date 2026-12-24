@@ -51,6 +51,10 @@ const controls = createDragControls()
 
 An element inside a scaled or rotated parent moves in the parent's pixels, so it runs ahead of the pointer or lags behind it. `<WardicConfig transformPagePoint={correctParentTransform(() => plan)}>` maps the pointer through the parent's transform, so it stays under the pointer at any zoom. [Arrange a room](https://solid2.wardic.dev/gestures/arrange-room) shows it.
 
+## In web components
+
+A drag in a web component's shadow root, or slotted into one, stays under the pointer as a scroller around it scrolls, whichever side of the shadow root the scroller is on. A closed shadow root's slots (`attachShadow({ mode: "closed" })`) can't be read, so a scroller inside one, between its slot and its host, isn't seen.
+
 ## In the storefront
 
 The [storefront's examples](/examples) that show it, live and with their code:

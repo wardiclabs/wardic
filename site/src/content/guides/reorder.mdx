@@ -32,6 +32,10 @@ The words are English by default. The group's `announcements` replaces any of th
 - `as` picks the elements: the group is a `ul` and each item an `li` by default.
 - An item takes any motion prop but `drag` and `layoutId`, which it sets itself: `whileDrag` for the item in hand, say. Its `layout` is `true` or `"position"`.
 
+## In web components
+
+A `Reorder.Group` in a web component's shadow root reorders as one in the page does: Tab moves between its items, an item moved by the keys is scrolled into view in the scrollers around it, and an item dragged near a scroller's edge scrolls it, a scroller outside the component included. A closed shadow root's slots (`attachShadow({ mode: "closed" })`) can't be read, so a scroller inside one, between its slot and its host, isn't seen.
+
 ## The Features
 
 An item brings its own drag, layout and gestures, so a list works under any provider.
