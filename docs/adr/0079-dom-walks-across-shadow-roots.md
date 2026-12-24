@@ -37,7 +37,8 @@ The grill (2026-12-23, Q1–Q17) found one more gap with a probe in Chromium: a 
 - **What's left:**
   - a closed shadow root's inside (decision 6);
   - a Batch that mounts while the pointer is already inside its web component hears hover moves there once the pointer has left the component and come back;
-  - content slotted into a shadow root inside a leaving child disappears with no exit.
+  - content a `<slot>` inside a leaving child draws, which belongs to the slot's host, stops being drawn with no exit;
+  - a ward a `<Portal>` puts in a shadow root inside a leaving child runs no exit, as a Portal's content anywhere: Solid takes it off the page as the child's component ends.
 - **Out of scope:** a grip in a shadow root its app takes off the page stays ADR-0060's known gap (decision 11); Presence's leave scans' cost, #1173.
 
 **Tests,** each seen to fail without the fix:
@@ -54,3 +55,10 @@ The grill (2026-12-23, Q1–Q17) found one more gap with a probe in Chromium: a 
   - SS3: a Reorder row in a shadow root, moved by the keys past a scroller's edge outside the component, is scrolled into view in it;
   - SS4: one dragged to that scroller's edge scrolls it;
   - SS5: `createScroll`'s `target` in a shadow root inside its container reads the progress its light-DOM twin reads.
+- SP1–SP4 (`packages/solid/test/hooks-shadow-presence.browser.test.tsx`), each ward drawn by a component into its own shadow root inside a `<Presence>` child:
+  - SP1: a ward with an `exit` runs it as the child leaves, and the child waits for it;
+  - SP2: a leader's staggered exit takes its followers before a host, in its shadow root and among its children, in that order;
+  - SP3: a ward hears `exitStart`, and its `hold()` keeps the child on the page until released;
+  - SP4: under `<Presence wait>`, a ward in the entering child starts its entrance once the child is on the page.
+
+  The grill's Q13 put each ward in its shadow root with a `<Portal>`. That can't hold one there: Solid 2 ends a leaving child's component as its leave starts, and its Portal takes its content off the page then, in a shadow root or not. So these wards are drawn the one way a ward stays in a shadow root inside a leaving child, in the child's Solid tree: made in the component and put in its shadow root.

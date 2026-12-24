@@ -6,7 +6,13 @@
 // the projection (#1167, through `measure.ts`, once its page has crossed a shadow root), the scroll walks and the
 // input's checks step through it.
 //
+// The **Shadow-including tree** (the DOM standard's term) is what leaves the page with an element: a shadow root's top
+// element sits under the root's host, and slotted content stays under its host, not its slot. Presence walks it for
+// the wards a leaving child holds, since content slotted into a shadow root inside the child belongs to a host outside
+// it, and stays on the page as the child goes.
+//
 // No page-wide state: a walk here steps through shadow roots on every page, and pays one `shadowRoot` read a step.
+import * as Arr from "effect/Array"
 import * as Predicate from "effect/Predicate"
 
 /** The host of the shadow root whose top node is `node`, or null: a plain fragment's top, and the document's, have none. */
@@ -49,4 +55,51 @@ export const composedContains = (outer: Node, inner: Node): boolean => {
   // root by a slot comes back to it at the slot's host, `inner`'s own ancestor.
   if (inner.getRootNode() === outer.getRootNode()) return false
   return composedFrom(outer, composedParentOf(inner as Element))
+}
+
+/**
+ * `el`'s parent in the shadow-including tree, what leaves the page with an element: its `parentElement`, and a shadow
+ * root's top element's host. Slotted content's parent is its host, not its slot: it leaves with the host. It steps out
+ * of a closed shadow root too, as an element can read its own root's host.
+ */
+export const shadowIncludingParentOf = (el: Element): Element | null => {
+  const parent = el.parentElement
+  if (Predicate.isNull(parent)) return hostOf(el)
+  return parent
+}
+
+/**
+ * Whether `inner` is `outer` or inside it in the shadow-including tree: the DOM's yes, else `inner` is in a shadow root
+ * whose host is, open or closed.
+ */
+export const shadowIncludingContains = (outer: Node, inner: Node): boolean => {
+  if (outer.contains(inner)) return true
+  // The document, a plain fragment and an element off the page have no host.
+  const host = (inner.getRootNode() as Partial<ShadowRoot>).host
+  if (Predicate.isUndefined(host)) return false
+  return shadowIncludingContains(outer, host)
+}
+
+/**
+ * Hands `visit` each element inside `el` in shadow-including tree order: an element, then what's in its open shadow
+ * root, then its own children, `el`'s own shadow root first. A closed shadow root reads null from its host: what's in
+ * it isn't visited.
+ */
+// Once per leaving child: one `shadowRoot` read an element.
+export const eachShadowIncludingElement = (el: Element, visit: (inner: Element) => void): void => {
+  inShadowRootOf(el, visit)
+  Arr.forEach(Arr.fromIterable(el.getElementsByTagName("*")), (inner) => {
+    visit(inner)
+    inShadowRootOf(inner, visit)
+  })
+}
+
+/** Hands `visit` what's in `el`'s open shadow root, in shadow-including tree order, if it has one. */
+const inShadowRootOf = (el: Element, visit: (inner: Element) => void): void => {
+  const root = el.shadowRoot
+  if (Predicate.isNull(root)) return
+  Arr.forEach(Arr.fromIterable(root.querySelectorAll("*")), (inner) => {
+    visit(inner)
+    inShadowRootOf(inner, visit)
+  })
 }

@@ -42,6 +42,7 @@ import * as DomRenderer from "../DomRenderer.ts"
 import * as DomValues from "./DomValues.ts"
 import * as Report from "../Report.ts"
 import * as Variables from "../Variables.ts"
+import { eachShadowIncludingElement, shadowIncludingContains, shadowIncludingParentOf } from "../internal/composed.ts"
 import * as Arr from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Cause from "effect/Cause"
@@ -916,8 +917,8 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     done()
   }
 
-  /** Whether `el` is inside a child held off the page (#277). */
-  const isHeld = (el: Element): boolean => Arr.some(held, (child) => child.contains(el))
+  /** Whether `el` is inside a child held off the page (#277), in a shadow root inside it too (#1172). */
+  const isHeld = (el: Element): boolean => Arr.some(held, (child) => shadowIncludingContains(child, el))
 
   const ctx: PresenceContextValue = {
     register: (rec) => {
@@ -1098,12 +1099,15 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
   const partsOf = (el: Element): ReadonlyArray<PresenceRecord> => Arr.filter(registeredWithin(el), isPart)
 
   /**
-   * The records of the elements inside `el`, in document order, `undefined` for one not registered:
-   * found by walking its own elements (#392), as many steps as it has, not as the presence has records.
+   * The records of the elements inside `el`, in shadow-including tree order, `undefined` for one not registered:
+   * found by walking its own elements (#392), as many steps as it has, not as the presence has records. An element in
+   * a shadow root inside `el` leaves with it, after the root's host and before the host's own children (#1172).
    */
   const registeredWithin = (el: Element): ReadonlyArray<PresenceRecord | undefined> => {
     if (registry.size === 0) return NO_RECORDS
-    return Arr.map(Arr.fromIterable(el.getElementsByTagName("*")), (inner) => registry.get(inner))
+    const found: Array<PresenceRecord | undefined> = []
+    eachShadowIncludingElement(el, (inner) => found.push(registry.get(inner)))
+    return found
   }
 
   /** A registered element but a twin. */
@@ -1137,18 +1141,19 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
     exitParts.set(el, Arr.map(parts, (part) => part.subject))
     const own = UndefinedOr.match(rec, { onUndefined: () => NO_OWN, onDefined: Arr.of })
     const byElement = new Map<Element, PresenceRecord>(Arr.map([...own, ...parts], (r) => [r.subject, r] as const))
-    // The nearest element inside the child its Variant children join: one that provides a context.
+    // The nearest element inside the child its Variant children join: one that provides a context, up the
+    // shadow-including tree, so a part in a shadow root inside the child finds one outside the root (#1172).
     const providerOf = (node: Element | null): PresenceRecord | undefined => {
       if (node === null) return undefined
       const found = byElement.get(node)
       if (Predicate.isNotUndefined(found) && treeOf(found).provides) return found
       if (node === el) return undefined
-      return providerOf(node.parentElement)
+      return providerOf(shadowIncludingParentOf(node))
     }
     const joinsTo = new Map<PresenceRecord, PresenceRecord>()
     Arr.forEach(parts, (part) => {
       if (Bool.not(treeOf(part).joins)) return
-      UndefinedOr.map(providerOf(part.subject.parentElement), (provider) => joinsTo.set(part, provider))
+      UndefinedOr.map(providerOf(shadowIncludingParentOf(part.subject)), (provider) => joinsTo.set(part, provider))
     })
     const joinersOf = (provider: PresenceRecord): ReadonlyArray<PresenceRecord> => Arr.filter(parts, (part) => joinsTo.get(part) === provider)
     const nodeOf = (node: PresenceRecord, inherited: WardConfig.WardicVariantLabels | undefined): ExitNode => {
@@ -1567,13 +1572,13 @@ export const makePresence = (options: PresenceOptions): PresenceController => {
   // and 123 ms at 4,000 (against 1.1 and 2.8 with no presence).
   let watchesWithin: Map<Element, Array<PresenceWatch>> | undefined
 
-  /** `watch` under `at` and each element `at` is inside. */
+  /** `watch` under `at` and each element `at` is inside, up the shadow-including tree: a shadow root's host too (#1172). */
   const indexUp = (index: Map<Element, Array<PresenceWatch>>, at: Element | null, watch: PresenceWatch): void => {
     if (Predicate.isNull(at)) return
     const known = index.get(at)
     if (Predicate.isUndefined(known)) index.set(at, [watch])
     if (Predicate.isNotUndefined(known)) known.push(watch)
-    indexUp(index, at.parentElement, watch)
+    indexUp(index, shadowIncludingParentOf(at), watch)
   }
 
   /** The presence hooks inside `el` (#277's PR 5b): those whose element it holds, in the order they were added. */
