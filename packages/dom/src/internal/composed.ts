@@ -13,6 +13,7 @@
 //
 // No page-wide state: a walk here steps through shadow roots on every page, and pays one `shadowRoot` read a step.
 import * as Bool from "effect/Boolean"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
 
 /**
@@ -69,6 +70,17 @@ export const composedContains = (outer: Node, inner: Node): boolean => {
 }
 
 /**
+ * `el`'s parent in the shadow-including tree, what leaves the page with an element: its `parentElement`, and a shadow
+ * root's top element's host. Slotted content's parent is its host, not its slot: it leaves with the host. It steps out
+ * of a closed shadow root too, as an element can read its own root's host.
+ */
+export const shadowIncludingParentOf = (el: Element): Element | null => {
+  const parent = el.parentElement
+  if (Predicate.isNull(parent)) return hostOf(el)
+  return parent
+}
+
+/**
  * Whether `inner` is `outer` or inside it in the shadow-including tree: the DOM's yes, else `inner` is in a shadow root
  * whose host is, open or closed.
  */
@@ -89,4 +101,28 @@ export const retargeted = (node: Node, target: Node): Node => {
   if (Bool.not(isShadowRoot(root))) return node
   if (shadowIncludingContains(root, target)) return node
   return retargeted((root as ShadowRoot).host, target)
+}
+
+/**
+ * Hands `visit` each element inside `el` in shadow-including tree order: an element, then what's in its open shadow
+ * root, then its own children, `el`'s own shadow root first. A closed shadow root reads null from its host: what's in
+ * it isn't visited.
+ */
+// Once per leaving child: one `shadowRoot` read an element.
+export const eachShadowIncludingElement = (el: Element, visit: (inner: Element) => void): void => {
+  inShadowRootOf(el, visit)
+  Iter.forEach(el.getElementsByTagName("*"), (inner) => {
+    visit(inner)
+    inShadowRootOf(inner, visit)
+  })
+}
+
+/** Hands `visit` what's in `el`'s open shadow root, in shadow-including tree order, if it has one. */
+const inShadowRootOf = (el: Element, visit: (inner: Element) => void): void => {
+  const root = el.shadowRoot
+  if (Predicate.isNull(root)) return
+  Iter.forEach(root.querySelectorAll("*"), (inner) => {
+    visit(inner)
+    inShadowRootOf(inner, visit)
+  })
 }
