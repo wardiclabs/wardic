@@ -21,6 +21,9 @@
 // - SI9: a Batch with `whileHover`: the pointer, come in from outside the component, moves from one member to the next;
 //   the first's hover ends and the second's starts.
 // - SI10: a Batch with `whileTap`, its members buttons: from the first, a Tab to the second, and Enter taps it.
+//
+// - SI11 (the review): a `whileTap` ward on a host, a custom element's, whose open shadow root holds the button that has
+//   the focus: Enter taps it, as the host's own key, as it did before #1172. Its root's inside is its own.
 import { createBatch, domMax } from "@wardic/solid"
 import { createEffect, createSignal, For } from "solid-js"
 import { afterEach, describe, expect, it } from "vitest"
@@ -357,5 +360,28 @@ describe("input across shadow roots (#1172)", () => {
     await commands.realKey("press", "Enter")
     await until(() => tapped.length === 1, 2000, "tapped by Enter")
     expect(tapped).toEqual([1])
+  })
+
+  it("SI11: a whileTap ward on a host whose shadow root holds the focused button is told tap at Enter", async () => {
+    const host = document.createElement("div")
+    host.style.cssText = "margin: 120px 0 0 120px"
+    document.body.append(host)
+    hosts.push(host)
+    let card!: Ward
+    renderInto(host, () => {
+      card = createWard({ whileTap: { opacity: 0.5 } })
+      return <div data-card {...card} />
+    })
+    await raf()
+    const el = host.querySelector<HTMLElement>("[data-card]")!
+    el.attachShadow({ mode: "open" }).innerHTML = "<button>inside</button>"
+    const inside = el.shadowRoot!.querySelector("button")!
+    let tapped = false
+    void card.next("tap").then(() => {
+      tapped = true
+    })
+    await tabTo(inside)
+    await commands.realKey("press", "Enter")
+    await until(() => tapped, 2000, "tapped by Enter, as the host's own key")
   })
 })

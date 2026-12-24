@@ -12,18 +12,30 @@
 // it, and stays on the page as the child goes.
 //
 // No page-wide state: a walk here steps through shadow roots on every page, and pays one `shadowRoot` read a step.
-import * as Arr from "effect/Array"
+import * as Bool from "effect/Boolean"
+import * as Iter from "effect/Iterable"
 import * as Predicate from "effect/Predicate"
+
+/**
+ * Whether `node` is a shadow root: a fragment with a host. A plain fragment has none, and an element off the page whose
+ * top is an `<a>` has a `host` of another kind, its URL's.
+ */
+export const isShadowRoot = (node: Node): node is ShadowRoot =>
+  Bool.and(node.nodeType === Node.DOCUMENT_FRAGMENT_NODE, Predicate.isNotUndefined((node as Partial<ShadowRoot>).host))
 
 /** The host of the shadow root whose top node is `node`, or null: a plain fragment's top, and the document's, have none. */
 export const hostOf = (node: Node): Element | null => {
   const root = node.parentNode
   if (Predicate.isNull(root)) return null
-  if (root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return null
-  // A plain fragment has no host.
-  const host = (root as Partial<ShadowRoot>).host
-  if (Predicate.isUndefined(host)) return null
-  return host
+  if (Bool.not(isShadowRoot(root))) return null
+  return (root as ShadowRoot).host
+}
+
+/** The shadow root `root` and those its host is in, innermost first, into `found`: none for a document. */
+export const shadowRootsFrom = (root: Node, found: Array<ShadowRoot>): Array<ShadowRoot> => {
+  if (Bool.not(isShadowRoot(root))) return found
+  found.push(root as ShadowRoot)
+  return shadowRootsFrom((root as ShadowRoot).host.getRootNode(), found)
 }
 
 /**
@@ -74,10 +86,21 @@ export const shadowIncludingParentOf = (el: Element): Element | null => {
  */
 export const shadowIncludingContains = (outer: Node, inner: Node): boolean => {
   if (outer.contains(inner)) return true
-  // The document, a plain fragment and an element off the page have no host.
-  const host = (inner.getRootNode() as Partial<ShadowRoot>).host
-  if (Predicate.isUndefined(host)) return false
-  return shadowIncludingContains(outer, host)
+  // The document, a plain fragment and an element off the page are no shadow root.
+  const root = inner.getRootNode()
+  if (Bool.not(isShadowRoot(root))) return false
+  return shadowIncludingContains(outer, (root as ShadowRoot).host)
+}
+
+/**
+ * `node` as a listener at `target` reads it as an event's target, the DOM's retargeting: out of each shadow root that
+ * isn't `target`'s own or one `target` is inside, to its host.
+ */
+export const retargeted = (node: Node, target: Node): Node => {
+  const root = node.getRootNode()
+  if (Bool.not(isShadowRoot(root))) return node
+  if (shadowIncludingContains(root, target)) return node
+  return retargeted((root as ShadowRoot).host, target)
 }
 
 /**
@@ -88,7 +111,7 @@ export const shadowIncludingContains = (outer: Node, inner: Node): boolean => {
 // Once per leaving child: one `shadowRoot` read an element.
 export const eachShadowIncludingElement = (el: Element, visit: (inner: Element) => void): void => {
   inShadowRootOf(el, visit)
-  Arr.forEach(Arr.fromIterable(el.getElementsByTagName("*")), (inner) => {
+  Iter.forEach(el.getElementsByTagName("*"), (inner) => {
     visit(inner)
     inShadowRootOf(inner, visit)
   })
@@ -98,7 +121,7 @@ export const eachShadowIncludingElement = (el: Element, visit: (inner: Element) 
 const inShadowRootOf = (el: Element, visit: (inner: Element) => void): void => {
   const root = el.shadowRoot
   if (Predicate.isNull(root)) return
-  Arr.forEach(Arr.fromIterable(root.querySelectorAll("*")), (inner) => {
+  Iter.forEach(root.querySelectorAll("*"), (inner) => {
     visit(inner)
     inShadowRootOf(inner, visit)
   })
