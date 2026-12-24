@@ -44,6 +44,10 @@ The list can be a store's array too. Set it from `onReorder` as the store takes 
 - The list's own style goes in `createReorder({ style })`, not beside its spread, where it would replace the list's.
 - What a row is dragged by can be a grip inside it, `createGrip(row)`: see [Drag](/guides/drag#dragged-by-a-grip).
 
+## In web components
+
+A list in a web component's shadow root reorders as one in the page does: Tab moves between its rows, a row moved by the keys is scrolled into view in the scrollers around it, and a row dragged near a scroller's edge scrolls it, a scroller outside the component included. A closed shadow root's slots (`attachShadow({ mode: "closed" })`) can't be read, so a scroller inside one, between its slot and its host, isn't seen.
+
 ## The Features
 
 A row loads its drag, layout and gestures itself, as any ward does, so a list works with nothing set up.

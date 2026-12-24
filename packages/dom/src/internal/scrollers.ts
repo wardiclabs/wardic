@@ -6,6 +6,8 @@
  * per-frame files).
  */
 
+import { composedParentOf } from "./composed.ts"
+
 /** The overflow values that never scroll: anything else can (`hidden` too, from code). */
 const UNSCROLLED: ReadonlySet<string> = new Set(["visible", "clip"])
 
@@ -36,13 +38,16 @@ export const readScrollStyle = (el: Element): ScrollStyle => scrollStyleFrom(get
  * nearest first, up to the first `position: fixed` one (included if it scrolls), and
  * whether the page's scroll does (no fixed element on the way, `el` included). The
  * walk stops before `body` and `documentElement`: the page's own scroll is the
- * window's.
+ * window's. Its ancestors are the composed tree's, as it's drawn, so a scroller outside
+ * a web component moves what's in its shadow root, and one in a shadow root moves what's
+ * slotted into it (#1172).
  */
+// Once per drag and per keyboard reorder step, the composed step on every page.
 export const scrollersOf = (el: Element): { readonly ancestors: Array<Element>; readonly page: boolean } => {
   const ancestors: Array<Element> = []
   if (readScrollStyle(el).fixed) return { ancestors, page: false }
   const doc = el.ownerDocument
-  for (let cur = el.parentElement; cur !== null && cur !== doc.body && cur !== doc.documentElement; cur = cur.parentElement) {
+  for (let cur = composedParentOf(el); cur !== null && cur !== doc.body && cur !== doc.documentElement; cur = composedParentOf(cur)) {
     const style = readScrollStyle(cur)
     if (style.scrollable) ancestors.push(cur)
     if (style.fixed) return { ancestors, page: false }

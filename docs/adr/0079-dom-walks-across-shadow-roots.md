@@ -20,6 +20,7 @@ The grill (2026-12-23, Q1–Q17) found one more gap with a probe in Chromium: a 
    - **A target's own focus feed** reads its target's root as it subscribes, which it read already for a focus within it, and listens in that shadow root and those its host is in, while a target there is listened for.
    - **A Batch's feeds** have no one target. They listen in each shadow root an event they heard on the window passed through, as focus or the pointer coming into a web component does, and in the roots of an element already focused as they subscribe, until the feed ends (Q17).
    - **A key's element** is its composed path's first where its target, on the window, is a host with an open shadow root, as a focus's is (`originOf`, #460).
+   - **A drag's scroll feed** listens on each scroller around it that's in a shadow root: a `scroll` isn't composed, so the window never hears one there. A scroller in the page is heard on the window, as before.
    - Rejected: a listener at each target, which undoes #460's one listener a window; `getRootNode()` read for each Batch member as it registers, a walk per member on every Batch, for a gap that closes at the pointer's first leave.
 5. **A leaving child's wards in shadow-including tree order** (Q7): a host, then its shadow root's contents, then the host's own children. Variant exits stagger in it (`staggerChildren`). Rejected: the shadow roots' wards after every light-DOM element, simpler and odd to watch.
 6. **A closed shadow root is a limit in every group** (Q8), documented:
@@ -47,3 +48,9 @@ The grill (2026-12-23, Q1–Q17) found one more gap with a probe in Chromium: a 
   - SI5: a Batch member stays hovered as the pointer moves from its own content onto content slotted into it;
   - SI6–SI8: a ward tabbed to from a button beside it in its root is told its focus; Enter taps a `whileTap` one; a Reorder list's second row, tabbed to from the first, moves by the keys;
   - SI9, SI10: a Batch's hover moves from one member to the next in a root, and Enter taps a member tabbed to from the one before.
+- SS1–SS5 (`packages/solid/test/hooks-shadow-scroll.browser.test.tsx`):
+  - SS1: a `drag` ward in a shadow root inside a scroller outside the component stays under the pointer as the scroller scrolls mid-drag;
+  - SS2: one slotted into a scroller in its host's shadow root does too;
+  - SS3: a Reorder row in a shadow root, moved by the keys past a scroller's edge outside the component, is scrolled into view in it;
+  - SS4: one dragged to that scroller's edge scrolls it;
+  - SS5: `createScroll`'s `target` in a shadow root inside its container reads the progress its light-DOM twin reads.
