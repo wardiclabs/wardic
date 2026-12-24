@@ -6,7 +6,11 @@
 //   `parentElement`. A plain fragment's top element has none.
 // - MC2: once the page has crossed a shadow root, `contains` answers yes for an element in a shadow root inside
 //   `outer`, and for slotted content under `outer` in its host's shadow root; no for elements outside `outer`.
+// - MC3 (#1172): `shadowIncludingContains` (`internal/composed.ts`, what leaves the page with an element) answers yes
+//   for an element in a shadow root inside `outer`, a closed one's too, and no for slotted content's host outside it;
+//   for an element off the page under an `<a>`, whose `host` is its URL's, no, where it threw.
 import { afterEach, describe, expect, it } from "vitest"
+import { shadowIncludingContains } from "../src/internal/composed.ts"
 import { composedParentOf, contains, crossedShadowRoot, noteCrossings } from "../src/internal/measure.ts"
 
 const stages: Array<HTMLElement> = []
@@ -70,5 +74,24 @@ describe("the composed tree (#1167)", () => {
     expect(contains(beside, top), "in a shadow root outside it").toBe(false)
     expect(contains(top, outer), "above it").toBe(false)
     expect(contains(top, beside), "beside its host").toBe(false)
+  })
+
+  it("MC3: shadowIncludingContains steps out of shadow roots, open or closed, and never into a slot", () => {
+    const page = stage()
+    const outer = document.createElement("div")
+    page.append(outer)
+    const open = hostIn(outer, "open")
+    const closed = hostIn(outer, "closed")
+    expect(shadowIncludingContains(outer, open.top), "in an open shadow root inside it").toBe(true)
+    expect(shadowIncludingContains(outer, closed.top), "in a closed one").toBe(true)
+    const elsewhere = hostIn(page, "open")
+    const slotted = document.createElement("span")
+    elsewhere.host.append(slotted)
+    expect(shadowIncludingContains(elsewhere.top, slotted), "slotted content: its host's, not its slot's").toBe(false)
+    const link = document.createElement("a")
+    link.href = "https://example.com/"
+    const loose = document.createElement("span")
+    link.append(loose)
+    expect(shadowIncludingContains(outer, loose), "off the page under an <a>").toBe(false)
   })
 })

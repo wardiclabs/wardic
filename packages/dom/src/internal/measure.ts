@@ -21,6 +21,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Str from "effect/String"
 import { pending as appearRuns } from "./appear-slot.ts"
+import { composedContains, hostOf } from "./composed.ts"
 
 /**
  * The document timeline's time, in ms. Inside a Refresh frame (its rAF callbacks, their microtasks,
@@ -345,31 +346,14 @@ export let crossedShadowRoot = false
  * `parentElement` has none. Finding one notes that the page has {@link crossedShadowRoot}.
  */
 export const hostAbove = (el: Element): HTMLElement | null => {
-  const root = el.parentNode
-  if (Predicate.isNull(root)) return null
-  if (root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return null
-  // A plain fragment has no host.
-  const host = (root as Partial<ShadowRoot>).host
-  if (Predicate.isUndefined(host)) return null
-  crossedShadowRoot = true
-  return host as HTMLElement
+  const host = hostOf(el)
+  if (Predicate.isNotNull(host)) crossedShadowRoot = true
+  return host as HTMLElement | null
 }
 
-/**
- * `el`'s parent in the composed tree, the tree as it's drawn: its `parentElement`, except that slotted content's parent
- * is its `<slot>`, and a shadow root's top element's is its host. A closed shadow root's slots can't be read, so its
- * slotted content steps to the host. The projection's walks step by it once the page has {@link crossedShadowRoot}
- * (#1167).
- */
-export const composedParentOf = (el: Element): HTMLElement | null => {
-  const parent = el.parentElement
-  if (Predicate.isNull(parent)) return hostAbove(el)
-  // A host with an open shadow root draws each of its children at the slot it's assigned to.
-  if (Predicate.isNull(parent.shadowRoot)) return parent
-  const slot = el.assignedSlot
-  if (Predicate.isNull(slot)) return parent
-  return slot
-}
+// The projection's walks step by `composedParentOf` once the page has `crossedShadowRoot` (#1167); `composed.ts` holds
+// the composed tree's steps for every walk that crosses a shadow root (#1172).
+export { composedParentOf } from "./composed.ts"
 
 /** Whether the walk up from `at` to an element `known` to the projection crosses a shadow root: a slot, or a root's top. */
 const crossesAbove = (at: Element, known: (el: Element) => boolean): boolean => {
@@ -390,25 +374,14 @@ export const noteCrossings = (el: Element, known: (el: Element) => boolean): voi
   if (crossesAbove(el, known)) crossedShadowRoot = true
 }
 
-/** Whether `outer` is `at` or above it in the composed tree. */
-const composedFrom = (outer: Node, at: HTMLElement | null): boolean => {
-  if (Predicate.isNull(at)) return false
-  if (at === outer) return true
-  return composedFrom(outer, composedParentOf(at))
-}
-
 /**
  * Whether `inner` is `outer` or inside it, in the tree as it's drawn: the engine's one question of the tree (#618).
  * The DOM's own answer until the page has {@link crossedShadowRoot}; after, a no is checked in the composed tree
  * (#1167).
  */
 export const contains = (outer: Node, inner: Node): boolean => {
-  if (outer.contains(inner)) return true
-  if (Bool.not(crossedShadowRoot)) return false
-  // Under one root, the document or a shadow root, the composed tree's answer is the DOM's: a walk that leaves the
-  // root by a slot comes back to it at the slot's host, `inner`'s own ancestor.
-  if (inner.getRootNode() === outer.getRootNode()) return false
-  return composedFrom(outer, composedParentOf(inner as Element))
+  if (Bool.not(crossedShadowRoot)) return outer.contains(inner)
+  return composedContains(outer, inner)
 }
 
 /** `el`'s computed opacity, as a number: a Crossfade's fade from where its leaver is drawn (#618). */

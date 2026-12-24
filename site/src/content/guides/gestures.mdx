@@ -56,6 +56,12 @@ Solid 2's `ref` takes a list, so one element goes to a ward and to sensors at on
 - **On Solid 2,** the element's ward gives them: make one with `w.ward()`, give it to the element as `wardRef`, then `await button.next("tap")`, or run an effect over `button.when("tap")`.
 - **On Solid 1,** an element takes Motion's callbacks: `onHoverStart`, `onHoverEnd`, `onTapStart`, `onTap`, `onTapCancel`, `onViewportEnter`, `onViewportLeave` and the drag and pan ones, each `(event, info)`, with `info.point` in the viewport's coordinates.
 
+## In web components
+
+A Wardic element in a web component's shadow root, or one with content slotted into it, hears its gestures as one in the page does. A press released on it, or on what's slotted into it, is a tap. A focus that moves between two elements inside one shadow root is heard, so an element tabbed to from a button beside it takes its `whileFocus` and its keys press it. A focus on content slotted into an element counts as inside it, as `:focus-within` counts it.
+
+A **closed shadow root's inside** (`attachShadow({ mode: "closed" })`) isn't seen: the page sees only its host, so a press released inside one is a `tapCancel`, and a key there is its host's.
+
 ## The Features they need
 
 Hover, press, focus and in-view are `domAnimation`'s, which an app's Wardic instance usually has. Each is also a Feature of its own (`hover`, `press`, `focus`, `inView`), for a page that needs only one.
