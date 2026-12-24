@@ -1,0 +1,49 @@
+# The DOM's walks and listeners across shadow roots: two trees, and the roots a feed listens in
+
+#1167 made the projection walk the **Composed tree**, the tree as it's drawn (ADR-0009, *Amendment (#1167)*). The rest of `@wardic/dom` read the light DOM, through `parentElement`, `contains` and `getElementsByTagName`. Each stops at a shadow root's top, skips a slot, or doesn't look inside a shadow root. #1172 reported a tap on a ward in a shadow root being told `tapCancel`, and listed the other walks from reading the code.
+
+The grill (2026-12-23, Q1–Q17) found one more gap with a probe in Chromium: a `window` listener hears no `focusin`/`focusout` and no `pointerover`/`pointerout` for a move between two elements in one shadow root. The DOM ends such an event's path at the root, because its `relatedTarget` turns into the host there, as its target does. Moves into or out of a root, and between two slotted elements, are heard. Wardic hears focus on the window (#460), and a Batch's hover and press there too (#665), so a ward tabbed to from a button beside it in its web component wasn't told its focus, and its keys never pressed it.
+
+## Decisions
+
+1. **Two trees, each used where it answers the question** (Q4).
+   - **The Composed tree** (#1167's, slots stepped into) is what's drawn and what an event's path follows. The input checks and the scroll walks take it: `landedOn`, `staysWithin`, `focusWithin`, a Batch's members from a `relatedTarget` (`membersUp`), `scrollersOf`, `findScroller` and `insetOf`.
+   - **The Shadow-including tree** (the DOM standard's term: a shadow root's top steps to its host, and slots are never stepped into) is what leaves the page with an element. Presence takes it: `registeredWithin`, `indexUp`, `providerOf` and `isHeld`. Content slotted into a shadow root inside a leaving child belongs to a host outside the child, so it isn't removed with the child; it stops being drawn. Treating it as the child's would run an exit for content that then stays on the page.
+   - "Owner tree" isn't used: in this codebase, an owner is Solid's, the one that ends a ward (Q10).
+2. **One module holds both trees' steps** (Q5): `packages/dom/src/internal/composed.ts`. `measure.ts` keeps the projection's `crossedShadowRoot` and its noting, built on those steps, so the projection's DOM reads still go through `measure.ts`. No other walk sets the projection's flag: a page whose shadow roots hold only gesture wards doesn't start paying for the projection's composed step.
+3. **No page-wide flag outside the projection** (Q6). The other walks take their step on every page, the cheap check first where the path is hot:
+   - once per gesture or exit, a walk always steps: one `shadowRoot` read per composed step, one `parentNode` read at the top of a shadow-including walk;
+   - `insetOf`, on every scroll event, keeps `contains` and walks only where it says no across two roots;
+   - `registeredWithin` keeps `getElementsByTagName("*")` and goes into each open shadow root it meets;
+   - `landedOn`, on every held pointer event, keeps `contains` and reads the event's composed path only where it says no (Q2): nothing more while the pointer is on its target, an array an event while it's off it.
+4. **A feed listens in the shadow roots its targets are in** (Q9). An event between two elements in one shadow root is heard at the root, and the root's listener hands on only an event whose path ends there, one the window didn't hear, so none is handed on twice.
+   - **A target's own focus feed** reads its target's root as it subscribes, which it read already for a focus within it, and listens in that shadow root and those its host is in, while a target there is listened for.
+   - **A Batch's feeds** have no one target. They listen in each shadow root an event they heard on the window passed through, as focus or the pointer coming into a web component does, and in the roots of an element already focused as they subscribe, until the feed ends (Q17).
+   - **A key's element** is its composed path's first where its target, on the window, is a host with an open shadow root, as a focus's is (`originOf`, #460).
+   - Rejected: a listener at each target, which undoes #460's one listener a window; `getRootNode()` read for each Batch member as it registers, a walk per member on every Batch, for a gap that closes at the pointer's first leave.
+5. **A leaving child's wards in shadow-including tree order** (Q7): a host, then its shadow root's contents, then the host's own children. Variant exits stagger in it (`staggerChildren`). Rejected: the shadow roots' wards after every light-DOM element, simpler and odd to watch.
+6. **A closed shadow root is a limit in every group** (Q8), documented:
+   - **Input:** the composed path at the window leaves out a closed root's inside, so a press released there is a `tapCancel`, and a key there is its host's.
+   - **Scroll:** a closed root's slots can't be read, so slotted content steps to the host.
+   - **Presence:** a host's `shadowRoot` reads null, so a ward in a closed root inside a leaving child runs no exit.
+
+   The shadow-including step still works from inside a closed root: an element can read its own root's host.
+7. **Each walk is changed only where a test fails first** (Q1); a walk whose test passes before the fix is left and noted on #1172.
+
+## Consequences
+
+- A web component's wards press, focus, hover, drag, scroll and leave as the page's do.
+- **What's left:**
+  - a closed shadow root's inside (decision 6);
+  - a Batch that mounts while the pointer is already inside its web component hears hover moves there once the pointer has left the component and come back;
+  - content slotted into a shadow root inside a leaving child disappears with no exit.
+- **Out of scope:** a grip in a shadow root its app takes off the page stays ADR-0060's known gap (decision 11); Presence's leave scans' cost, #1173.
+
+**Tests,** each seen to fail without the fix:
+- SI1–SI10 (`packages/solid/test/hooks-shadow-input.browser.test.tsx`), in an open shadow root:
+  - SI1, SI2: a `whileTap` ward pressed and released on it, and on content slotted into it, is told `tap`;
+  - SI3: a Tab between buttons slotted into a `whileFocusWithin` ward tells no `focusEnd`;
+  - SI4: a ward whose focus is first read while a button slotted into it has the focus reads `focusing({ within: true })`;
+  - SI5: a Batch member stays hovered as the pointer moves from its own content onto content slotted into it;
+  - SI6–SI8: a ward tabbed to from a button beside it in its root is told its focus; Enter taps a `whileTap` one; a Reorder list's second row, tabbed to from the first, moves by the keys;
+  - SI9, SI10: a Batch's hover moves from one member to the next in a root, and Enter taps a member tabbed to from the one before.

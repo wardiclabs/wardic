@@ -80,6 +80,12 @@ Solid 2's `ref` takes a list, so one element goes to several sensors at once: `r
 - **On Solid 2,** the element's ward gives them: `await button.next("tap")`, or an effect over `button.when("tap")`, as the button above counts its taps. A listener asks for its gesture's Feature as a read does, so `when("pan")` turns pan on. A drag's events (`dragStart`, `drag`, `dragEnd` and the rest) ask for nothing: they hear the drag its `drag` starts, so `createPress(card)`, which listens for a drag taking its press over, brings no drag to a card that doesn't drag.
 - **On Solid 1,** an element takes Motion's callbacks: `onHoverStart`, `onHoverEnd`, `onTapStart`, `onTap`, `onTapCancel`, `onViewportEnter`, `onViewportLeave` and the drag and pan ones, each `(event, info)`, with `info.point` in the viewport's coordinates.
 
+## In web components
+
+A ward in a web component's shadow root, or one with content slotted into it, hears its gestures as a ward in the page does. A press released on it, or on what's slotted into it, is a tap. A focus that moves between two elements inside one shadow root is heard, so a ward tabbed to from a button beside it gets its focus look and its keys press it. A focus on content slotted into a ward is a focus within it, as `:focus-within` counts it.
+
+A **closed shadow root's inside** (`attachShadow({ mode: "closed" })`) isn't seen: the page sees only its host, so a press released inside one is a `tapCancel`, and a key there is its host's.
+
 ## The Features they need
 
 Each gesture is a Feature of its own (`hover`, `press`, `focus`, `inView`). On Solid 2's hooks, a ward loads each one its config uses the first time it needs it, with nothing to set up. `domAnimation` has all four, for an app that gives its Features at once (`makeWard`, whose wards load none they weren't given: see [A Feature left out](/guides/features#a-feature-left-out)) or a Solid 1 app's Wardic instance.
