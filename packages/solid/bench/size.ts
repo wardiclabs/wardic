@@ -353,10 +353,12 @@ const GATE = 1.01
 // `t2-attach` to 261.63 (267,903 B), `t2-features` to 268.14 (274,572 B) and `t2-attach-features` to 266.84 (273,237 B):
 // `origin/solid-next` (81b14749) was 55, 51 and 37 B over #1163's budgets already, its review commit (24ee30ff) after
 // them, and #1129 adds 0, 17 and 58 B gzip, core's drag ends made when asked for and `Ward.rewatch`; #1166 adds none.
+// #1172 (the owner's word at its size check), raised to its size to two places, rounded up, `f-slim` to 207.8
+// (212,779 B), 714 B gzip over `origin/solid-next` (cdb3c6d5): dom's input across shadow roots, every gesture's.
 const BUDGETS: Readonly<Record<string, number>> = {
   "s1-slim": 102.62,
   "s2-slim": 145.48,
-  "f-slim": 207.1,
+  "f-slim": 207.8,
   "t2-attach": 261.63,
   "t2-features": 268.14,
   "t2-attach-features": 266.84,
@@ -451,16 +453,20 @@ const BUDGETS: Readonly<Record<string, number>> = {
 // with no shadow root pays nothing (its Q12), 323, 283 and 270 B gzip on `s2-layout` (173,006 B), `s2-dom-max`
 // (193,015 B) and `s2-reorder` (202,145 B), the budgeted apps with the `layout` Feature: each raised to its size to two
 // places, rounded up, by the owner's word.
+// #1172: dom's walks and feeds across shadow roots (a feed listening in its targets' shadow roots, a key's element read
+// as the ward reads it, the composed tree's steps for input and scroll, the shadow-including tree's for Presence), 612
+// to 787 B gzip on the apps with gestures, 152 B on `s2-scroll` and 56 B on `s2-layout`, over `origin/solid-next`
+// (cdb3c6d5): each raised to its size to two places, rounded up, by the owner's word.
 const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
   "s2-colors": 150.1,
-  "s2-layout": 168.96,
-  "s2-hover": 151.15,
-  "s2-drag": 158.19,
-  "s2-dom-animation": 153.22,
-  "s2-dom-max": 188.5,
-  "s2-scroll": 154.17,
-  "s2-reorder": 197.41,
-  "s2-routes": 159.44,
+  "s2-layout": 169.01,
+  "s2-hover": 151.85,
+  "s2-drag": 158.82,
+  "s2-dom-animation": 153.93,
+  "s2-dom-max": 189.22,
+  "s2-scroll": 154.25,
+  "s2-reorder": 198.07,
+  "s2-routes": 160.18,
 }
 
 /**
@@ -504,10 +510,12 @@ const W_TAG_BUDGETS: Readonly<Record<string, number>> = {
 // 225 and 150 B gzip: each raised to its size to two places by the owner's word, past the grill's 0.2 KB an app (Q4).
 // #1163: Solid 2.0.6's own code, 418, 369 and 441 B gzip over 2.0.1's, and the binding's fix for it, 113, 125 and
 // 116 B: each raised to its size to two places by the owner's word (its Q7).
+// #1172: dom's walks and feeds across shadow roots, 612, 649 and 669 B gzip over `origin/solid-next` (cdb3c6d5): each
+// raised to its size to two places, rounded up, by the owner's word (178,567, 178,713 and 178,864 B).
 const BOTH_ENGINES_BUDGETS: Readonly<Record<string, number>> = {
-  "h2-ward-elements": 174.12,
-  "s2-instance": 174.27,
-  "s2-instance-ward": 174.39,
+  "h2-ward-elements": 174.39,
+  "s2-instance": 174.53,
+  "s2-instance-ward": 174.68,
 }
 
 /** Every app's budget: the Slim element's base apps', the `w.<tag>` apps' and those of both engines. */
