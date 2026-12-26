@@ -1,5 +1,12 @@
 # @wardic/three
 
+## 2.0.0-next.10
+
+### Patch Changes
+
+- @wardic/core@1.5.0-next.10
+- @wardic/object@1.5.0-next.10
+
 ## 2.0.0-next.9
 
 ### Patch Changes
