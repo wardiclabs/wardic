@@ -1,5 +1,12 @@
 # @wardic/three
 
+## 1.4.5
+
+### Patch Changes
+
+- @wardic/core@1.4.5
+- @wardic/object@1.4.5
+
 ## 1.4.4
 
 ### Patch Changes
