@@ -756,6 +756,12 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 
 **Size:** core grows 158 B minified in every app (the spine's branch) and 1.1 KB in the apps with an Imperative animation. Over `origin/solid-next` (381d5419), gzip: `f-slim` 337 B, the scene apps 361–433 B, the Solid 2 apps 31–85 B. Past the grill's 0.2 KB an app (Q5), so the owner was asked, and accepted it at its size check: `f-slim` raised to 206.61 and eight Solid 2 budgets to their sizes; the scene apps stay inside their own.
 
+**On `main`** (Q12: its port, as a test failed there first): the same core change, from `solid-next` (d2e35ca2). `main` has neither core's Ward nor the hooks, so W11 and WS11 aren't there, nor the Stage's `createRune`; its own tests failed first on `main` (318ede70):
+- **SW9** (`stage-ward.stage.test.tsx`, Node): the Stage's `animate` in a ward's component's body, then an instant call, which holds (0.9 where 90 was asked).
+- **CV12** (`create-animate.browser.test.tsx`): a call begun from a `ward`'s element's `ref`, before the ward mounts, then a later call, which holds (100 where -50 was asked).
+
+**Size on `main`:** over `origin/main` (318ede70), gzip: `f-slim` 404 B, `t2-stage` 325 B and `t2-features` 378 B, past the grill's 0.2 KB an app; the owner accepted them at the port's size check, raised to 204.33, 249.12 and 257.29. The others grow at most 73 B and hold.
+
 ## Amendment (#1152, 2026-12-21): a Ward off its Subject hands it back
 
 **What happened.** #1128's review found that a plain call after a Ward came off its Subject started from the values its plain spine had drawn before the Ward. The grill's probes, on objects in Node and on the page in Chromium (core's shared ward cases, `solid-next` d2e35ca2), found more:
@@ -802,6 +808,10 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 
 **Size:** over `origin/solid-next` (d2e35ca2), gzip: `t2-attach` 201 B, `t2-features` and `f-slim` 185, `t2-attach-features` 167, `s1-complete` 133 and `s2-dom-animation` 102; every other app 92 B or less, two of them 5 and 8 B smaller. Inside the grill's 0.2 KB an app (Q4), `t2-attach` 4 B from it, so the ten budgets it takes past are raised to their sizes to two places; `t2-attach` stays inside its own.
 
+**On `main`** (Q3): main has the bug too. Its Stage ward re-registers as its accessor moves to another Subject, and its `wardic.*`, `ward(el, config)` and v1 wards unregister as they unmount. The same core change and exit word as `solid-next`'s, `ward.tsx` keeping main's shape (no `afterUnmount`). Main has no core `Ward` or hooks, so W12, the Stage's `ward.three.test.tsx` case and WS12 stay on `solid-next`. Red first on main (1579cd46): **SW10** (`stage-ward.stage.test.tsx`), the ward's accessor moved on mid-spin, stuck at 0.45 where it should spin on; **CV13** (`create-animate.browser.test.tsx`), a call running through a `wardic.div` as its `<AnimatePresence>` exit starts, its `ended` never resolving (timed out at 15 s); and **CV14**, a ward a child puts on its parent's element with `ward(el, config)`, ended with the child, a call then starting from 0 (2.5) where 30 was left. VL10 passes.
+
+**Size on `main`:** over `origin/main` (1579cd46), gzip: `t2-stage` 255 B and `f-slim` 222 B, past the grill's 0.2 KB an app, and `t2-features` 178, `s1-slim` 87 and `s2-slim` 52; the owner accepted them at the port's size check, raised to 249.37, 204.55, 257.46, 100.66 and 123.33. The others grow at most 126 B and hold.
+
 ## Amendment (#1153, 2026-12-21): a Ward mounting starts from what its Subject can't tell it
 
 **What happened.** #1128's review found that on the page a Ward's `transform` dropped a key a landed plain call had set. The grill's probes (core's shared ward cases, on objects in Node and on the page in Chromium, `solid-next` 40674104) found more:
@@ -841,3 +851,7 @@ ADR-0074's rule for Animation controls (#433): #979's row 35. ADR-0074's *Amendm
 - **No test for the Batch member skip:** no core, dom or object test makes a member, and Solid's need a Ward swapped on one member element.
 
 **Size:** over `origin/solid-next` (40674104), gzip: the page's apps 115 to 272 B (`h2-runes` the most), `f-slim` 314, the scene apps 194 to 221. Past the grill's 0.2 KB in most; the owner accepted it at the size check (Q11), and thirteen budgets are raised to their sizes, in their own commit.
+
+**On `main`** (Q3): main has the bug too, on its `wardic.*`, `ward(el, config)` and v1 wards; its Stage ward's scenes read every key back, so it takes nothing. The same core and dom change as `solid-next`'s. Main has no `heldOnce` (its Stage ward's own `baseHeld` gives no `readsBack`, so every key is read back) and no core `Ward` or hooks, so W13 and WS13 stay on `solid-next`. Red first on main (b5d5ee1a), in `create-animate.browser.test.tsx`: **CV15**, a call lands `x` -50 on an element, then a child's `ward(el, { initial: { y: 5 } })` mounts on it: `x` 0; and **CV16**, a child's `ward(el, config)` that drew `x` 30 ended, then another child's with `initial: { y: 5 }` mounted: `x` 0.
+
+**Size on `main`:** over `origin/main` (b5d5ee1a), gzip: every app with a Ward grows 153 to 284 B (`t2-stage` the most, `t2-features` 255, `f-slim` 251), most past the grill's 0.2 KB; the Batch apps and `t2-three` don't grow. The owner accepted it at the port's size check, and the five budgets are raised to their sizes: `s1-slim` 100.87, `s2-slim` 123.52, `f-slim` 204.79, `t2-stage` 249.65 and `t2-features` 257.71.

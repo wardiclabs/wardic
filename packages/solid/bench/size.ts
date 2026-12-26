@@ -237,6 +237,25 @@ const GATE = 1.01
  * solid's 0.1, development's word's stub. culori's bytes don't change: no colour space reaches the base.
  * `t2-stage` and `t2-features`, whose 0.8 KB of dom doesn't reach it, hold, and every app is within the 1% gate, at
  * +0.0% to +0.2%.
+ * #1101 raised `t2-features`' to 257.0, by what it measured, 256.91 (62 B gzip over `main`'s 256.85): a Batch member
+ * turned while it moves owes its first steps, unless the change lands every key it turns at once (ADR-0027,
+ * *Amendment (#1101)*), core's 72–111 B of it minified in every app with a Batch. The others hold, and every app is
+ * within the 1% gate, at +0.0% to +0.1%.
+ * #1126 raised `f-slim`'s to 203.93, by what it measured to two places (156 B gzip over `main`'s 208,667 B, to
+ * 208,823; the owner's 0.2 KB an app, its grill's Q11): a focus a key makes visible told again, its keys heard while
+ * a focus that doesn't show is on the element, dom's 0.35 KB of it minified in every app with a Wardic element. The
+ * others hold, and every app is within the 1% gate, at +0.0% to +0.2%.
+ * #1128 (the owner's word at its size check, past the grill's 0.2 KB an app, Q5) raised `f-slim`'s, `t2-stage`'s and
+ * `t2-features`' to 204.33, 249.12 and 257.29, by what they measured to two places (404, 325 and 378 B gzip over
+ * `main`'s 208,823, 254,769 and 263,080 B, to 209,227, 255,094 and 263,458): a ward mounting on a Subject takes over
+ * the animations from code under way on it, with the keys each still draws, and one played again after the mount
+ * runs through it (ADR-0061, *Amendment (#1128)*), core's 1.0–1.1 KB of it minified in the apps with an
+ * Imperative animation. The others grow at most 73 B and hold, and every app is within the 1% gate, at +0.0% to +0.2%.
+ * #1152 (the owner's word at its size check, past the grill's 0.2 KB an app, Q4) raised `s1-slim`'s, `s2-slim`'s,
+ * `f-slim`'s, `t2-stage`'s and `t2-features`' to 100.66, 123.33, 204.55, 249.37 and 257.46, by what they measured to
+ * two places (87, 52, 222, 255 and 178 B gzip over `main`'s, to 103,070, 126,284, 209,449, 255,349 and 263,636 B): a
+ * Ward off its Subject handing its values back by key, and the animations under way through it, which end where they
+ * are at an exit (ADR-0061, *Amendment (#1152)*). The others grow at most 126 B and hold, within the 1% gate.
  * `@wardic/three/solid`'s
  * base app, `t2-stage`, holds 298.8 from its first number, 298.3, with the same room (#885, ADR-0073
  * *Amendment (#885)* Q12): 163.5 over three.js alone (`t2-three`), 98.6 KB of its minified bytes `@wardic/dom`'s, the DOM's ward that `ward` reaches (#927).

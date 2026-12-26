@@ -511,3 +511,10 @@ A `layout` ward in a shadow root wasn't corrected for an animating `layout` pare
 - SR5 (`hooks-shadow-layout-slotted.browser.test.tsx`, a page of its own): a slotted ward under a scroller in a shadow root that holds no ward, the crossing noticed by its slot as it's added.
 - MC1 and MC2 (`packages/dom/test/composed-tree.browser.test.ts`): `composedParentOf`'s steps, and `contains` across a shadow root.
 - SR4, a `layoutId` ward in a shadow root inside a leaving `<Presence>` child, passed before the fix and isn't kept.
+
+**On `main`** (Q4): main has the bug too. The same dom change as `solid-next`'s (#1174): main's `projection.ts` has the same ten walk sites. Main has no hooks, so its tests are Solid 2's components', each ward in a shadow root put there by a `<Portal>` under the page's one `WardicProvider`. A render root with a provider of its own is a projection tree of its own, whose wards never link to the page's: a probe of SR1's case drawn that way stayed 13.3 px wide with the fix. The layout guide on `main` says so. Red first on main (37746dd0):
+- **SR1** and **SR2** (`packages/solid/test/shadow-layout.browser.test.tsx`), the child drawn 13.3 px wide for 40;
+- **SR3**, flying back by the scroll;
+- **SR5** (`shadow-layout-slotted.browser.test.tsx`, a page of its own), the same.
+
+MC1 and MC2 are as on `solid-next`. Size: 0.3 KB gzip on the apps with the `layout` Feature, none of them budgeted on `main`.

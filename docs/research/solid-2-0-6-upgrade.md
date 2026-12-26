@@ -99,3 +99,34 @@ All on 2026-12-22, the branch at its last code commit:
 - Lanes' cost (above), and the benches (`bench:solid`, `bench:core`).
 - WebKit and Firefox.
 - Solid 1's binding and storefront, whose dependencies didn't change.
+
+## On `main`
+
+Read 2026-12-22 on `fix/1163-solid-2-0-6-main`, from `main` at 1e4e4fec, with `solid-next`'s pins and lock
+entries for Solid.
+
+- **On the bump alone,** Solid 2's browser project failed 14 of 776, in 11 files, and the node tier and the
+  other browser tiers passed:
+  - `when`'s every event (WN3);
+  - a cleanup's write, the only diagnostic the gate reported: a presence handle's `exiting` (PX5, PX7, PW4) and
+    `followAtom`'s value (FX1, GW2, LW1, LV1, LV2, LV20, RA1, SP5, WW1);
+  - DG3.
+- **The fix** is `solid-next`'s in `waiters.ts`, `presence-handle.ts`, `bridge.tsx` and `solid-reactivity.ts`,
+  and DG3's count. There's no `hearingLandings`: `main` has no scene hooks, and nothing in its binding listens
+  through `when` itself. Its Stage ward hands `when` to its caller, as the page's ward does.
+- **Size:** Solid 2.0.6 takes three budgets past, each raised to its size (#1163's Q7). Gzip bytes, with 2.0.1's
+  sizes from #1153's run on `main` (491be99c):
+
+  | App | Solid 2.0.1 → 2.0.6 | Wardic's fix | Budget (KB) |
+  |---|---|---|---|
+  | `s2-slim` | +362 | +100 | 123.52 → 123.97 |
+  | `t2-stage` | +282 | +106 | 249.65 → 250.03 |
+  | `t2-features` | +352 | +118 | 257.71 → 258.17 |
+
+  The fix grows every Solid 2 app 80 to 131 B but `s2-plain` and `t2-three`; Solid 1's and Foldkit's apps
+  don't change.
+- **Checked:** all on 2026-12-22, the branch at its last code commit: typecheck, and lint (one warning, in
+  `reorder.ssr.test.tsx`, which the branch doesn't touch); WN3, DG3, PX5 and GW2, 20 runs each, and their files
+  (`when`, `attribution`, `presence-handle`, `presence-wait`, `given-ward`, `live-values`), 10 runs each; the node
+  tier (2,379); the browser tiers (Solid 2's 776, Solid 1's 1,324, the hydrate tiers' 261, the rest 719); the size
+  gate, three raised; `solid2-start`'s production build. Not the Solid 2 storefront's smoke.

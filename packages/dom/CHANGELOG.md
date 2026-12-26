@@ -214,6 +214,18 @@
 - Updated dependencies [af5259e]
   - @wardic/core@1.5.0-next.0
 
+## 1.4.4
+
+### Patch Changes
+
+- f21b2e1: A focus from a click that a key then makes visible, as the browser's `:focus-visible` shows it once a key is pressed, now turns on `whileFocus` (#1126). Wardic read whether a focus shows once, as it came, so an element clicked and then given a key kept its focus look off until focus left and came back. While a focus that doesn't show is on an element or inside it, its focus feed now hears the keys, and tells the focus again, shown, at the first key that shows it.
+- 6b3cf63: A ward mounting on an element now keeps the transform earlier `animate` calls and wards left on it (#1153). The element's `transform` is one value the page can't read back key by key, so a ward put on an element a call had moved, or another ward had drawn, wrote its `transform` from its own keys alone: the element lost the earlier `x`, and a transform key the ward then animated started from 0. Now each transform key they left that the ward has none of is the ward's as it mounts, at rest: its transform keeps it, and a key it animates starts from it. Every other key, which the element tells as it is, the ward reads from the element as before, so a value your app changed since is kept. A ward's own `initial` still wins for its keys, and a Batch member's keys stay its Batch's.
+- Updated dependencies [ea9e97d]
+- Updated dependencies [ce51bcc]
+- Updated dependencies [6b3cf63]
+- Updated dependencies [b0d236d]
+  - @wardic/core@1.4.4
+
 ## 1.4.3
 
 ### Patch Changes

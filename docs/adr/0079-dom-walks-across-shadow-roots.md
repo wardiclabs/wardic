@@ -64,3 +64,15 @@ The grill (2026-12-23, Q1–Q17) found one more gap with a probe in Chromium: a 
   - SP4: under `<Presence wait>`, a ward in the entering child starts its entrance once the child is on the page.
 
   The grill's Q13 put each ward in its shadow root with a `<Portal>`. That can't hold one there: Solid 2 ends a leaving child's component as its leave starts, and its Portal takes its content off the page then, in a shadow root or not. So these wards are drawn the one way a ward stays in a shadow root inside a leaving child, in the child's Solid tree: made in the component and put in its shadow root.
+
+**On `main`** (Q3): main has the same walks. The same dom change as `solid-next`'s (#1178), but for two of its lines whose code main doesn't have: `staysWithin` is #1110's, a blur that says where focus stays, and `focusNow`'s watch of a focus already there is the hooks', so `focusWithin` reads its root itself, as before. Main has no hooks, so its tests are Solid 2's components'. Input's and scroll's are put in a shadow root, or a host's light DOM, by a `<Portal>` under the page's one `WardicProvider`, as #1167's are. Presence's are drawn by a component into its own shadow root, made in the leaving child's Solid tree, as on `solid-next`: a probe on main took a Portal'd `wardic.p` off the page at its child's leave too. Red first on main (43fbfacd):
+- SI1–SI11 (`packages/solid/test/shadow-input.browser.test.tsx`):
+  - SI1, SI2 told `tapCancel`;
+  - SI4: main has no `focusing({ within })`, so a ward whose press watch begins, at its first `next("tap")`, while focus is on a `whileTap` button slotted into it, isn't pressed by the button's Enter, its keys never heard;
+  - SI5 an end and a start between; SI6 no `whileFocus` look; SI7 and SI10 no tap; SI8 no move; SI9 stuck on the first member;
+  - SI11 passes, a guard, as on `solid-next`;
+  - SI3 has no case: main has neither `whileFocusWithin` nor #1110's blur.
+- SS1–SS5 (`shadow-scroll.browser.test.tsx`) as `solid-next`'s: 100 px off the pointer, unscrolled, no auto-scroll, 1 for 0.5. SS2 also fails with the scroll walks fixed and the scroller in the shadow root unheard.
+- SP1–SP4 (`shadow-presence.browser.test.tsx`) under `<AnimatePresence>`, with a `usePresence()` for SP3 and `mode="wait"` for SP4: the child gone at once; the Variant child in the shadow root never leaving, also with `registeredWithin` alone fixed; its leave never told; its entrance run while it was held off the page.
+
+MC3 is as on `solid-next`.
