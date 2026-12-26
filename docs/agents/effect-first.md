@@ -45,6 +45,7 @@ Code that runs **once per Clock tick, per key or per node** keeps both rules, in
 - dom's per-frame files (ADR-0025, *Amendment (#69)*, decision 2), all under `packages/dom/src/internal/`:
   - `projection.ts`: the projection pass, the coordinator's step and its write per node;
   - `measure.ts`: the Measure pass's reads per node;
+  - `composed.ts`: the composed tree's step, per node in the Measure pass once a page has crossed a shadow root (#1167, #1172);
   - `gate.ts`: the gate's `write` and flush;
   - `renderer.ts`: the Renderer's `project`;
   - `svg.ts`: the SVG split inside a flush;

@@ -16,6 +16,7 @@ import { constVoid } from "effect/Function"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as UndefinedOr from "effect/UndefinedOr"
+import { composedParentOf } from "./composed.ts"
 import { heldScrollShift } from "./input.ts"
 
 /** The overflow values Motion's auto-scroll scrolls (auto-scroll.ts:4). */
@@ -51,8 +52,11 @@ const ZERO: Point.Point = { x: 0, y: 0 }
 
 /**
  * The nearest ancestor of `group` that scrolls on `axis` (`overflow` `auto | scroll`),
- * or the document once the walk reaches `body` (Motion's `findScrollableAncestor`).
+ * or the document once the walk reaches `body` (Motion's `findScrollableAncestor`). Its
+ * ancestors are the composed tree's, as it's drawn, so a group in a web component's shadow
+ * root finds a scroller outside it, and the page (#1172).
  */
+// Once per gesture: the composed step on every page.
 const findScroller = (group: Element, axis: Axis): Option.Option<Scroller> => {
   const doc = group.ownerDocument
   const from = (cur: HTMLElement | null): Option.Option<Scroller> =>
@@ -63,12 +67,12 @@ const findScroller = (group: Element, axis: Axis): Option.Option<Scroller> => {
           const style = getComputedStyle(el)
           return Bool.match(SCROLLS.has({ x: style.overflowX, y: style.overflowY }[axis]), {
             onTrue: () => Option.some<Scroller>({ kind: "element", el }),
-            onFalse: () => from(el.parentElement),
+            onFalse: () => from(composedParentOf(el)),
           })
         },
       })
     )
-  return from(group.parentElement)
+  return from(composedParentOf(group))
 }
 
 /** `scroller`'s extent on `axis`: an element's visible edges are clamped to the viewport, as Motion's `getScrollAmount`. */

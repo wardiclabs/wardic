@@ -69,6 +69,10 @@ const { scrollYProgress } = createScroll({ container: () => panel })
 
 To play an animation as an element scrolls into view, rather than follow the scroll, use `whileInView` with `viewport={{ once: true }}`: see [Gestures](/guides/gestures#in-view).
 
+## In web components
+
+A `target` in a web component's shadow root inside its `container` is measured where it's drawn, so its progress reads as it would in the page. A closed shadow root's slots (`attachShadow({ mode: "closed" })`) can't be read, so a `target` slotted into one, whose `container` is inside it, is measured as if it were outside the container.
+
 ## In the storefront
 
 The [storefront's examples](/examples) that show it, live and with their code:

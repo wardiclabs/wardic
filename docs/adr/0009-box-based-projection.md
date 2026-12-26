@@ -480,7 +480,7 @@ A `layout` ward in a shadow root wasn't corrected for an animating `layout` pare
   - as a node is added (`noteCrossings`): its walk up to the nearest node already known finds a slotted element or a shadow root's top;
   - at the top of each walk for a parent link, where a ward moved into a shadow root after it was added is found. The page's nodes are linked again then, so the ones linked before it go through the shadow root too.
 - **Out of scope:**
-  - The rest of `@wardic/dom`'s walks, and a tap in a shadow root being told `tapCancel`: #1172.
+  - The rest of `@wardic/dom`'s walks, and a tap in a shadow root being told `tapCancel`: #1172, ADR-0079. Since #1172 the composed tree's steps are `composed.ts`'s, which the other walks share; `measure.ts` keeps the projection's flag and its noting, built on them.
   - Presence's leave scans, whose `contains` checks grow with the square of the leavers, each no dearer once a page has crossed: #1173.
   - A grip in a shadow root its app takes off the page stays ADR-0060's known gap (decision 11).
 

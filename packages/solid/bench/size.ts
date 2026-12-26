@@ -274,8 +274,10 @@ const GATE = 1.01
  */
 // #1163 (the owner's word, its Q7), raised to their sizes to two places, `s2-slim` to 123.97 (126,941 B), `t2-stage`
 // to 250.03 (256,021 B) and `t2-features` to 258.17 (264,361 B): Solid 2.0.6's own code, 362, 282 and 352 B gzip over
-// 2.0.1's, and the binding's fix for it, 100, 106 and 118 B.
-const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.87, "s2-slim": 123.97, "f-slim": 204.79, "t2-stage": 250.03, "t2-features": 258.17 }
+// 2.0.1's, and the binding's fix for it, 100, 106 and 118 B. #1172 (the owner's word at its size check), raised to its
+// size to two places, rounded up, `f-slim` to 205.47 (210,401 B), 701 B gzip over `origin/main` (43fbfacd): dom's walks
+// and feeds across shadow roots.
+const BUDGETS: Readonly<Record<string, number>> = { "s1-slim": 100.87, "s2-slim": 123.97, "f-slim": 205.47, "t2-stage": 250.03, "t2-features": 258.17 }
 
 const OUT = join(REPO, ".tmp/size-gate")
 
