@@ -86,15 +86,45 @@ export const realMouse: BrowserCommand<[
   if (type === "up") await ctx.page.mouse.up({ button })
 }
 
+/** How far apart a flick's events are stamped: about a frame, as a mouse at 60 Hz reports. */
+const FLICK_STEP_MS = 16
+
+/** One DevTools session per page, for `realFlick`'s mouse events. */
+const flickSessions = new WeakMap<object, Promise<CDPSession>>()
+
 /**
- * A flick in one command (#1059): Playwright's mouse moved through `points`, client points inside the
- * calling file's iframe, one straight after another, then the left button released at the last, with no
- * round trip to the browser between them. A release's velocity is its last 100 ms's; a separate `up`
- * command followed the last move by a round trip, which a loaded runner stretched to 70 ms and more, and
- * the release lost the moves' velocity.
+ * A flick in one command (#1059, #1180), through Chromium's DevTools protocol (`Input.dispatchMouseEvent`),
+ * Chromium only: the left button pressed at the first of `points`, client points inside the calling file's
+ * iframe, moved through the rest and released at the last. Each event carries its own time, `FLICK_STEP_MS`
+ * after the one before, as a real mouse stamps its events on its own clock, so the release's velocity is
+ * the moves' however long the page's frames take.
+ *
+ * Not Playwright's mouse: the browser answers each of its moves only after the frame that dispatches it, so
+ * a page whose frames ran long spread the moves out, and the release lost their velocity (#1180). A separate
+ * `up` command lost it too, a round trip after the last move (#1059). Playwright's mouse never holds the
+ * button here, so a later `realMouse` move carries none; if a move fails, the button is still released.
  */
 export const realFlick: BrowserCommand<[points: ReadonlyArray<{ readonly x: number; readonly y: number }>]> = async (ctx, points) => {
+  if (!Arr.isReadonlyArrayNonEmpty(points)) throw new Error("realFlick: no points to press at")
+  let session = flickSessions.get(ctx.page)
+  if (session === undefined) {
+    session = ctx.page.context().newCDPSession(ctx.page)
+    flickSessions.set(ctx.page, session)
+  }
+  const cdp = await session
   const offset = await iframeOffset(ctx)
-  for (const point of points) await ctx.page.mouse.move(offset.x + point.x, offset.y + point.y)
-  await ctx.page.mouse.up()
+  const at = Arr.map(points, (p) => ({ x: offset.x + p.x, y: offset.y + p.y }))
+  const start = Date.now()
+  // The protocol's `timestamp` is in seconds since the epoch.
+  const stamp = (k: number): number => (start + k * FLICK_STEP_MS) / 1000
+  const press = Arr.headNonEmpty(at)
+  const end = Arr.lastNonEmpty(at)
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: press.x, y: press.y, button: "left", buttons: 1, clickCount: 1, timestamp: stamp(0) })
+  try {
+    for (const [k, p] of Arr.tailNonEmpty(at).entries()) {
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y, button: "left", buttons: 1, timestamp: stamp(k + 1) })
+    }
+  } finally {
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: end.x, y: end.y, button: "left", buttons: 0, clickCount: 1, timestamp: stamp(at.length) })
+  }
 }
