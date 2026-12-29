@@ -41,14 +41,12 @@ export const glide = async (from: Pt, to: Pt, steps: number, ms = 20): Promise<v
 export const add = (p: Pt, dx: number, dy: number): Pt => ({ x: p.x + dx, y: p.y + dy })
 
 /**
- * Move through `points`, one straight after another, and let go at the last, in one command (#1059):
- * the release follows the last move with no round trip between, so it keeps the moves' velocity on a
- * loaded runner.
+ * Press at the first of `points`, move through the rest and let go at the last, in one command, each event
+ * stamped 16 ms after the one before (#1059, #1180): the release keeps the moves' velocity on a loaded
+ * runner and on a page whose frames run long. Its button is never Playwright's mouse's, so it leaves
+ * nothing held. Chromium only.
  */
-export const flick = async (points: ReadonlyArray<Pt>): Promise<void> => {
-  await commands.realFlick(points)
-  held = false
-}
+export const flick = (points: ReadonlyArray<Pt>): Promise<void> => commands.realFlick(points)
 
 /** `el`'s centre in the viewport. */
 export const centreOf = (el: Element): Pt => {

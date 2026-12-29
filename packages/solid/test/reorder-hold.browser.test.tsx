@@ -256,16 +256,17 @@ describe("a Reorder group's holds on Solid 2 (#348)", () => {
     const to = reached.indexOf("a")
     expect([...s.order()], "the order it reached").toEqual(reached)
     expect([...log]).toEqual(["start a 0", `reorder a 0→${to}`, `end a 0→${to} drop`])
-    // The same drag let go on the move: a release, flung on. Its moves and its release are one command
-    // (#1059): a separate up followed the last move by a round trip, which a loaded runner stretched to
-    // 70 ms and more, and the release lost the moves' velocity. Measured past where the release lets it
-    // go, the grab's top and the FLICK_PX it follows the pointer: one let go there at rest goes no further.
+    // The same drag let go on the move: a release, flung on. Its press, moves and release are one command
+    // (#1059), each event stamped 16 ms after the one before (#1180): a separate up followed the last move
+    // by a round trip, which a loaded runner stretched to 70 ms and more, and Playwright's own moves are
+    // each answered a frame apart, which long frames spread to 60 ms; either way the release lost the
+    // moves' velocity. Measured past where the release lets it go, the grab's top and the FLICK_PX it
+    // follows the pointer: one let go there at rest goes no further.
     await mouse.up(add(g, 0, 130))
     const h = centreOf(s.item("a"))
     const releasedAt = s.item("a").getBoundingClientRect().top + FLICK_PX
-    await mouse.down(h)
     const released = downPast(s.item("a"), releasedAt)
-    await flick([1, 2, 3, 4, 5].map((k) => add(h, 0, (FLICK_PX * k) / 5)))
+    await flick([h, ...[1, 2, 3, 4, 5].map((k) => add(h, 0, (FLICK_PX * k) / 5))])
     expect(await released, "a release on the move flings it on").toBeGreaterThan(5)
   })
 })
