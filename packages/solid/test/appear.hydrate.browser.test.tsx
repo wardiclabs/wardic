@@ -179,9 +179,11 @@ const runStreamed = async (
   /** Land `writes`, in order, as the stream would. */
   const land = (writes: ReadonlyArray<string>): void => {
     for (const write of writes) {
-      // Stamped as it starts to land: what it reveals can start no sooner, and its scripts take about
-      // a millisecond, in which a frame may start what they place (AH13 failed by that, 3 runs in 12).
-      landedAt.push(performance.now())
+      // Stamped with the time of the last frame before it lands (`document.timeline.currentTime`): what it
+      // reveals starts in a later frame, at that frame's time, so never before this, however late that frame
+      // comes. Not `performance.now()`: a slow runner's frame can carry a time from before the landing, a
+      // frame and more (#524, #1181).
+      landedAt.push(document.timeline.currentTime as number)
       const box = document.createElement("div")
       box.innerHTML = write
       landed.push(...landNodes([...box.children]))
@@ -451,11 +453,11 @@ describe("Appear animations on Solid 2, server render to hydration (#48, ADR-004
     const early = r.frames.filter((f) => f.at > held + 20 && f.at < revealed - 20)
     expect(early.length, "frames between the two landings").toBeGreaterThan(5)
     expect(early.every((f) => f.drawn["fast"] === undefined), "the held element isn't on the page").toBe(true)
-    // Its CSS animation starts at the reveal, and plays from 0 to 1, through the Handoff. Its start is
-    // its frame's timeline time, which a slow runner can stamp before the landing's `performance.now()`
-    // in that frame (#524): a frame early is still the reveal, 300 ms after the chunk's arrival.
+    // Its CSS animation starts at the reveal, and plays from 0 to 1, through the Handoff. Its start is the
+    // time of the frame that first draws it, after the reveal's landing, so past the last frame before it,
+    // which `land` stamps (#1181). Tells the reveal from the chunk's arrival, 300 ms before.
     expect(r.startOf["fast"], "it played its CSS").toBeDefined()
-    expect(r.startOf["fast"]!, "from the reveal, not the chunk's arrival").toBeGreaterThan(revealed - 1000 / 60)
+    expect(r.startOf["fast"]!, "from the reveal, not the chunk's arrival").toBeGreaterThan(revealed)
     const shown = r.frames.filter((f) => f.drawn["fast"] !== undefined)
     expect(shown[0]!.drawn["fast"]!.opacity, "its first frame on the page: near its start").toBeLessThan(0.2)
     expect(shown.some((f) => f.drawn["fast"]!.opacity > 0.3 && f.drawn["fast"]!.opacity < 0.8), "it moved on the page").toBe(true)
