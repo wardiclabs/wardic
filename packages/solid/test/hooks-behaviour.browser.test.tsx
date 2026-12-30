@@ -167,6 +167,7 @@ describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
   })
 
   it("BV7 (#1042): onSample's end says how the drag ended: a pointercancel's cancel, with no velocity; a release's release", async () => {
+    allowDiagnostic("WASTED_RECOMPUTE", "its two drags, one cancelled and one released, tell the ward's changes five times in under a second, and its watches re-run to the same answer (#1189)")
     const ends: Array<Drag.Sample> = []
     const listening = createRune((ward) => {
       ward.drag.onSample((sample) => {
@@ -290,6 +291,7 @@ describe("a behaviour's ward.drag (probe: behaviour-runes)", () => {
   })
 
   it("BV5: a listener made under an owner that ends hears nothing more, while the ward still drags", async () => {
+    allowDiagnostic("WASTED_RECOMPUTE", "its two drags tell the ward's changes five times in under a second, and its watches re-run to the same answer (#1189)")
     let count = 0
     let stop!: () => void
     const listening = createRune((ward) => {

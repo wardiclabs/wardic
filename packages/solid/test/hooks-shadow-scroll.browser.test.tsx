@@ -18,6 +18,7 @@ import { commands } from "vitest/browser"
 import { createReorder, createWards, makeWard, type Row } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { add, centreOf, glide, mouse, type Pt } from "./real-mouse.ts"
 import { settle } from "./reorder-scene.tsx"
 import { renderInto } from "./shadow-layout.tsx"
@@ -163,6 +164,7 @@ describe("scrolling across shadow roots (#1172)", () => {
   })
 
   it("SS4: a Reorder list in a shadow root inside a scroller outside it: a row dragged to its bottom edge scrolls it", async () => {
+    allowDiagnostic("WASTED_RECOMPUTE", "its drag passes five rows in about a third of a second: the list checks its rows at each reorder, and finds the same rows (#1186)")
     const host = document.createElement("div")
     const scroller = scrollerAround(host)
     scroller.style.height = "120px"
