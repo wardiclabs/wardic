@@ -1,5 +1,13 @@
 # @wardic/dom
 
+## 1.4.5
+
+### Patch Changes
+
+- 8c148e7: A layout element in a web component's shadow root, or slotted into one, animates with the layout around it as it's drawn (#1167). A `layout` parent outside the shadow root no longer stretches it as the parent animates. The scroll of a container outside, or of one inside the component between a slot and its host, no longer reads as a move. A page pays for this only once it has a layout element in or under a shadow root. A closed shadow root's slots can't be read, so content slotted into one is measured at the host. So is content mounted before its custom element was defined, unless a layout element sits inside that element's shadow root.
+- e2d92f1: A Wardic element in a web component's shadow root, or with content slotted into it, hears its gestures as one in the page does (#1172). A press released on it, or on what's slotted into it, is a tap, where it was a `tapCancel`. A focus that moves between two elements in one shadow root is heard, so an element tabbed to from a button beside it takes its `whileFocus` and its keys press it, and a Reorder item or a Batch member there moves or presses by the keys. A focus on content slotted into an element counts as inside it, and a Batch's hover moves from one member to the next inside a shadow root. A drag in a web component, or slotted into one, stays under the pointer as a scroller around it scrolls, on either side of the shadow root; a Reorder item there is scrolled into view by the keys, and a drag near a scroller's edge outside the component scrolls it. A scroll value's `target` in a shadow root inside its container is measured where it's drawn. A Wardic element in a shadow root inside a leaving `<AnimatePresence>` child leaves with it: it runs its exit and the child waits, a `usePresence` there holds the child, a Variant child there joins its parent's stagger in tree order, and under `mode="wait"` it enters once its child is on the page. A closed shadow root's inside isn't seen.
+  - @wardic/core@1.4.5
+
 ## 1.4.4
 
 ### Patch Changes
