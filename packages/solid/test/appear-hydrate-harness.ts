@@ -25,7 +25,10 @@ export interface Run {
   readonly hydratedAt?: number | undefined
   /** Whether hydration claimed each watched element: the server's node is still the one on the page. */
   readonly claimed: Readonly<Record<string, boolean>>
-  /** When each late write landed, on the rAF timeline (a streamed run's). */
+  /**
+   * When each late write landed (a streamed run's): the time of the last frame before it,
+   * `document.timeline.currentTime`. What a write places starts in a later frame, at that frame's time (#1181).
+   */
   readonly landedAt?: ReadonlyArray<number>
 }
 
