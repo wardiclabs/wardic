@@ -12,6 +12,9 @@
 //   only, 73 tests made one unseen (#320).
 // - But the timing and size heuristics (`HEURISTICS`, `./gate-filter.ts`, which the storefront smoke's
 //   dev mode shares), which a loaded machine moves.
+// - WASTED_RECOMPUTE by its count alone (#1186): five runs of one scope in a second, four of them to the
+//   same value, fail on every machine. Solid's own rule wants 2 ms of compute on those runs too, which only
+//   a slow runner reached, so the gate failed on CI alone (#1102, #1156, #1186).
 // - But a code a test makes on purpose, named with `allowDiagnostic` (`./diagnostics.ts`).
 // - A hydration key it missed. An element with a template doesn't throw on a miss: Solid warns
 //   ("Hydration key miss") and makes a detached copy, leaving the server's node on the page, so a
@@ -29,7 +32,7 @@ import { afterEach, beforeEach, expect } from "vitest"
 import { gateState } from "./diagnostics.ts"
 import { codeOf, gated, reports } from "./gate-filter.ts"
 
-attribution.enable({ log: false })
+attribution.enable({ log: false, wastedRecompute: { minRuns: 5, ratio: 0.8, budgetMs: 0, windowMs: 1000 } })
 
 const { allowed, seen } = gateState
 /** Keep a diagnostic once, by its first line: a printed one reaches the channel too. */
