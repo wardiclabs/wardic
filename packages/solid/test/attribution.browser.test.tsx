@@ -14,18 +14,57 @@
 // - DG4, DG5: a keyboard lift re-runs a Reorder item's target only when the item has a `whileDrag`
 //   of its own (#666). Read through no boundary, a lift and a drop re-ran it to the same value: CI's
 //   runner reached WASTED_RECOMPUTE's 2 ms budget on RE3.
+// - DG6, DG7: a reorder of a `createWards` list re-runs none of its rows (#1186), keyed or not: as many
+//   re-runs with 12 rows as with 6. Each row's `show`, and a keyed row's item, read the list by key, which a
+//   reorder leaves as it was. Read by the list in order, a reorder re-ran every one of them to the same answer.
 import { DomLive } from "@wardic/dom"
 import { Reorder, wardic, WardicProvider } from "@wardic/solid"
+import * as Bool from "effect/Boolean"
 import { createEffect, createSignal, flush, For } from "solid-js"
 import { attribution, costs } from "solid-js/attribution"
 import { describe, expect, it } from "vitest"
 import { commands } from "vitest/browser"
+import { createWards, type Row } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { allowDiagnostic, seenDiagnostics } from "./diagnostics.ts"
 import { mount } from "./mount.tsx"
 
 /** The re-runs since the window opened of every computation named like `name`. */
 const reruns = (name: RegExp): number => costs().scopes.filter((scope) => name.test(scope.name)).reduce((runs, scope) => runs + scope.runs, 0)
+
+/** The re-runs since the window opened that writes of the signal named `name` caused. */
+const rerunsBy = (name: string): number => costs().writes.filter((write) => write.name === name).reduce((runs, write) => runs + write.runs, 0)
+
+/** An item of `reorderRuns`' list. */
+type Item = { readonly id: string }
+
+/**
+ * A `createWards` list of `rows` items, keyed by their `id` or matched by themselves, reordered five times, each
+ * time its first item moved to the end: the re-runs those reorders caused.
+ */
+const reorderRuns = (rows: number, keyed: boolean): number => {
+  allowDiagnostic("WASTED_RECOMPUTE", "five reorders on purpose: the list checks its rows at each, and finds the same rows")
+  const items: ReadonlyArray<Item> = Array.from({ length: rows }, (_, i) => ({ id: `r${i}` }))
+  const [order, setOrder] = createSignal<ReadonlyArray<Item>>(items, { name: "order" })
+  const key = (item: Item): string => item.id
+  const fade = (_row: Row<Item>) => ({ animate: { opacity: 1 } })
+  const { unmount } = mount(() => {
+    const list = Bool.match(keyed, { onTrue: () => createWards({ each: order, key }, fade), onFalse: () => createWards(order, fade) })
+    return <For each={list()}>{(row) => <li {...row} />}</For>
+  })
+  flush()
+  const release = attribution.enable({ log: false })
+  try {
+    for (let i = 0; i < 5; i++) {
+      setOrder((now) => [...now.slice(1), now[0]!])
+      flush()
+    }
+    return rerunsBy("order")
+  } finally {
+    release()
+    unmount()
+  }
+}
 
 describe("the Solid 2 binding under Solid's attribution engine (#320)", () => {
   it("DG1: the gate sees a relay across two effects, which Solid doesn't print", () => {
@@ -154,5 +193,17 @@ describe("the Solid 2 binding under Solid's attribution engine (#320)", () => {
     } finally {
       release()
     }
+  })
+
+  it("DG6: a reorder of a createWards list re-runs none of its rows: as many re-runs with 12 rows as with 6 (#1186)", () => {
+    const six = reorderRuns(6, false)
+    expect(six, "the reorders re-ran something").toBeGreaterThan(0)
+    expect(reorderRuns(12, false), `12 rows, against 6 rows' ${six}`).toBe(six)
+  })
+
+  it("DG7: keyed, a reorder re-runs none of its rows, nor their items: as many re-runs with 12 rows as with 6 (#1186)", () => {
+    const six = reorderRuns(6, true)
+    expect(six, "the reorders re-ran something").toBeGreaterThan(0)
+    expect(reorderRuns(12, true), `12 rows, against 6 rows' ${six}`).toBe(six)
   })
 })
