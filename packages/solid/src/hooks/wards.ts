@@ -264,6 +264,10 @@ const mayShow = <T>(rune: RowRune<T>): boolean => {
  */
 export type PopMeasure = (ward: unknown, anchors: PopAnchors) => PopBox | undefined
 
+/** Whether two lists by key hold the same items under the same keys, whatever their order. */
+const sameMembers = <T>(before: ReadonlyMap<unknown, T>, now: ReadonlyMap<unknown, T>): boolean =>
+  before.size === now.size && !Iter.some(before, ([key, item]) => !now.has(key) || now.get(key) !== item)
+
 /** The rows of `each`, a ward apiece from `ward`, a leaving one kept until its exit has landed, measured by `measure` as it pops. */
 export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, keeping: Keeping<T>, runes: ReadonlyArray<RowRune<T>>, measure: PopMeasure): Accessor<ReadonlyArray<RowWard<T>>> => {
   // Known once for the list: whether any of its rows can be hidden with its item still in the list.
@@ -295,6 +299,13 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     Arr.forEach(each(), (item) => void byKey.set(keeping.key(item), item))
     return byKey
   })
+  /**
+   * The list's items by key, whatever their order: told as an item comes or goes, or a key's item is made again,
+   * and not by a reorder, which tells none of the rows.
+   */
+  // #1186: each row's `show`, and a keyed row's item, read `present`, so a reorder re-ran every row's watch and
+  // item to the same answer, a thousand rows' a thousand times.
+  const members = createMemo(present, { equals: sameMembers })
   const kept = new Map<unknown, Kept<T>>()
   let order: ReadonlyArray<Kept<T>> = []
   // Whether a row has landed since the order was last read: it's still in it, marked gone.
@@ -308,7 +319,7 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
     if (keeping.key === identity) return () => first
     let last = first
     return createMemo<T>(() => {
-      const now = present()
+      const now = members()
       if (now.has(key)) last = now.get(key) as T
       return last
     })
@@ -368,8 +379,8 @@ export const rowsOf = <T>(ward: HookWardOf, each: Accessor<ReadonlyArray<T>>, ke
         // data, takes a row out only as it lands: the row stays shown, not leaving, until then (#1124).
         let making = true
         const show = (): boolean => {
-          if (making) return shownFor(latest(present).has(key))
-          return shownFor(present().has(key))
+          if (making) return shownFor(latest(members).has(key))
+          return shownFor(members().has(key))
         }
         const made = makerOf(first)({ show }, ...given, listRune(inFirstList, popped))
         making = false

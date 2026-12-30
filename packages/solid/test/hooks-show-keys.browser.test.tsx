@@ -121,6 +121,7 @@ import { isCoreHookWard } from "../src/hooks/core-ward.ts"
 import { w } from "../src/w.tsx"
 import "./browser-commands.ts"
 import { leftIn, opacityOf, raf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { heldLayout, readThroughLateLayout, twinFliesOut } from "./held-layout.ts"
 import { mount } from "./mount.tsx"
 import { add, centreOf, glide, mouse, resetScene, settle, wait } from "./reorder-scene.tsx"
@@ -1452,6 +1453,7 @@ describe("a ward with a show of its own, and the keys its runes give it", () => 
 
 describe("a ward with a show of its own, as it leaves", () => {
   it("SO38: a show ward leaves by the custom it started to leave with: one that changes as it leaves doesn't turn it round", async () => {
+    allowDiagnostic("WASTED_RECOMPUTE", "it leaves, its custom changes as it leaves, and it's shown and leaves again in about a second: each tells the ward, and a memo core makes through the binding re-runs to the same value (#1156)")
     const [shown, setShown] = createSignal(true)
     const [way, setWay] = createSignal(1)
     let made: HookWard | undefined

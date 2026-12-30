@@ -36,6 +36,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { createPresence, createRune, createWard, createWards, type HookWard, type Row } from "../src/hooks/index.ts"
 import "./browser-commands.ts"
 import { opacityOf, until } from "./browser-helpers.ts"
+import { allowDiagnostic } from "./diagnostics.ts"
 import { distinct, GONE, last, LEAVING, said, SHOWN } from "./hook-ward-states.ts"
 import { mount } from "./mount.tsx"
 import { add, again, centreOf, glide, hover, mouse, OFF, resetScene, settle, wait } from "./reorder-scene.tsx"
@@ -247,6 +248,7 @@ describe("hooks-first: a ward's reads (probe)", () => {
   })
 
   it("HD8: a function rune reads the ward it's part of: its hover, its press, its focus and its motion", async () => {
+    allowDiagnostic("WASTED_RECOMPUTE", "its hover, press and focus turn in under a second: each tells the ward's changes, and its watches and its other gesture reads re-run to the same answer (#1189)")
     const seen = { pressing: [] as Array<boolean>, focusing: [] as Array<boolean>, animating: [] as Array<boolean> }
     // A rune that dims what it's on while the pointer is over it: no listener, no signal of its own.
     // The read is taken off the ward at the top, before the finished ward is made.
