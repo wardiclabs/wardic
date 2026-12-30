@@ -897,3 +897,9 @@ Solid 2 is stable, so decision 2's graduation happened, as #566's three PRs, gri
 5. **The docs are one site, not versioned (Q9),** superseding #533's decision 14: Solid 2 first on every page, Solid 1 second and labelled as `/v1`, deprecated. *Start* is Solid 2's page; *Start on Solid 1* is the page for moving. The storefront's Solid 1 app stays in the repo, but isn't deployed: its address redirects to Solid 2's (Q11, Q12).
 
 **Removing Solid 1** at that major is more than decision 2's "`v1` goes": `src/v1` and `test/v1`, the `./v1` and `./unstable/v2` exports and their entry files, the `solid-js-1` and `@solidjs/router-1` dev aliases, `vite.solid1.ts`, `tsconfig.v1.json` and `tsconfig.v1.build.json`, the four `*-v1` test projects, `build-packages.ts`'s `v1/` branch, the `VERSION` paths in the release scripts and the smoke test, the bench's Solid 1 page and `sides.ts`'s read of the layout before the swap, the site's Solid 1 samples, fences and their test's binding, the storefront's Solid 1 app, and layout-lab's Solid 1 build.
+
+## Note (#1186, 2026-12-30): `WASTED_RECOMPUTE` by its count, in the tests
+
+The browser projects' setup (`diagnostics-setup.ts`) counts `WASTED_RECOMPUTE` with no time budget: `wastedRecompute: { minRuns: 5, ratio: 0.8, budgetMs: 0, windowMs: 1000 }`, Solid's defaults but its 2 ms. Five runs of one scope in a second, four of them to the same value, fail on every machine. With the budget, only a slow runner's compute reached 2 ms, so the gate failed on CI alone (#1102, #1156, #1186). A test that re-runs a scope that way by what it does allows the code with `allowDiagnostic`, and says how.
+
+The storefront smoke's dev mode (*Amendment (#460)*) reads the same filter, `gate-filter.ts`, so both fail on the same codes, but it keeps Solid's default budget. Its re-runs come from an app's pages, driven as a reader would drive them, not from a test's chosen steps, and it hasn't been run with the budget at 0.
