@@ -2,14 +2,16 @@
 //
 // - VLV1: a spring that takes over a moving tween carries its speed on outward first. On `SOFT` (#808), as
 //   Solid 1's VL1: under load a tick delivered late lowers the speed a takeover carries (#865), and a
-//   stiffer spring's 3.7 px overshoot fell under the read's 2 px at 200 px/s.
+//   stiffer spring's 3.7 px overshoot fell under the read's 2 px at 200 px/s. It takes over right after a
+//   frame the tween drew (`untilDrawn`, #1187): from its own frame callback, on a loaded runner, a takeover
+//   can come more than 30 ms after the tween's last draw and read it at rest, and CI's failure fits that.
 // - VLV2: a spring after a tween that landed starts at rest: no older spring's velocity.
 import { DomLive } from "@wardic/dom"
 import type { JSX } from "@solidjs/web"
 import { ward, WardicProvider, type WardicTransition } from "@wardic/solid"
 import { createSignal } from "solid-js"
 import { describe, expect, it } from "vitest"
-import { raf, until } from "./browser-helpers.ts"
+import { raf, until, untilDrawn } from "./browser-helpers.ts"
 import { mount } from "./mount.tsx"
 
 const BOX: JSX.CSSProperties = { width: "40px", height: "40px", background: "teal" }
@@ -50,7 +52,7 @@ describe("a key's velocity from its frames on Solid 2 (#464)", () => {
     const set = mountBox()
     await xs(document.body, 3)
     set(300, { duration: 1, ease: "linear" })
-    await until(() => xOf(byId("box")) > 100)
+    await untilDrawn(byId("box"), () => xOf(byId("box")) > 100)
     const at = xOf(byId("box"))
     set(0, SOFT)
     const after = await xs(byId("box"), 4)
