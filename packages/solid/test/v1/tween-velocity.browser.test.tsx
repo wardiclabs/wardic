@@ -1,6 +1,10 @@
 // A key's velocity, from its frames, whatever drew them (#464, Motion's `getVelocity`), and at rest
 // once nothing has moved it for 30 ms.
 //
+// VL1, VL5, VL6 and VL9 take over right after a frame that moved the key (`untilDrawn`, #1187): from their
+// own frame callback, on a loaded runner, a takeover could come more than 30 ms after that frame and read
+// the key at rest.
+//
 // - VL1: a spring that takes over a moving tween carries its speed on outward first, as Motion's. On
 //   `SOFT` (#784, #808): under load a tick delivered late lowers the speed a takeover carries (#865), and
 //   `SPRING_BACK`'s 3.7 px overshoot fell under the read's 2 px at 200 px/s; `SOFT`'s 11.8 px clears it
@@ -27,7 +31,7 @@ import * as Bool from "effect/Boolean"
 import * as Predicate from "effect/Predicate"
 import { createSignal, type JSX, Show } from "solid-js"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { raf, until } from "../browser-helpers.ts"
+import { raf, until, untilDrawn } from "../browser-helpers.ts"
 
 afterEach(cleanup)
 
@@ -82,7 +86,7 @@ describe("a key's velocity from its frames (#464)", () => {
     const box = mountBox()
     await frames(3)
     box.set(300, { duration: 1, ease: "linear" })
-    await until(() => xOf(byId("box")) > 100)
+    await untilDrawn(byId("box"), () => xOf(byId("box")) > 100)
     const at = xOf(byId("box"))
     box.set(0, SOFT)
     const after = await xs(byId("box"), 4)
@@ -160,7 +164,7 @@ describe("a key's velocity from its frames (#464)", () => {
     await frames(3)
     const p = byId("p")
     void animate(p, { x: 300 }, { duration: 1, ease: "linear" })
-    await until(() => xOf(p) > 100)
+    await untilDrawn(p, () => xOf(p) > 100)
     const at = xOf(p)
     void animate(p, { x: 0 }, SOFT)
     const after = await xs(p, 4)
@@ -225,7 +229,7 @@ describe("a key's velocity from its frames (#464)", () => {
     await frames(3)
     const p = byId("p")
     const flying = animate(p, { x: 300 }, SPRING_BACK)
-    await until(() => xOf(p) > 60)
+    await untilDrawn(p, () => xOf(p) > 60)
     const at = xOf(p)
     flying.stop()
     void animate(p, { x: 0 }, SPRING_BACK)
@@ -332,7 +336,7 @@ describe("an exit's velocity (#464)", () => {
     ))
     await frames(3)
     setX(300)
-    await until(() => xOf(el) > 100)
+    await untilDrawn(el, () => xOf(el) > 100)
     const at = xOf(el)
     setShown(false)
     const after = await xs(el, 4)
