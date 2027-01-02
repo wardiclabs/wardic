@@ -146,6 +146,37 @@ export const waitAtMost = async (timeoutMs: number, done: () => boolean = () => 
 }
 
 /**
+ * Wait for a write to `el`'s style that leaves `done()` true, and go on right after it, in the frame that drew
+ * it; at `timeoutMs`, or if `done()` throws, fail as `until` does. It checks `done()` at each write, not before
+ * the first: a condition that already holds waits for the next write. A takeover from here reads the speed that
+ * frame drew. One from a frame callback, where `until` goes on, reads a draw up to a frame old, older under
+ * load, and past 30 ms the key reads at rest (#1187).
+ */
+export const untilDrawn = (el: Element, done: () => boolean, timeoutMs = 4000, what?: string): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const stopWatching = (): void => {
+      observer.disconnect()
+      clearTimeout(timer)
+    }
+    const observer = new MutationObserver(() => {
+      try {
+        if (!done()) return
+      } catch (error) {
+        stopWatching()
+        reject(error)
+        return
+      }
+      stopWatching()
+      resolve()
+    })
+    const timer = setTimeout(() => {
+      stopWatching()
+      reject(new Error(`untilDrawn: ${what ?? String(done)} still false after ${timeoutMs} ms`))
+    }, timeoutMs)
+    observer.observe(el, { attributes: true, attributeFilter: ["style"] })
+  })
+
+/**
  * Lose the next `pointerup` on purpose (#31): a window capture-phase listener that
  * stops it before anything else sees it, then removes itself. Register it BEFORE the
  * press: the DOM Environment adds its own window listener at the down, and a listener
