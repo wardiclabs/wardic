@@ -1,5 +1,15 @@
 # @wardic/solid
 
+## 3.0.0-next.10
+
+### Patch Changes
+
+- cfd37d9: A reorder of a `createWards` list no longer re-runs every row (#1186). Its rows hear the list only when an item comes, goes or is made again, keyed or not.
+- Updated dependencies [95da9b0]
+- Updated dependencies [2605216]
+  - @wardic/dom@1.5.0-next.10
+  - @wardic/core@1.5.0-next.10
+
 ## 3.0.0-next.9
 
 ### Minor Changes
